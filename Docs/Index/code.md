@@ -6,21 +6,23 @@ No native gameplay tags exist in C++ (`UE_DEFINE_GAMEPLAY_TAG*` has zero hits). 
 
 ## 1. Modules and dependencies
 
-Targets: `Source/Pangea_Dawn.Target.cs` (Game), `Source/Pangea_DawnEditor.Target.cs` (Editor). Both list `Pangea_Dawn`, `PangeaBaseUpgradeSystem`, `PangeaCore`; build settings V7, include order `Unreal5_8`.
+Targets: `Source/Pangea_Dawn.Target.cs` (Game), `Source/Pangea_DawnEditor.Target.cs` (Editor). Both list `Pangea_Dawn`, `PangeaBaseUpgradeSystem`, `PangeaCore`; the Editor target also lists `PangeaEditor`; build settings V7, include order `Unreal5_8`.
 
 | Module | Location | Type | Project dependencies | ACF and engine dependencies of note |
 |---|---|---|---|---|
 | `PangeaCore` | `Source/PangeaCore/` | Runtime | none | GameplayTags |
 | `PangeaDinosaurAI` | `Source/PangeaDinosaurAI/` | Runtime | PangeaCore | AscentCombatFramework, AscentSaveSystem, AscentCoreInterfaces, AdvancedRPGSystem, AscentGASRuntime, MountSystem, CharacterController, CollisionsManager, InventorySystem, ModularGameplay |
-| `Pangea_Dawn` | `Source/Pangea_Dawn/` | Runtime (primary) | GF_PangeaMiningSystemRuntime (dynamic) | AscentCombatFramework, ActionsSystem, CraftingSystem, AscentQuestSystem, CommonUI, StateTree, AdvancedRPGSystem, AscentGASRuntime, InventorySystem, MountSystem |
+| `Pangea_Dawn` | `Source/Pangea_Dawn/` | Runtime (primary) | GF_PangeaMiningSystemRuntime (dynamic) | AscentCombatFramework, ActionsSystem, CraftingSystem, AscentQuestSystem, AscentDialogueSystem, AGSGraphRuntime, AIFramework, CommonUI, StateTree, AdvancedRPGSystem, AscentGASRuntime, InventorySystem, MountSystem |
 | `PangeaBaseUpgradeSystem` | `Plugins/GameFeatures/GF_PangeaBaseSystem/Source/` | Runtime | none | InventorySystem, AscentQuestSystem, AscentMapsSystem, AscentSaveSystem, AdvancedRPGSystem, AscentUINavigationSystem, CommonUI |
 | `PangeaBreedingSystem` | `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/` | Runtime | PangeaCore | InventorySystem, StatusEffectSystem, ActionsSystem, AdvancedRPGSystem, AscentUINavigationSystem |
-| `GF_PangeaHuntingSystemRuntime` | `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/` | Runtime | PangeaCore, PangeaDinosaurAI | CharacterController, AdvancedRPGSystem, AscentUITools, GameFeatures |
+| `GF_PangeaHuntingSystemRuntime` | `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/` | Runtime | PangeaCore, PangeaDinosaurAI, PangeaQuests | CharacterController, AdvancedRPGSystem, AscentQuestSystem, AscentUITools, GameFeatures |
 | `GF_PangeaMiningSystemRuntime` | `Plugins/GameFeatures/GF_PangeaMiningSystem/Source/` | Runtime | PangeaCore, PangeaBaseUpgradeSystem | AIFramework, AscentSaveSystem, InventorySystem, SmartObjects, GameplayInteractions, StateTree, NavigationSystem |
 | `MiningSystemPresentation` | same plugin | Runtime | GF_PangeaMiningSystemRuntime | SmartObjects, StateTree, NavigationSystem |
 | `MiningSystemUI` | same plugin | Runtime | GF_PangeaMiningSystemRuntime, PangeaBaseUpgradeSystem | InventorySystem, AscentUITools, CommonUI |
 | `MiningSystemEditor` | same plugin | Editor | the three mining modules | UnrealEd, LevelEditor, AIFramework, AscentTeams |
 | `PangeaTamingSystem` | `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/` | Runtime | PangeaCore | GameplayAbilities, AscentTeams, InventorySystem, ActionsSystem, AIFramework, CommonUI |
+| `PangeaQuests` | `Source/PangeaQuests/` | Runtime | none | AscentQuestSystem, GameplayTags |
+| `PangeaEditor` | `Source/PangeaEditor/` | Editor (editor target only) | none | UnrealEd, AGSGraphEditor, AGSGraphRuntime |
 
 Plugin-level dependencies (`.uplugin`): the mining plugin depends on `GF_PangeaBaseSystem`. Every GameFeature plugin depends on `AscentCombatFramework`.
 Mining GameFeatureData is overridden to `/Game/Yarin/GF_PangeaMiningSystem` in `Plugins/GameFeatures/GF_PangeaMiningSystem/Config/Settings.ini`.
@@ -65,10 +67,27 @@ Root: `Pangea_DawnCharacter.h`, `Pangea_DawnGameMode.h`, `Pangea_DawnPlayerContr
 - `PangeaACFIntegrationLibrary.h:11` `UPangeaACFIntegrationLibrary` : UBlueprintFunctionLibrary
 - `PangeaAdvancedHitAction.h:11` `UPangeaAdvancedHitAction` : UACFActionAbility
 - `PangeaCharacterSetupComponent.h:8` `UPangeaCharacterSetupComponent` : UActorComponent
+- `PangeaDialogueLibrary.h:17` `UPangeaDialogueLibrary` : UBlueprintFunctionLibrary. `GatherDialogueParticipants` adds every registered speaker of an NPC's dialogues to the `[pawn, NPC]` list ACF_NPC_BP passes, so third-party lines (Huscarl in CS4, Druwid) find a speaker. Called from `BP_Pangea_NPC.PangeaEnsureDialogueParticipants` on `OnDialogueStarted`.
 - `PangeaItemsManagerComponent.h:12` `UPangeaItemsManagerComponent` : UACFItemsManagerComponent
 - `PangeaTutorialObjectives.h`: `EPangeaTutorialMoveState` :12, `UPangeaTutorialObjectiveBase` :25 : UAQSQuestObjective, `UPangeaDistanceTravelledObjective` :73, `UPangeaActionPerformedObjective` :104, `UPangeaWeaponWieldedObjective` :140
 
 Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
+
+`Source/PangeaEditor/Public/` (`#quest` `dialogue`, editor only):
+- `PangeaGraphEditingLibrary.h:22` `UPangeaGraphEditingLibrary` : UBlueprintFunctionLibrary. `ConnectGraphNodes` / `DisconnectGraphNodes` rewire ADS dialogue and AQS quest graphs by node GUID (the ADS screenplay importer cannot give each player answer its own reply).
+
+`Source/PangeaQuests/Public/SearchAreas/` (`#quest`, S3.1 axe search):
+- `PangeaSearchArea.h:24` `APangeaSearchArea` : AActor. Sphere the player searches by walking in while a search for its `SearchGroup` (`Pangea.SearchArea.*`) runs; drops its `UAQSQuestTargetComponent` once searched.
+- `PangeaSearchAreaSubsystem.h:19` `UPangeaSearchAreaSubsystem` : UWorldSubsystem. Area registry, active search groups, `OnAreaSearched`.
+- `PangeaSearchAreaObjective.h:19` `UPangeaSearchAreaObjective` : UAQSQuestObjective. Completes on the first or the last unsearched area of its group.
+- `PangeaSearchCompletion.h:8` `EPangeaSearchCompletion` (FirstArea, LastArea).
+
+`Source/PangeaQuests/Public/`, other folders (`#quest`):
+- `WorldState/`: `UPangeaWorldStateSubsystem` :23 (flags and counters under `Pangea.WorldState`), `UPangeaSetWorldStateAction` :30, `UPangeaWorldStateCondition` :36, `UPangeaWorldStateSaveComponent` :16
+- `Actions/`: `UPangeaGatedAction` :16 (base, skips on a flag), `UPangeaPlayWorldDialogueAction` :22, `UPangeaShowNotificationAction` :16, `UPangeaGrantPrimaryAttributeAction` :20
+- `Creatures/`: `UPangeaCreatureFleeComponent` :27, `UPangeaRepelGroupObjective` :21
+- `Gathering/`: `APangeaFellableTree` :24, `APangeaInspectSpot` :23
+- `Construction/`: `APangeaConstructionSite` :39, `UPangeaStartConstructionAction` :15
 
 ### Engine template sample code (do not build on it)
 
@@ -122,10 +141,11 @@ Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 - `UI/TamingWidget.h:14` `UTamingWidget` : UACFHUDUserWidget
 - Tests: `Private/Tests/` (compatibility)
 
-## 9. `#hunting`: `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/GF_PangeaHuntingSystemRuntime/Public/` (10 types)
+## 9. `#hunting`: `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/GF_PangeaHuntingSystemRuntime/Public/` (11 types)
 
 - `Actors/PangeaHuntClueActor.h:16` `APangeaHuntClueActor` : AActor, IACFInteractableInterface
-- `Components/PangeaHunterSenseComponent.h`: `FPangeaHuntVisualSlot` :20, `UPangeaHunterSenseComponent` :37
+- `Actors/PangeaTrackTrail.h:27` `APangeaTrackTrail` : AActor, IACFInteractableInterface. Dung heap plus a fixed spline trail; shows its tracks through `RevealTracksOf`, longer with `TrackingProficiency`, and completes the S3.2 objectives.
+- `Components/PangeaHunterSenseComponent.h`: `FPangeaHuntVisualSlot` :20, `UPangeaHunterSenseComponent` :37. `RevealTracksOf` shows one trail without aiming or crouching.
 - `Components/PangeaTrackEmitterComponent.h:16` `UPangeaTrackEmitterComponent`
 - `DataAssets/HuntSpeciesConfig.h`: `FHuntSpecialClueConfig` :16, `UHuntSpeciesConfig` :52 : UPrimaryDataAsset
 - `Definitions/PangeaHuntingFragment.h:9` `UPangeaHuntingFragment`

@@ -27,7 +27,7 @@ The vendor check on 2026-11-27 also listed newly added files under `Yarin/BowAnd
 |---|---|
 | `#mining` | `ABP_Pangea_MiningLocomotion`, `ABP_Pangea_MiningUnarmedMoveset`, `BS_Pangea_MiningLocomotion`, `AS_Pangea_MinerDeposit`, `AS_Pangea_MinerRetrieve`, `AS_Pangea_MiningStrike`, `BP_Pangea_MiningChariot`, `BP_Pangea_MiningRoutineController`, `BP_Pangea_MiningDiscovery_HybridPrototype`, `BP_Pangea_MiningSite_HybridPrototype`, `BP_Pangea_MiningStockpile_HybridPrototype`, `DA_Pangea_MiningSite_HybridPrototype`, `BP_Pangea_KorroDraft`, `DA_Pangea_KorroDraft`, `GF_PangeaMiningSystem` (GameFeatureData override) |
 | `#player` | `BP_Pangea_FullPlayerControllerBase`, `BP_Pangea_UltimatePlayerControllerBase`, `GA_Pangea_Jump` |
-| `#quest`, NPCs | `BP_Pangea_NPC` (Huscarl in SC_Demo), `BP_Pangea_Enemy`, `BP_Pangea_AIGroupSpawner`, `ACF_CinematicLibrary_BP` |
+| `#quest`, NPCs | `BP_Pangea_NPC` (Huscarl in SC_Demo), `TP_Pangea_HuscarlAtElder` (SC_Demo target point, Huscarl's walk destination), `BP_Pangea_Enemy`, `BP_Pangea_AIGroupSpawner` (DoroSpawner, DoroAmbushSpawner; spawns `BP_Pangea_Korro` with `DA_Pangea_Doro`), `AxeSearchArea_West`/`_East` (`APangeaSearchArea`), `BP_Pangea_TimberTree` ×5, `BP_Pangea_PlayWorldDialogueAction`, `ACF_CinematicLibrary_BP` |
 | `#dino` | `DA_Character_Triceratops`, `DA_Character_Triceratops_Child`, `DT_Pangea_CreatureAttributes`, `DT_Pangea_SerializableAttributes`, `GE_Pangea_AttributeDependencies`, `GE_Pangea_InheritedStatTargets`, `GE_Pangea_StatInit` |
 | `#ui` | `DA_PangeaUITheme`, `DA_PangeaWidgetRegistry`, `WBP_PangeaHUDRoot`, `WBP_PangeaNotifications`, `WBP_PangeaBreedingPage`, `WBP_PangeaMiningChestPage`, `WBP_PangeaMiningSitePage`, `WBP_PangeaStockpilePage`, `WBP_PangeaVillagePage`, `WBP_Pangea_SkillInfo`, `WBP_Pangea_SkillTrees`, `WBP_Pangea_SkillTreesNavigation` |
 
@@ -40,6 +40,8 @@ The vendor check on 2026-11-27 also listed newly added files under `Yarin/BowAnd
 | `Tutorial/` | `AQS_Pangea_Tutorial`, `DA_Pangea_Huscarl`, `DLG_Pangea_Huscarl_CS1`, `DLG_Pangea_Huscarl_CS2`, `WDLG_Pangea_Tutorial_Attack`, `_Move`, `_MultiAttack`, `_Roll`, `_Sneak`, `_Sprint`, `_Weapon` |
 | `ClearTheArea/` | `AQS_Pangea_ClearTheArea`, `DLG_Pangea_Huscarl_CS3`, `DLG_Pangea_Daughter_N0028`, `DLG_Pangea_ScaredWoman_N0029`, `DLG_Pangea_DesperateMan_N0030` |
 | `MeetTheElder/` | `AQS_Pangea_MeetTheElder`, `DLG_Pangea_Elder_CS4`, `DLG_Pangea_Elder_CS5` |
+| `BuildPalisade/` | `AQS_Pangea_BuildPalisade`, `DLG_Pangea_Huscarl_N0067`, `DLG_Pangea_Huscarl_N0080`, `WDLG_Pangea_Palisade_NoAxe`, `_Ambush`, `_AxeFound`, `BP_Pangea_FellableTree`, `BP_Pangea_FallenBranches`, `BP_Pangea_Palisade`, `BP_Pangea_DoroFleeComponent`; older `BP_Pangea_TimberTree`, `BP_Pangea_PlayWorldDialogueAction` |
+| `LearnToTrack/` | `AQS_Pangea_LearnToTrack`, `WDLG_Pangea_Track_Taco`, `WDLG_Pangea_Track_Meddylos`, `BP_Pangea_TrackTrail` (dung heap and trail), `MI_Pangea_DungPlaceholder`; in SC_Demo the actors `TrackPerimeter_Taco`, `TrackPerimeter_Meddylos`, `TrackTrail_Taco` and `TrackTrail_Meddylos` (folder `Quests/LearnToTrack`). `PlayerStart_Camp` (folder `Quests`) is the SC_Demo spawn point |
 
 ## 3. `Content/_Game/` (project, older layout)
 

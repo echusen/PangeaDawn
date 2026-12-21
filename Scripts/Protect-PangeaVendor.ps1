@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $vendorRoots = @(
-    'Plugins/ACFUAsceb6d4445a7304V7',
+    'Plugins/ACFUAsce149632171638V8',
     'Plugins/ACFUltimate',
     'Content/FullSample',
     'Content/AnimationLibrary'

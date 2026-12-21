@@ -66,6 +66,19 @@ bool UPangeaHunterSenseComponent::IdentifyNearestVisibleFootprint()
 	return true;
 }
 
+void UPangeaHunterSenseComponent::RevealTracksOf(AActor* SourceActor, const float Duration)
+{
+	const UWorld* const World = GetWorld();
+	if (!IsValid(SourceActor) || World == nullptr)
+	{
+		return;
+	}
+
+	RevealedTrackSource = SourceActor;
+	RevealEndTime = World->GetTimeSeconds() + Duration;
+	ScanAccumulator = ScanInterval;
+}
+
 void UPangeaHunterSenseComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -130,7 +143,7 @@ void UPangeaHunterSenseComponent::TickComponent(float DeltaTime, ELevelTick Tick
 		}
 	}
 
-	if (!bHuntingSenseActive || !IsLocallyControlledHunter())
+	if (!(bHuntingSenseActive || IsRevealingTracks()) || !IsLocallyControlledHunter())
 	{
 		if (bUsePlaceholderMeshVisuals)
 		{
@@ -142,7 +155,10 @@ void UPangeaHunterSenseComponent::TickComponent(float DeltaTime, ELevelTick Tick
 		return;
 	}
 
-	UpdateFootprintFocus(DeltaTime);
+	if (bHuntingSenseActive)
+	{
+		UpdateFootprintFocus(DeltaTime);
+	}
 
 	ScanAccumulator += DeltaTime;
 	if (ScanAccumulator < ScanInterval)
@@ -257,7 +273,7 @@ void UPangeaHunterSenseComponent::DrawNearbyTracks()
 	for (TActorIterator<AActor> ActorIterator(World); ActorIterator; ++ActorIterator)
 	{
 		UPangeaTrackEmitterComponent* const TrackEmitter = ActorIterator->FindComponentByClass<UPangeaTrackEmitterComponent>();
-		if (TrackEmitter == nullptr)
+		if (TrackEmitter == nullptr || !CanShowTracksOf(*TrackEmitter))
 		{
 			continue;
 		}
@@ -327,7 +343,7 @@ void UPangeaHunterSenseComponent::UpdateTrackVisuals()
 			AActor* const SourceActor = *ActorIterator;
 			UPangeaTrackEmitterComponent* const TrackEmitter =
 				SourceActor != nullptr ? SourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>() : nullptr;
-			if (TrackEmitter == nullptr)
+			if (TrackEmitter == nullptr || !CanShowTracksOf(*TrackEmitter))
 			{
 				continue;
 			}
@@ -443,6 +459,12 @@ void UPangeaHunterSenseComponent::UpdateTrackVisuals()
 		}
 
 		ReleaseUnusedVisuals();
+	}
+
+	// A dung heap reveals only the tracks. Clues still need the hunting sense.
+	if (!bHuntingSenseActive)
+	{
+		return;
 	}
 
 	for (TActorIterator<APangeaHuntClueActor> ClueIterator(World); ClueIterator; ++ClueIterator)
@@ -845,6 +867,17 @@ bool UPangeaHunterSenseComponent::IsLocallyControlledHunter() const
 {
 	const APawn* const OwnerPawn = Cast<APawn>(GetOwner());
 	return OwnerPawn != nullptr && OwnerPawn->IsLocallyControlled();
+}
+
+bool UPangeaHunterSenseComponent::IsRevealingTracks() const
+{
+	const UWorld* const World = GetWorld();
+	return RevealedTrackSource.IsValid() && World != nullptr && World->GetTimeSeconds() < RevealEndTime;
+}
+
+bool UPangeaHunterSenseComponent::CanShowTracksOf(const UPangeaTrackEmitterComponent& TrackEmitter) const
+{
+	return (bHuntingSenseActive && !TrackEmitter.IsHiddenUntilRevealed()) || (IsRevealingTracks() && TrackEmitter.GetOwner() == RevealedTrackSource);
 }
 
 float UPangeaHunterSenseComponent::GetModifiedRevealRadius(const float BaseRevealRadius) const

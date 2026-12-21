@@ -18,7 +18,7 @@ Read this file first, then open only the section you need. Line numbers are the 
 |---|---|---|
 | Project C++ | `Source/`, `Plugins/GameFeatures/GF_Pangea*/` | Editable |
 | Project assets | `Content/Yarin/` (new work), `Content/_Game/` | Editable; new assets go under `/Game/Yarin` |
-| Vendor ACF | `Plugins/ACFUAsceb6d4445a7304V7/` (ACF Ultimate 4.6), `Plugins/ACFUltimate/`, `Plugins/ACFUAsce5ab7c1439afbV5/` | Read only |
+| Vendor ACF | `Plugins/ACFUAsce149632171638V8/` (ACF Ultimate 4.6.5, UE 5.9), `Plugins/ACFUltimate/` | Read only |
 | Vendor sample content | `Content/FullSample/` (4,939 assets) | Read only, reference |
 | Editor tooling | `Plugins/Blueprin0b23223502eaV17/` (BlueprintAssist 4.9.5), `Plugins/DarkerNo0302b0105931V13/` (Darker Nodes 3.6), `Plugins/Developer/RiderLink/` | Not project code |
 | Engine template leftovers | `Source/Pangea_Dawn/Variant_*`, `Content/Variant_*`, `Content/ThirdPerson`, `Content/Mannequin`, `Content/LevelPrototyping` | Sample code; do not build on it |

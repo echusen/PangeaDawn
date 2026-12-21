@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "Items/ACFWeapon.h"
 #include "TimerManager.h"
 
 // ---------------------------------------------------------------------------
@@ -235,7 +236,9 @@ void UPangeaWeaponWieldedObjective::PollTutorial(float DeltaSeconds)
 {
     const APawn* Pawn = GetTutorialPawn();
     const UACFEquipmentComponent* Equipment = Pawn ? Pawn->FindComponentByClass<UACFEquipmentComponent>() : nullptr;
-    if (Equipment && Equipment->GetCurrentMainWeapon())
+    // Equipped from the inventory is enough: the weapon may stay holstered. GetCurrentMainWeapon() is only set once
+    // the player draws it, which the tutorial teaches later.
+    if (Equipment && Equipment->HasOnBodyAnyWeaponOfType(UACFWeapon::StaticClass()))
     {
         CompleteOnce();
     }

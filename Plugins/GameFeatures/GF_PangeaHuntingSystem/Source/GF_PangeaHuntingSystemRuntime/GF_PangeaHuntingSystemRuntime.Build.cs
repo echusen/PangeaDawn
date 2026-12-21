@@ -24,6 +24,8 @@ public class GF_PangeaHuntingSystemRuntime : ModuleRules
 				"CharacterController",
 				"AscentCoreInterfaces",
 				"AdvancedRPGSystem",
+				"AscentQuestSystem",
+				"PangeaQuests",
 				"UMG",
 				"Slate",
 				"SlateCore", "AscentUINavigationSystem", "AscentUITools", "CommonUI"

@@ -134,7 +134,7 @@ private:
 };
 
 /**
- * Completes when the player wields a main-hand weapon (ACF equipment component).
+ * Completes when the player has any weapon equipped from the inventory, holstered or drawn (ACF equipment component).
  * Tutorial use: open inventory and select the weapon to wield it.
  */
 UCLASS(meta = (DisplayName = "Pangea Weapon Wielded Objective"))

@@ -81,6 +81,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Hunting")
 	void SetTrackEmissionEnabled(bool bEnabled);
 
+	/** Replaces the recorded trail with a fixed one and stops recording movement. */
+	void SetAuthoredTracks(TArray<FHuntTrackPoint> InTrackPoints);
+
+	/** While true, the hunting sense skips these tracks and only UPangeaHunterSenseComponent::RevealTracksOf shows them. Local, not replicated. */
+	void SetHiddenUntilRevealed(bool bHidden);
+	bool IsHiddenUntilRevealed() const;
+
 	/** Broadcast when the track set becomes identified. */
 	UPROPERTY(BlueprintAssignable, Category = "Hunting")
 	FPangeaTrackSetIdentifiedSignature OnTrackSetIdentified;
@@ -178,6 +185,7 @@ private:
 	FString ResolveSourceCreatureName() const;
 	void SpawnSpecialClueActor(const FHuntTrackPoint& TrackPoint);
 	TArray<TWeakObjectPtr<APangeaHuntClueActor>> SpawnedClues;
+	bool bHiddenUntilRevealed = false;
 	const FHuntSpecialClueConfig* FindAdditionalClueConfig(EHuntClueType ClueType) const;
 	float GetTrackLifetimeForClueType(EHuntClueType ClueType) const;
 	EHuntClueType DetermineAdditionalClueType(float CurrentTimeSeconds) const;

@@ -15,6 +15,7 @@ class UACFCharacterMovementComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPangeaFootprintFocusWidget;
+class UPangeaTrackEmitterComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -64,6 +65,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Hunting|Sense")
 	bool IdentifyNearestVisibleFootprint();
+
+	/** Shows one actor's tracks for Duration seconds without aiming or crouching, for example after inspecting its dung heap. */
+	UFUNCTION(BlueprintCallable, Category = "Hunting|Sense")
+	void RevealTracksOf(AActor* SourceActor, float Duration);
 
 	/** Fill amount of the footprint focus from 0 to 1. */
 	UFUNCTION(BlueprintPure, Category = "Hunting|Sense")
@@ -218,6 +223,8 @@ private:
 	UStaticMesh* ResolveFallbackMesh() const;
 	UMaterialInterface* ResolveFallbackMaterial() const;
 	bool IsLocallyControlledHunter() const;
+	bool IsRevealingTracks() const;
+	bool CanShowTracksOf(const UPangeaTrackEmitterComponent& TrackEmitter) const;
 	float GetModifiedRevealRadius(float BaseRevealRadius) const;
 
 	UFUNCTION(Server, Reliable)
@@ -227,6 +234,8 @@ private:
 	TWeakObjectPtr<UACFCharacterMovementComponent> CachedMovementComponent;
 	TWeakObjectPtr<AActor> NearestVisibleFootprintSourceActor;
 	TWeakObjectPtr<AActor> FocusedFootprintSourceActor;
+	TWeakObjectPtr<AActor> RevealedTrackSource;
+	double RevealEndTime = 0.0;
 	UPROPERTY(Transient)
 	TObjectPtr<UPangeaFootprintFocusWidget> FootprintFocusWidget;
 	bool bIsAiming = false;

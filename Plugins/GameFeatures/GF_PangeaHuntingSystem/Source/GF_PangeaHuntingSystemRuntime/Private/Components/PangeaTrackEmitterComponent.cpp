@@ -276,6 +276,22 @@ void UPangeaTrackEmitterComponent::SetTrackEmissionEnabled(const bool bEnabled)
 	}
 }
 
+void UPangeaTrackEmitterComponent::SetAuthoredTracks(TArray<FHuntTrackPoint> InTrackPoints)
+{
+	TrackPoints = MoveTemp(InTrackPoints);
+	SetTrackEmissionEnabled(false);
+}
+
+void UPangeaTrackEmitterComponent::SetHiddenUntilRevealed(const bool bHidden)
+{
+	bHiddenUntilRevealed = bHidden;
+}
+
+bool UPangeaTrackEmitterComponent::IsHiddenUntilRevealed() const
+{
+	return bHiddenUntilRevealed;
+}
+
 float UPangeaTrackEmitterComponent::GetDefaultMinDistanceBetweenTracks()
 {
 	return PangeaHuntingDefaults::MinDistanceBetweenTracks;
