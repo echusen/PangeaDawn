@@ -1,5 +1,7 @@
 # ACF modernization: Phase 0 baseline
 
+> Engineering record from October 2026 about the start of the ACF upgrade, with UE 5.8.3 and ACF 4.5. Results and versions here are not current. For the current state, see the [overview](overview.md).
+
 ## Scope and status
 
 **Audit date:** 2026-10-18. **Baseline commit:** `029c12531a3c75b4fccfc18458c46e154d73d8b1`.

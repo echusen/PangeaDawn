@@ -1,5 +1,7 @@
 # Mining timing and pause-offline persistence (B05)
 
+> Engineering record from October 2026 about mining time and saving (B05). Results and versions here are not current. For the current state, see [Mining](mining-system.md).
+
 ## Status — rebuilt and native Editor regression verified (2026-10-20)
 
 The selected policy is **pause offline**, matching breeding. The user completed

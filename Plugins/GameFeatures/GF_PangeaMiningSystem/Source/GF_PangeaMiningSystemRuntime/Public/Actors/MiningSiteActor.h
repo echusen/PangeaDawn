@@ -106,6 +106,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Mining|Workforce")
 	bool CanRecruitFromInteraction(APawn* InteractingPawn) const;
 
+	/** Returns true when InteractingPawn is a player's possessed pawn within 600 units of the site. */
+	UFUNCTION(BlueprintPure, Category = "Mining")
+	bool IsPlayerInReach(const APawn* InteractingPawn) const;
+
 	/** Server RPC: purchases the next site upgrade with the cost context resolved for InteractingPawn. */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Mining")
 	void ServerPurchaseNextUpgrade(APawn* InteractingPawn);
@@ -200,6 +204,9 @@ private:
 	void RegisterChestWithInteractionComponent(UACFInteractionComponent* InteractionComponent);
 	void UnregisterChestFromInteractionComponent(UACFInteractionComponent* InteractionComponent);
 	UObject* ResolveUpgradeCostContext(APawn* InteractingPawn) const;
+
+	/** Handles the menu's "Mining.AssignCreature:<creature id>" and "Mining.ReleaseCreature". Returns false for anything else. */
+	bool HandleCreatureInteraction(const APawn* InteractingPawn, const FString& InteractionType);
 	UFUNCTION()
 	void HandleInteractionBegin(UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor,

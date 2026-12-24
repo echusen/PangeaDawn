@@ -1,0 +1,103 @@
+# Quests and world state
+
+Quests and dialogues are ACF graph assets. The project adds objectives, actions, saved story flags and a few world actors for the opening chapter.
+
+## Where things are
+
+| Part | Place |
+|---|---|
+| Objectives, actions, world state, story actors | `Source/PangeaQuests/Public/` |
+| Tutorial objectives | `Source/Pangea_Dawn/Public/ACF/PangeaTutorialObjectives.h` |
+| Dialogue helper | `Source/Pangea_Dawn/Public/ACF/PangeaDialogueLibrary.h` |
+| Editor tool for graph assets | `Source/PangeaEditor/Public/PangeaGraphEditingLibrary.h` |
+| Quest and dialogue assets | `/Game/Yarin/Quests/` |
+| Quest registry | `/Game/Yarin/Quests/DT_Pangea_Quests` |
+
+## Quest chain
+
+1. `Quest.Tutorial` starts with the game.
+2. `Quest.ClearTheArea`
+3. `Quest.MeetTheElder`
+4. `Quest.BuildPalisade`, `Quest.LearnToTrack` and the side quests start together:
+   - `Quest.ScaredWoman`, then `Quest.ScaredWomanFeathers`
+   - `Quest.DesperateMan`, then `Quest.Headstones`
+   - `Quest.Daughter`, then `Quest.HerbalRemedy` and `Quest.WaterReeds`
+
+The state of each quest is in the [opening chapter backlog](opening-chapter-gaps.md).
+
+## World state
+
+A world-state value is a whole number stored under a gameplay tag below `Pangea.WorldState`. An unknown value is 0. Quests, dialogues and actors use the same values.
+
+| Class | Header | Job |
+|---|---|---|
+| `UPangeaWorldStateSubsystem` | `WorldState/PangeaWorldStateSubsystem.h` | Reads and writes values; a new game clears them |
+| `UPangeaSetWorldStateAction` | `WorldState/PangeaSetWorldStateAction.h` | Sets or adds a value from a quest or dialogue node |
+| `UPangeaWorldStateCondition` | `WorldState/PangeaWorldStateCondition.h` | Compares a value in a graph |
+| `UPangeaWorldStateSaveComponent` | `WorldState/PangeaWorldStateSaveComponent.h` | Saves the values; sits on the player controller |
+
+`Intimidation`, `ScaredWomanDismissed`, `DesperateManHasAxe` and `FatherTreatment` are written, but nothing reads them yet.
+
+## Objectives
+
+| Class | Completes when |
+|---|---|
+| `UPangeaSearchAreaObjective` | The first or the last `APangeaSearchArea` of a group is searched. It can spawn the found item |
+| `UPangeaRepelGroupObjective` | Every creature of a spawned group is dead or has fled |
+| `UPangeaItemCheckObjective` | The player holds the items |
+| `UPangeaDistanceTravelledObjective`, `UPangeaActionPerformedObjective`, `UPangeaWeaponWieldedObjective` | A tutorial step is done |
+
+Use `UPangeaItemCheckObjective` instead of the ACF item checker. The ACF one stops all other item objectives when it completes.
+
+## Actions
+
+These actions can run on a quest or dialogue node. Each has the gates `SkipWhenSet` and `RunOnlyWhenSet`, so one graph can serve two story branches.
+
+| Class | Does |
+|---|---|
+| `UPangeaPlayWorldDialogueAction` | Plays a voice-over in the world |
+| `UPangeaShowNotificationAction` | Shows a message |
+| `UPangeaGrantPrimaryAttributeAction` | Raises an attribute, for example strength |
+| `UPangeaStartConstructionAction` | Starts a construction site |
+
+## Actors and components
+
+| Class | Job |
+|---|---|
+| `APangeaSearchArea` | Area on the map that the player searches |
+| `APangeaInspectSpot` | Spot that gives an item, for example feathers under a felled tree |
+| `APangeaConstructionSite` | Building that grows over time. World-state flags can speed it up. The palisade uses it |
+| `APangeaRevivalStone` | Respawn point. Its flag unlocks it. Without an unlocked stone the player returns to the PlayerStart |
+| `UPangeaCreatureFleeComponent` | Lets a creature flee at low health or after a surprise hit, then disappear |
+| `UPangeaQuestFocusComponent` | Selects the next quest to track when one ends |
+
+## Add a quest
+
+1. Add the quest and objective tags.
+2. Create the quest graph `AQS_Pangea_<Name>` in a folder under `/Game/Yarin/Quests/`.
+3. Add it to `DT_Pangea_Quests`.
+4. Give each target actor a quest target component. A compass pin also needs a marker with the `Marker.Quest` category.
+5. Start it from the previous quest or from a dialogue.
+6. Play it to the end, once with each dialogue answer. Save and load in the middle.
+
+## Saving
+
+The quest manager and the world-state component sit on the player controller. Both must stay in its list of components to save.
+
+ACF calls the save event on a worker thread. A save callback may only copy values. It must not spawn actors, start timers or call delegates.
+
+## Traps
+
+- **Complete objectives by node id.** Completing by tag is not safe in ACF when quests run in parallel.
+- **Talk objectives clear bindings.** `ACF_TalkToObjective_BP` removes every binding to `OnDialogueEnded`. The project character `BP_Pangea_NPC` binds again. Without that the AI of the character stays paused.
+- **Voice-overs and level changes.** `PangeaQuestsModule.cpp` stops world dialogues when a level unloads. Without it, loading a save during a voice-over crashes.
+
+## Tests
+
+`Pangea.Quests.Focus.*` covers the quest focus. The quests themselves have no automation tests. They were played by hand; the [audit](mechanics-audit.md) has the results.
+
+## Known limits
+
+- Characters use grey mannequins without voice audio.
+- Several quests start at the same moment without a notice for each.
+- The missing mechanics are in the [opening chapter backlog](opening-chapter-gaps.md).

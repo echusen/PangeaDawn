@@ -92,15 +92,46 @@ public:
 	// --- Tame Behavior ---
 	// ------------------------------------------------------------
 
-	/** Time limit of the taming minigame, in seconds. */
+	/**
+	 * Zero tames with a single minigame round. Otherwise the tamer wins the creature's trust by feeding it this many times
+	 * while crouched. Every feeding is one minigame round; a successful one consumes RequiredTamingItem.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", meta = (ClampMin = "0"))
+	int32 FeedingsToTame = 0;
+
+	/** Seconds the creature needs between two feedings. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", meta = (ClampMin = "0.0", Units = "s"))
+	float FeedingInterval = 4.0f;
+
+	/** Experience the tamer gets for a successful tame. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", meta = (ClampMin = "0"))
+	int32 TameExperience = 100;
+
+	/** Time limit of one minigame round, in seconds. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", SaveGame)
 	float TameDuration = 5.f;
+
+	/** Good presses that win one minigame round. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Minigame", meta = (ClampMin = "1"))
+	int32 HitsToCalm = 3;
+
+	/** Bad presses the creature forgives in one round. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Minigame", meta = (ClampMin = "0"))
+	int32 MistakesAllowed = 2;
+
+	/** Width of the calm zone as a share of the bar. Smaller is harder. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Minigame", meta = (ClampMin = "0.05", ClampMax = "0.8"))
+	float CalmZoneSize = 0.28f;
+
+	/** Bars the marker crosses per second. Higher is harder. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Minigame", meta = (ClampMin = "0.1", ClampMax = "4.0"))
+	float MarkerSpeed = 0.8f;
 
 	/** Seconds the fail tag stays on the tamer after a failed attempt, blocking a retry. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", SaveGame)
 	float RetryTameCooldown = 5.f;
 
-	/** Design flag for fleeing after a failed tame. Native code does not read it: the flee action runs whenever RunawayActionTag is valid. */
+	/** Whether the creature runs away with RunawayActionTag after a failed round. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Behavior", SaveGame)
 	bool bRunAwayOnFail = true;
 
@@ -158,7 +189,7 @@ public:
 
 	/** ACF team the creature joins when it is tamed. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tags|Team", SaveGame)
-	FGameplayTag TamedTeamTag = FGameplayTag::RequestGameplayTag(TEXT("Teams.Heroes"));
+	FGameplayTag TamedTeamTag = FGameplayTag::RequestGameplayTag(TEXT("Teams.Companions"));
 
 	// Role tags (for identification)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tags|Role", SaveGame)

@@ -6,6 +6,7 @@
 
 class AMiningSiteActor;
 class APawn;
+class APDDinosaurBase;
 class UBorder;
 class UButton;
 class UTextBlock;
@@ -38,6 +39,8 @@ private:
 	FText BuildCostText() const;
 	FText BuildHintText() const;
 	void UpdateActionLabels();
+	void RefreshCreature();
+	void SendInteraction(const FString& InteractionType);
 
 	UFUNCTION()
 	void HandleRefreshTick();
@@ -47,6 +50,14 @@ private:
 
 	UFUNCTION()
 	void OnRecruitWorkerClicked();
+
+	/** Puts the offered creature to work, or sends the working one back. */
+	UFUNCTION()
+	void OnCreatureClicked();
+
+	/** Offers the next free creature. */
+	UFUNCTION()
+	void OnNextCreatureClicked();
 
 	UFUNCTION()
 	void OnSyncProductionClicked();
@@ -110,6 +121,24 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> CloseButtonText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> CreatureText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> CreatureButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> CreatureButtonText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> NextCreatureButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> NextCreatureButtonText;
+
+	/** Creature the button puts to work. */
+	TWeakObjectPtr<APDDinosaurBase> OfferedCreature;
 
 	FTimerHandle RefreshTimerHandle;
 };

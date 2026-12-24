@@ -4,14 +4,19 @@
 #include "Characters/PDDinosaurBase.h"
 #include "ACFMountComponent.h"
 #include "ACFGASStatisticsComponent.h"
+#include "ACFAIController.h"
 #include "Actors/ACFCharacter.h"
 #include "Components/ACFQuadrupedMovementComponent.h"
+#include "Components/ACFThreatManagerComponent.h"
 #include "ACMCollisionManagerComponent.h"
 #include "ACFVaultComponent.h"
+#include "AIController.h"
 #include "ALSLoadAndSaveComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Definitions/PangeaCreatureDefinition.h"
-#include "EditorCategoryUtils.h"
+#include "Game/ACFFunctionLibrary.h"
+#include "Interfaces/ACFEntityInterface.h"
+#include "TimerManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Interfaces/PDBreedableInterface.h"
 #include "Interfaces/PDTameableInterface.h"
@@ -20,6 +25,7 @@
 #include "Components/PangeaGASStatisticsComponent.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
+#include "Navigation/CrowdFollowingComponent.h"
 #include "UObject/UnrealType.h"
 #include "Net/UnrealNetwork.h"
 
@@ -35,6 +41,8 @@ APDDinosaurBase::APDDinosaurBase(const FObjectInitializer& ObjectInitializer)
 	MountComponent = CreateDefaultSubobject<UACFMountComponent>(TEXT("ACF Mount Component"));
 	VaultComponent = CreateDefaultSubobject<UACFVaultComponent>(TEXT("ACF Vault Component"));
 	ALSLoadAndSaveComponent = CreateDefaultSubobject<UALSLoadAndSaveComponent>(TEXT("ALS Load And Save Component"));
+
+	ProvokedTeam = FGameplayTag::RequestGameplayTag(TEXT("Teams.Enemies"), false);
 
 	ConfigureCombatCollision();
 	SetCanBeDamaged(true);
@@ -62,6 +70,11 @@ void APDDinosaurBase::BeginPlay()
 	if (!GetInitializerComponent() || !GetInitializerComponent()->GetCharacterDataAsset())
 		ConfigureCombatCollision();
 	SetCanBeDamaged(true);
+
+	if (HasAuthority())
+	{
+		OnDamageReceived.AddUniqueDynamic(this, &APDDinosaurBase::HandleWildHurt);
+	}
 	
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
 		this, 
@@ -70,11 +83,151 @@ void APDDinosaurBase::BeginPlay()
 
 void APDDinosaurBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearTimer(ProvokedTimer);
+	OnDamageReceived.RemoveDynamic(this, &APDDinosaurBase::HandleWildHurt);
 	UGameFrameworkComponentManager::RemoveGameFrameworkComponentReceiver(this);
 	Super::EndPlay(EndPlayReason);
 }
 
+#pragma region Temper
 
+bool APDDinosaurBase::IsTamed() const
+{
+	const IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(FindComponentByInterface(UPDTameableInterface::StaticClass()));
+	return Tameable != nullptr && Tameable->GetTameState() == ETameState::Tamed;
+}
+
+void APDDinosaurBase::HandleWildHurt(const FACFDamageEvent& DamageEvent)
+{
+	AActor* const Dealer = DamageEvent.DamageDealer;
+	if (!IsValid(Dealer) || !Dealer->Implements<UACFEntityInterface>())
+	{
+		return;
+	}
+
+	// Stray hits between creatures that are not at war with each other start no fight.
+	// A tamed creature is at peace with calm wild ones, but its hits come from the player's orders or riding.
+	const APDDinosaurBase* const DealerCreature = Cast<APDDinosaurBase>(Dealer);
+	const bool bPlayersCreature = DealerCreature != nullptr && DealerCreature->IsTamed();
+	if (bPlayersCreature || UACFFunctionLibrary::AreEnemyTeams(this, IACFEntityInterface::Execute_GetEntityCombatTeam(Dealer), IACFEntityInterface::Execute_GetEntityCombatTeam(this)))
+	{
+		Provoke(Dealer);
+	}
+}
+
+void APDDinosaurBase::Provoke(AActor* Offender)
+{
+	AACFAIController* const AIController = Cast<AACFAIController>(GetController());
+	if (!HasAuthority() || AIController == nullptr || !IsValid(Offender) || !Offender->Implements<UACFEntityInterface>() || !IsAlive() || IsTamed())
+	{
+		return;
+	}
+
+	const FGameplayTag CurrentTeam = IACFEntityInterface::Execute_GetEntityCombatTeam(this);
+	const FGameplayTag OffenderTeam = IACFEntityInterface::Execute_GetEntityCombatTeam(Offender);
+	if (!UACFFunctionLibrary::AreEnemyTeams(this, CurrentTeam, OffenderTeam))
+	{
+		// ACF drops a target the creature's team is not hostile to, so changing team comes before adding threat.
+		CalmTeam = CurrentTeam;
+		bProvoked = true;
+		IACFEntityInterface::Execute_AssignTeamToEntity(this, ProvokedTeam);
+		GetWorldTimerManager().SetTimer(ProvokedTimer, this, &APDDinosaurBase::UpdateProvoked, 1.0f, true);
+	}
+
+	SecondsWithoutEnemy = 0.0f;
+	const float ProvokedThreat = 100.0f;
+	AIController->GetThreatManager()->AddThreat(Offender, ProvokedThreat);
+	if (!AIController->HasValidEnemyTarget())
+	{
+		AIController->SetTarget(Offender);
+	}
+}
+
+void APDDinosaurBase::UpdateProvoked()
+{
+	AACFAIController* const AIController = Cast<AACFAIController>(GetController());
+	if (AIController != nullptr && IsAlive() && !IsTamed() && AIController->HasValidEnemyTarget())
+	{
+		SecondsWithoutEnemy = 0.0f;
+		return;
+	}
+
+	SecondsWithoutEnemy += GetWorldTimerManager().GetTimerRate(ProvokedTimer);
+	if (SecondsWithoutEnemy >= CalmDownSeconds || !IsAlive() || IsTamed())
+	{
+		CalmDown();
+	}
+}
+
+void APDDinosaurBase::CalmDown()
+{
+	GetWorldTimerManager().ClearTimer(ProvokedTimer);
+	bProvoked = false;
+
+	// Taming, for example, may have moved the creature to another team meanwhile; that choice wins.
+	if (IACFEntityInterface::Execute_GetEntityCombatTeam(this) == ProvokedTeam)
+	{
+		IACFEntityInterface::Execute_AssignTeamToEntity(this, CalmTeam);
+	}
+}
+
+#pragma endregion
+
+#pragma region Companion
+
+void APDDinosaurBase::SetCompanionOrder(const EPangeaCompanionOrder NewOrder, const FVector& Destination)
+{
+	if (NewOrder == EPangeaCompanionOrder::Attack)
+	{
+		return;
+	}
+
+	CompanionOrder = NewOrder;
+	OrderedPlace = Destination;
+	++OrderRevision;
+}
+
+FVector APDDinosaurBase::GetOrderDestination() const
+{
+	return IsAtWork() ? WorkplaceSpot : OrderedPlace;
+}
+
+void APDDinosaurBase::SetWorkplace(AActor* NewWorkplace, const FVector WorkSpot)
+{
+	if (!HasAuthority() || !IsTamed() || (NewWorkplace != nullptr ? Workplace == NewWorkplace : !IsAtWork()))
+	{
+		return;
+	}
+
+	Workplace = NewWorkplace;
+	WorkplaceSpot = WorkSpot;
+	if (NewWorkplace == nullptr)
+	{
+		CompanionOrder = EPangeaCompanionOrder::Follow;
+	}
+
+	++OrderRevision;
+}
+
+#pragma endregion
+
+void APDDinosaurBase::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	// DetourCrowd only runs on the default navmesh. Creatures path on their own agent's navmesh, where a crowd
+	// move ends the moment it starts, so they use plain path following.
+	const AAIController* const AIController = Cast<AAIController>(GetController());
+	if (AIController == nullptr)
+	{
+		return;
+	}
+
+	if (UCrowdFollowingComponent* const Following = Cast<UCrowdFollowingComponent>(AIController->GetPathFollowingComponent()))
+	{
+		Following->SetCrowdSimulationState(ECrowdSimulationState::Disabled);
+	}
+}
 
 void APDDinosaurBase::Tick(float DeltaTime)
 {
@@ -114,7 +267,7 @@ bool APDDinosaurBase::CanBeInteracted_Implementation(class APawn* Pawn)
 	
 	IPDTameableInterface* Tameable = Cast<IPDTameableInterface>(TamingComponent);
 	
-	return !MountComponent->IsMounted() && Tameable->CanBeTamed();
+	return !MountComponent->IsMounted() && !IsAtWork() && Tameable->CanBeTamed();
 }
 
 void APDDinosaurBase::OnInteractedByPawn_Implementation(APawn* Pawn, const FString& interactionType)
@@ -236,6 +389,7 @@ void APDDinosaurBase::OnLoaded_Implementation()
 	if (HasAuthority())
 	{
 		if (!CreatureId.IsValid()) CreatureId = FGuid::NewGuid(); // Legacy records have no historical identity to restore.
+		++OrderRevision; // The saved order replaced the current one.
 		ForceNetUpdate();
 	}
 	if (UActorComponent* TamingComponent = FindComponentByInterface(UPDTameableInterface::StaticClass()))
@@ -311,6 +465,8 @@ void APDDinosaurBase::ConfigureCombatCollision()
 		CharacterCapsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		CharacterCapsule->SetCollisionObjectType(ECC_Pawn);
 		CharacterCapsule->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Block);
+		// A blocking creature body pulls the player's spring arm into their head in melee and taming range.
+		CharacterCapsule->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	}
 
 	if (USkeletalMeshComponent* MeshComponent = GetMesh())
@@ -318,6 +474,7 @@ void APDDinosaurBase::ConfigureCombatCollision()
 		MeshComponent->SetCollisionProfileName(TEXT("CharacterMesh"));
 		MeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		MeshComponent->SetGenerateOverlapEvents(false);
+		MeshComponent->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	}
 }
 

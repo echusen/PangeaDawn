@@ -66,15 +66,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	void InitializeHostile();
 
-	/** Checks the prerequisites for Instigator and, when they pass, triggers the configured tame action on it. */
+	/**
+	 * Checks the prerequisites for Instigator and tells it what is missing. When they pass, starts a feeding round or
+	 * triggers the configured tame action, depending on the species config.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	virtual void StartTameAttempt(AActor* Instigator) override;
 
-	/** Finishes a tame attempt. Success also requires the cached instigator to still hold the required item. */
+	/**
+	 * Finishes a round. Success also requires the cached instigator to still hold the required item. It tames the creature,
+	 * or counts as one feeding while the species needs more of them. A failure keeps the feedings done so far.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	void OnTameResolved(bool bSuccess, ETamedRole DesiredRole);
 
-	/** Reacts to a tame state change: adds a tamed companion to the tamer's group and refreshes the tamer's interactions. */
+	/** Reacts to a tame state change: shares the tamer's experience and refreshes the tamer's interactions. */
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	void HandleTameStateChanged(ETameState NewState);
 
@@ -118,7 +124,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Taming|Minigame")
 	void StartMinigame(AActor* Instigator, AActor* Target, float Duration);
 
-	/** Closes the minigame widget and resolves the tame attempt with its result. */
+	/** Closes the minigame widget and resolves the round with its result. */
 	UFUNCTION(BlueprintCallable, Category = "Taming|Minigame")
 	void OnMinigameResult(bool bSuccess);
 
@@ -136,19 +142,41 @@ public:
 	UPROPERTY()
 	TWeakObjectPtr<AActor> CachedInstigator;
 
+	/** A tamed creature gets the same experience as its tamer while it is alive and at most this far away. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Config", meta = (ClampMin = "0.0", Units = "cm"))
+	float SharedExperienceRadius = 5000.0f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	/** Follows the tamer to a new pawn, for example after a respawn. */
+	UFUNCTION()
+	void HandleTamerPawnChanged(APawn* OldPawn, APawn* NewPawn);
+
+	UFUNCTION()
+	void HandleTamerExperienceGained(int32 CurrentExperience, int32 Gained);
+
+	UFUNCTION()
+	void HandleLevelUp(int32 NewLevel);
+
 	void ResolveConfigFromDefinition();
 	void ResolveConfigFromOwnerClass();
 	void InitializeStartupTameState();
 
 	// --- Checks ---
-	bool HasRequiredStats(AActor* Instigator) const;
+	bool HasRequiredStats(AActor* Instigator, FText& OutReason) const;
 	bool HasRequiredItem(AActor* Instigator) const;
-	bool CheckTamePrerequisites(AActor* Instigator) const;
+
+	/** OutReason tells the player what to change. It stays empty when no message helps, for example for a tamed creature. */
+	bool CheckTamePrerequisites(AActor* Instigator, FText& OutReason) const;
+
+	/** Consumes one portion and tells the tamer how many are still needed. */
+	void AcceptFeeding();
+
+	/** Stops the creature's behavior while the minigame runs, so it does not wander off. */
+	void SetHoldingStill(bool bHoldStill) const;
 
 	// --- Transitions ---
 	void TransitionToTamedState(ETamedRole DesiredRole);
@@ -158,6 +186,12 @@ private:
 	// --- Effects & Items ---
 	void ApplyTameSuccessEffects() const;
 	void ConsumeTameItems() const;
+
+	/** Feedings the creature accepted so far. Saved with the game. */
+	UPROPERTY(SaveGame)
+	int32 FeedingsDone = 0;
+
+	double NextFeedingTime = 0.0;
 
 	// --- Tags & State ---
 	void ClearStateTags();

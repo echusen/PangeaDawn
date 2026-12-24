@@ -104,6 +104,12 @@ AActor* UMiningSitePresentationCoordinatorComponent::SpawnConfiguredPresentation
 		return nullptr;
 	}
 
+	// The site respawns its own crew on load. A saved copy would claim the same actor name, which is fatal in ALS.
+	if (AACFCharacter* const Character = Cast<AACFCharacter>(Actor))
+	{
+		Character->SetIgnoredBySaveSystem(true);
+	}
+
 	if (APawn* Pawn = Cast<APawn>(Actor); Pawn != nullptr && ControllerClass != nullptr)
 	{
 		Pawn->AIControllerClass = ControllerClass;

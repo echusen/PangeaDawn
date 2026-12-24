@@ -1,6 +1,8 @@
 #include "SearchAreas/PangeaSearchAreaObjective.h"
 
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
 
 #include "SearchAreas/PangeaSearchArea.h"
 #include "SearchAreas/PangeaSearchAreaSubsystem.h"
@@ -35,7 +37,15 @@ void UPangeaSearchAreaObjective::OnObjectiveStarted_Implementation()
 	if (Completion == EPangeaSearchCompletion::LastArea && Subsystem->GetUnsearchedAreaCount(SearchGroup) == 0)
 	{
 		// Everything was searched already (for example by an earlier FirstArea objective): the item is found.
-		CompleteObjective();
+		if (const APawn* const PlayerPawn = UGameplayStatics::GetPlayerPawn(Subsystem->GetWorld(), 0))
+		{
+			CompleteWithFind(PlayerPawn->GetActorLocation() + PlayerPawn->GetActorForwardVector() * 150.0f);
+		}
+		else
+		{
+			CompleteObjective();
+		}
+
 		return;
 	}
 
@@ -68,8 +78,43 @@ void UPangeaSearchAreaObjective::HandleAreaSearched(APangeaSearchArea& Area)
 	if (bFound)
 	{
 		StopSearching();
-		CompleteObjective();
+		CompleteWithFind(Area.GetActorLocation());
 	}
+}
+
+void UPangeaSearchAreaObjective::CompleteWithFind(const FVector& FindLocation)
+{
+	// Spawn first: the found actor registers its quest target before the next objective starts and gathers targets.
+	SpawnFoundActor(FindLocation);
+	CompleteObjective();
+}
+
+void UPangeaSearchAreaObjective::SpawnFoundActor(const FVector& FindLocation) const
+{
+	UWorld* const World = GetWorld();
+	if (FoundActorClass == nullptr || World == nullptr || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+
+	// Drop the actor onto the ground below the find location; areas are often centred above the terrain.
+	FVector SpawnLocation = FindLocation;
+	FHitResult Hit;
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(PangeaSearchFoundActor), false);
+	if (const APawn* const PlayerPawn = UGameplayStatics::GetPlayerPawn(World, 0))
+	{
+		QueryParams.AddIgnoredActor(PlayerPawn);
+	}
+
+	if (World->LineTraceSingleByChannel(Hit, FindLocation + FVector(0.0f, 0.0f, 500.0f), FindLocation - FVector(0.0f, 0.0f, 3000.0f), ECC_Visibility, QueryParams))
+	{
+		SpawnLocation = Hit.ImpactPoint + FVector(0.0f, 0.0f, 10.0f);
+	}
+
+	FActorSpawnParameters SpawnParameters;
+	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	const AActor* const Spawned = World->SpawnActor<AActor>(FoundActorClass, SpawnLocation, FRotator(0.0f, FMath::FRandRange(0.0f, 360.0f), 0.0f), SpawnParameters);
+	UE_LOG(LogPangeaSearchArea, Log, TEXT("%s found: spawned %s at %s."), *GetObjectiveTag().ToString(), *GetNameSafe(Spawned), *SpawnLocation.ToString());
 }
 
 void UPangeaSearchAreaObjective::StopSearching()

@@ -7,6 +7,7 @@
 
 class AActor;
 class UPangeaDefinitionFragment;
+class UTexture2D;
 
 UCLASS(BlueprintType)
 class PANGEACORE_API UPangeaCreatureDefinition : public UPrimaryDataAsset
@@ -28,6 +29,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Instanced, BlueprintReadOnly, Category="Definition")
 	TArray<TObjectPtr<UPangeaDefinitionFragment>> Fragments;
+
+	/** Picture of the species for menus, for example the breeding farm page. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Definition")
+	TObjectPtr<UTexture2D> Icon;
 
 	UFUNCTION(BlueprintPure, Category="Definition")
 	UPangeaDefinitionFragment* GetFragmentByClass(TSubclassOf<UPangeaDefinitionFragment> FragmentClass) const;

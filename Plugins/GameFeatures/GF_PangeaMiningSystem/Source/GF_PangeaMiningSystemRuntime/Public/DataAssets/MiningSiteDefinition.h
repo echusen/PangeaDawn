@@ -8,6 +8,7 @@
 #include "MiningSiteDefinition.generated.h"
 
 class AActor;
+class APDDinosaurBase;
 class UPrimaryDataAsset;
 class UUserWidget;
 
@@ -68,6 +69,22 @@ public:
 	/** Presentation config asset (a UMiningSitePresentationConfig) for the worker, guard and courier NPCs. Must be assigned. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Presentation")
 	TSoftObjectPtr<UPrimaryDataAsset> PresentationConfig;
+
+	/** Share of extra ore a working creature of each species brings, before its strength counts. 0.5 means 50% more. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature")
+	TMap<TSubclassOf<APDDinosaurBase>, float> CreatureBonus;
+
+	/** The same for species that are not in CreatureBonus. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0"))
+	float UnlistedCreatureBonus = 0.1f;
+
+	/** Added to the bonus for each point of the creature's Strength attribute. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0"))
+	float CreatureBonusPerStrength = 0.01f;
+
+	/** Highest bonus a creature can bring. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0"))
+	float MaxCreatureBonus = 1.0f;
 
 	/** Per-level tuning. Level numbers must be unique and level 0 must exist. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining")

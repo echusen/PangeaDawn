@@ -110,6 +110,10 @@ struct PANGEABASEUPGRADESYSTEM_API FUpgradeLevelDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
 	int32 Level = 0;
 
+	/** What the player gains besides facilities, for example "The healing fire is lit". First row of the unlock list. Can be empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
+	FText PerkSummary;
+
 	/** Items removed from the interacting pawn after all actions of the level succeeded. Empty means free. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cost")
 	TArray<FPangeaUpgradeItemCost> ItemCosts;

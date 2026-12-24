@@ -1,5 +1,7 @@
 # Mining duties: ACF-led hybrid
 
+> Engineering record from October 2026 about mining duties and transport. Results and versions here are not current. For the current state, see [Mining](mining-system.md).
+
 ## Rebuilt Korro transport prototype accepted locally (2026-10-22)
 
 The user's closed-Editor rebuild was verified: draft fields/broker are loaded,

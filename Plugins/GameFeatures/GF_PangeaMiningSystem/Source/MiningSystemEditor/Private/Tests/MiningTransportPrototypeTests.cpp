@@ -81,28 +81,21 @@ bool FMiningHybridPrototypeContractTest::RunTest(const FString& Parameters)
 	}
 
 	AMiningDiscoveryNodeActor* PlacedNode = nullptr;
-	int32 PrototypeNodes = 0;
-	int32 LegacyNodes = 0;
+	int32 PlacedNodes = 0;
 
 	for (TActorIterator<AMiningDiscoveryNodeActor> It(World); It; ++It)
 	{
-		if (It->ActorHasTag(TEXT("Pangea.Mining.Prototype")))
-		{
-			PlacedNode = *It;
-			++PrototypeNodes;
-		}
-		else
-		{
-			++LegacyNodes;
-		}
+		PlacedNode = *It;
+		++PlacedNodes;
 	}
 
-	TestEqual(TEXT("Exactly one separate prototype discovery placed"), PrototypeNodes, 1);
-	TestTrue(TEXT("Legacy discovery preserved"), LegacyNodes > 0);
+	TestEqual(TEXT("Exactly one mining discovery placed"), PlacedNodes, 1);
 
 	if (TestNotNull(TEXT("Placed prototype"), PlacedNode))
 	{
 		TestTrue(TEXT("Placed discovery uses prototype class"), PlacedNode->IsA(NodeClass));
+		TestFalse(TEXT("Placed discovery waits for the village upgrade"), PlacedNode->bUnlocked);
+		TestTrue(TEXT("Placed discovery has the facility tag that the village unlocks"), PlacedNode->FacilityTag.IsValid());
 		const AMiningSettlementStockpileActor* const Destination = Cast<AMiningSettlementStockpileActor>(PlacedNode->SettlementResourceActor);
 		if (TestNotNull(TEXT("Prototype destination explicitly linked"), Destination))
 		{
@@ -112,15 +105,6 @@ bool FMiningHybridPrototypeContractTest::RunTest(const FString& Parameters)
 
 			// Invoker-only navmesh is not generated for this area in the editor.
 			// Actual linked-endpoint path following is asserted by the PIE convoy test.
-		}
-
-		for (TActorIterator<AMiningDiscoveryNodeActor> It(World); It; ++It)
-		{
-			if (!It->ActorHasTag(TEXT("Pangea.Mining.Prototype")))
-			{
-				TestTrue(
-					TEXT("Prototype more than 30m from legacy discovery"), FVector::Dist2D(It->GetActorLocation(), PlacedNode->GetActorLocation()) > 3000.);
-			}
 		}
 	}
 

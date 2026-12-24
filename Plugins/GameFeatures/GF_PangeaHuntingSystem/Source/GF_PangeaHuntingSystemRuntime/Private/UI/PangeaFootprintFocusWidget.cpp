@@ -1,8 +1,54 @@
 #include "UI/PangeaFootprintFocusWidget.h"
 
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "GameFramework/PlayerController.h"
 #include "Rendering/DrawElements.h"
 
 #include "AUTUIFunctionLibrary.h"
+
+UCanvasPanel* UPangeaFootprintFocusWidget::FindHUDOverlay(APlayerController& PlayerController)
+{
+	// The focus indicator is HUD content, never an independent viewport widget.
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PlayerController, Widgets, UUserWidget::StaticClass(), false);
+
+	for (UUserWidget* const HUDWidget : Widgets)
+	{
+		if (HUDWidget == nullptr || HUDWidget->GetOwningPlayer() != &PlayerController)
+		{
+			continue;
+		}
+
+		UCanvasPanel* const Layer = Cast<UCanvasPanel>(HUDWidget->GetWidgetFromName(TEXT("PangeaGameplayOverlay")));
+		if (Layer != nullptr)
+		{
+			return Layer;
+		}
+	}
+
+	return nullptr;
+}
+
+UPangeaFootprintFocusWidget* UPangeaFootprintFocusWidget::CreateOnHUD(
+	APlayerController& PlayerController, const TSubclassOf<UPangeaFootprintFocusWidget> WidgetClass, const FVector2D& Size)
+{
+	UCanvasPanel* const Layer = FindHUDOverlay(PlayerController);
+	UPangeaFootprintFocusWidget* const Ring = Layer != nullptr ? CreateWidget<UPangeaFootprintFocusWidget>(&PlayerController, WidgetClass) : nullptr;
+	if (Ring != nullptr)
+	{
+		UCanvasPanelSlot* const RingSlot = Layer->AddChildToCanvas(Ring);
+		RingSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		RingSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		RingSlot->SetAutoSize(false);
+		RingSlot->SetSize(Size);
+		Ring->SetRingCenter(FVector2D::ZeroVector);
+		Ring->SetFocusState(false, 0.f);
+	}
+
+	return Ring;
+}
 
 void UPangeaFootprintFocusWidget::SetFocusState(const bool bInHasTarget, const float InProgress)
 {

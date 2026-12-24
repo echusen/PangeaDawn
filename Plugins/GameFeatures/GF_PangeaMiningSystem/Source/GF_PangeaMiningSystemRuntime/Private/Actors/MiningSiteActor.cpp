@@ -49,7 +49,7 @@ AMiningSiteActor::AMiningSiteActor()
 
 	InteractionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionSphere"));
 	InteractionSphere->SetupAttachment(SceneRoot);
-	InteractionSphere->SetSphereRadius(150.0f);
+	InteractionSphere->SetSphereRadius(300.0f);
 	InteractionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	InteractionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);

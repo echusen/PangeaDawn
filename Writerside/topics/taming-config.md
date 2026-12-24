@@ -1,166 +1,77 @@
-﻿# Taming Configuration
+# Taming configuration
 
-Documentation for `UTameSpeciesConfig` data asset.
+`UTameSpeciesConfig` is a data asset with the taming rules of one species.
 
-## Creating Species Config
+## Which config a creature uses
 
-1. Right-click in Content Browser → Miscellaneous → Data Asset
-2. Choose `TameSpeciesConfig`
-3. Name it (e.g., `DA_RaptorTameConfig`)
+The taming component takes the first one it finds:
 
-## Properties Reference
+1. `TameSpeciesConfig` set on the component.
+2. The config in the `UPangeaTamingFragment` of the creature definition.
+3. The entry for the class, or its nearest parent class, in `OwnerClassConfigMap` on the component.
 
-### Roles
+## Current species
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Roles")
-bool bCanBeMount = true;
+Read from the assets on 2026-12-24.
 
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Roles")
-bool bCanBeCompanion = true;
-```
-Define which roles this species can fulfill.
+| Species | Role | Cost | Feedings | Hits | Mistakes | Zone | Marker speed | Time | Flees on failure |
+|---|---|---|---|---|---|---|---|---|---|
+| Triceratops | Mount | 1 fruit each feeding | 3 | 3 | 2 | 0.24 | 0.9 | 10 s | No |
+| Taco | Companion | 1 fruit each feeding | 2 | 2 | 3 | 0.32 | 0.7 | 10 s | No |
+| Meddylos | Companion | 1 fruit each feeding | 2 | 3 | 2 | 0.28 | 0.85 | 10 s | No |
+| Korro | Companion | 1 fruit each feeding | 2 | 3 | 2 | 0.30 | 0.7 | 10 s | No |
+| Ceratosaurus | Mount | 20 arrows, and 100 health as a requirement | none | 5 | 2 | 0.20 | 1.1 | 14 s | Yes |
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Roles")
-TSubclassOf<AAIController> TamedMountAIController;
+The Ceratosaurus cost looks like a placeholder. The health is only checked, not taken.
 
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Roles")
-TSubclassOf<AAIController> TamedCompanionAIController;
-```
-AI controllers to use for each role.
+Assets:
 
-### Requirements
+- `/Game/Yarin/Creatures/DA_Pangea_Tame_Triceratops`
+- `/Game/Yarin/Creatures/Taco/DA_Pangea_Tame_Taco`
+- `/Game/Yarin/Creatures/Meddylos/DA_Pangea_Tame_Meddylos`
+- `/Game/_Game/Characters/Dinosaurs/Mounts/Korro/DA_Pangea_Tame_Korro`
+- `/Game/_Game/Characters/Dinosaurs/Mounts/Cerato/DA_Pangea_Tame_Cerato`
+- `/Game/_Game/Characters/Dinosaurs/DA_Pangea_Tame_Config` (generic)
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Requirements")
-TSubclassOf<UACFItem> RequiredTamingItem;
+## Settings
 
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Requirements")
-int32 RequiredItemCount = 1;
-```
-Item requirements for taming.
+| Setting | Default | Meaning |
+|---|---|---|
+| `bCanBeMount`, `bCanBeCompanion` | on | Allowed roles |
+| `TamedMountAIController`, `TamedCompanionAIController` | none | AI controller for each role |
+| `RequiredTamingItem`, `RequiredItemCount` | none, 1 | Item consumed for each success |
+| `StatRequirements` | empty | Minimum attribute values of the tamer |
+| `FeedingsToTame` | 0 | Successful feedings needed; 0 means one round is enough |
+| `FeedingInterval` | 4 s | Wait between feedings |
+| `TameExperience` | 100 | Experience for the tamer |
+| `TameDuration` | 5 s | Time limit of a round |
+| `HitsToCalm`, `MistakesAllowed` | 3, 2 | Win and lose limits |
+| `CalmZoneSize` | 0.28 | Width of the green zone, as a part of the bar |
+| `MarkerSpeed` | 0.8 | Speed of the marker |
+| `RetryTameCooldown` | 5 s | Wait after a failure |
+| `bRunAwayOnFail`, `RunawayActionTag` | on, `Actions.Flee` | Reaction to a failure |
+| `TameAbilityTag` | none | Approach ability of the tamer; the species assets use `Actions.Tame` |
+| `AbilitiesGrantedWhenTamed`, `EffectsOnTameSuccess` | empty | Extras on success |
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Requirements")
-TArray<FTameStatRequirement> StatRequirements;
-```
-Player stat requirements:
-```cpp
-struct FTameStatRequirement
-{
-    FGameplayAttribute Attribute;  // e.g., Attributes.Dexterity
-    FGameplayTag DisplayTag;       // For UI display
-    float MinValue;                // Minimum required value
-};
-```
+## Gameplay tags
 
-### Behavior
+| Purpose | Tags |
+|---|---|
+| State | `Tame.State.*` |
+| Role | `Tame.Role.Mount`, `Tame.Role.Companion` |
+| Attempt | `Tame.Attempt.InProgress`, `Tame.Attempt.Fail` |
+| Team when tamed | `Teams.Companions` |
+| Team set by `InitializeWild` and `InitializeHostile` | `Teams.Neutral`, `Teams.Enemies` |
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Behavior")
-float TameDuration = 5.f;
-```
-How long taming minigame lasts.
+The two initialize functions are for Blueprints. No C++ code or project asset calls them today, so a wild creature normally keeps the team of its character profile, for example `Teams.Dinosaurs`.
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Behavior")
-float RetryTameCooldown = 5.f;
-```
-Cooldown after failed tame attempt.
+Keep `TamedTeamTag` on `Teams.Companions`. With `Teams.Heroes`, tamed creatures attack every calm wild creature.
 
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Behavior")
-bool bRunAwayOnFail = true;
+## Add a species
 
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Taming|Behavior")
-FGameplayTag RunawayActionTag = FGameplayTag::RequestGameplayTag("Actions.Flee");
-```
-Behavior on tame failure.
-
-### GAS Integration
-
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="GAS")
-FGameplayTag TameAbilityTag;
-```
-Tag for taming ability activation.
-
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="GAS")
-TArray<TSubclassOf<UGameplayAbility>> AbilitiesGrantedWhenTamed;
-```
-Abilities creature gains when tamed.
-
-```cpp
-UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="GAS")
-TArray<TSubclassOf<UGameplayEffect>> EffectsOnTameSuccess;
-```
-Effects applied on successful taming.
-
-### Gameplay Tags
-
-**State Tags**:
-- `WildStateTag`: Applied when wild (default: `Tame.State.Wild`)
-- `HostileStateTag`: Applied when hostile (default: `Tame.State.Hostile`)
-- `TamedStateTag`: Applied when tamed (default: `Tame.State.Tamed`)
-
-**Team Tags**:
-- `WildTeamTag`: Wild creature team (default: `Teams.Neutral`)
-- `HostileTeamTag`: Hostile creature team (default: `Teams.Enemies`)
-- `TamedTeamTag`: Tamed creature team (default: `Teams.Heroes`)
-
-**Role Tags**:
-- `MountRoleTag`: Applied to mounts (default: `Tame.Role.Mount`)
-- `CompanionRoleTag`: Applied to companions (default: `Tame.Role.Companion`)
-
-**Attempt Tags**:
-- `InProgressTag`: Applied during taming (default: `Tame.Attempt.InProgress`)
-- `SuccessTag`: Applied on success (default: `Tame.Attempt.Success`)
-- `FailTag`: Applied on failure (default: `Tame.Attempt.Fail`)
-
-## Example Configuration
-
-### Easy Tame (Dodo)
-
-```
-Roles:
-  ✓ Can Be Mount: Yes
-  ✓ Can Be Companion: Yes
-
-Requirements:
-  - Required Item: Berries x3
-  - Stat Requirements: (none)
-
-Behavior:
-  - Tame Duration: 3 seconds
-  - Retry Cooldown: 5 seconds
-  - Run Away on Fail: No
-```
-
-### Hard Tame (T-Rex)
-
-```
-Roles:
-  ✓ Can Be Mount: Yes
-  ✗ Can Be Companion: No
-
-Requirements:
-  - Required Item: Prime Meat x10
-  - Stat Requirements:
-    * Strength >= 25
-    * Dexterity >= 20
-
-Behavior:
-  - Tame Duration: 10 seconds
-  - Retry Cooldown: 30 seconds
-  - Run Away on Fail: Yes
-  - Runaway Action: Actions.Flee.Aggressive
-```
-
-## See Also
-
-- [Taming Component](taming-component.md)
-- [States & Roles](taming-states-roles.md)
-- [Integration Guide](taming-integration.md)
-
+1. Create a `UTameSpeciesConfig` named `DA_Pangea_Tame_<Species>` under `/Game/Yarin`.
+2. Allow one role and set its AI controller.
+3. Set the item, the feedings and the minigame numbers.
+4. Set `TameAbilityTag` to `Actions.Tame`.
+5. Link the config with one of the three ways above.
+6. In Play In Editor, check success, failure, the message for a missing item, and saving and loading.

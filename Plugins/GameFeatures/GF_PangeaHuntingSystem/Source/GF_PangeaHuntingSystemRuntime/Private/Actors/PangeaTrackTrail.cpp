@@ -45,14 +45,6 @@ APangeaTrackTrail::APangeaTrackTrail()
 	DungMesh->SetupAttachment(RootComponent);
 	DungMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	InteractionVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionVolume"));
-	InteractionVolume->SetupAttachment(RootComponent);
-	InteractionVolume->InitSphereRadius(150.0f);
-	InteractionVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	// GameTraceChannel16 is the project's "Interactable" object channel, which the player's interaction sphere overlaps.
-	InteractionVolume->SetCollisionObjectType(ECC_GameTraceChannel16);
-	InteractionVolume->SetCollisionResponseToAllChannels(ECR_Overlap);
-
 	Trail = CreateDefaultSubobject<USplineComponent>(TEXT("Trail"));
 	Trail->SetupAttachment(RootComponent);
 
@@ -63,40 +55,36 @@ APangeaTrackTrail::APangeaTrackTrail()
 	HalfwayVolume = CreateDefaultSubobject<USphereComponent>(TEXT("HalfwayVolume"));
 	HalfwayVolume->SetupAttachment(RootComponent);
 	HalfwayVolume->InitSphereRadius(600.0f);
-	// Pawns only: this actor is interactable, and the interaction sphere must not find it here.
 	HalfwayVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	HalfwayVolume->SetCollisionObjectType(ECC_WorldDynamic);
 	HalfwayVolume->SetCollisionResponseToAllChannels(ECR_Ignore);
 	HalfwayVolume->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-
-	Prompt = NSLOCTEXT("PangeaHunting", "RevealTracks", "Reveal the creature's tracks");
 }
 
-void APangeaTrackTrail::OnInteractedByPawn_Implementation(APawn* Pawn, const FString& InteractionType)
+bool APangeaTrackTrail::NeedsHeapScan() const
+{
+	return GetProficiency() < SelfSufficientProficiency;
+}
+
+FVector APangeaTrackTrail::GetScanLocation() const
+{
+	return DungMesh->Bounds.Origin;
+}
+
+void APangeaTrackTrail::RevealTracksTo(UPangeaHunterSenseComponent& HunterSense)
+{
+	// shortcut: fills the replicated track points on the local machine, build them on the server before shipping multiplayer.
+	BuildTracks();
+	HunterSense.RevealTracksOf(this, GetRevealSeconds(GetProficiency()));
+}
+
+void APangeaTrackTrail::CompleteInspection()
 {
 	UAQSQuestManagerComponent* const QuestManager = UAQSQuestFunctionLibrary::GetQuestManager(this);
 	if (HasAuthority() && QuestManager != nullptr && InspectObjective.IsValid())
 	{
 		PangeaTrackTrail::CompleteObjective(*QuestManager, InspectObjective);
 	}
-}
-
-void APangeaTrackTrail::OnLocalInteractedByPawn_Implementation(APawn* Pawn, const FString& InteractionType)
-{
-	UPangeaHunterSenseComponent* const HunterSense = IsValid(Pawn) ? Pawn->FindComponentByClass<UPangeaHunterSenseComponent>() : nullptr;
-	if (HunterSense == nullptr)
-	{
-		return;
-	}
-
-	// shortcut: fills the replicated track points on the local machine, build them on the server before shipping multiplayer.
-	BuildTracks();
-	HunterSense->RevealTracksOf(this, GetRevealSeconds(GetProficiency()));
-}
-
-FText APangeaTrackTrail::GetInteractableName_Implementation()
-{
-	return Prompt;
 }
 
 float APangeaTrackTrail::GetRevealSeconds(const int32 Proficiency) const
@@ -205,7 +193,7 @@ int32 APangeaTrackTrail::GetProficiency() const
 
 void APangeaTrackTrail::RefreshHeapRequirement()
 {
-	const bool bNeedsHeap = GetProficiency() < SelfSufficientProficiency;
+	const bool bNeedsHeap = NeedsHeapScan();
 	TrackEmitter->SetHiddenUntilRevealed(bNeedsHeap);
 
 	if (!bNeedsHeap)

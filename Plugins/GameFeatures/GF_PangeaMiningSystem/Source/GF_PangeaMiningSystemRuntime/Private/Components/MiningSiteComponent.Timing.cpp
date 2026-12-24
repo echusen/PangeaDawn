@@ -30,6 +30,9 @@ void UMiningSiteComponent::Serialize(FArchive& Ar)
 		MiningDayElapsedSeconds = 0.0;
 		CompletedMiningDays = 0;
 		WorkerRiskSeed = 0;
+		AssignedCreatureId.Invalidate();
+		AssignedCreatureName = FText::GetEmpty();
+		AssignedCreatureBonus = 0.0f;
 		bClockInitialized = false;
 		bAwaitingTimingRestore = true;
 	}

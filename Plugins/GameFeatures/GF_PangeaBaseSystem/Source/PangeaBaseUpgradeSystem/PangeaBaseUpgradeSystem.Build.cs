@@ -34,7 +34,8 @@ public class PangeaBaseUpgradeSystem : ModuleRules
                 "AscentQuestSystem",
                 "AscentMapsSystem",
                 "AscentSaveSystem",
-                "AdvancedRPGSystem"
+                "AdvancedRPGSystem",
+                "PangeaCore"
             }
         );
     }

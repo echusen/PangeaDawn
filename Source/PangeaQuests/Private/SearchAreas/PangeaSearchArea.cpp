@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 
+#include "AMSMapMarkerComponent.h"
 #include "AQSQuestFunctionLibrary.h"
 #include "AQSQuestManagerComponent.h"
 #include "AQSQuestTargetComponent.h"
@@ -19,6 +20,9 @@ APangeaSearchArea::APangeaSearchArea()
 	SetRootComponent(SearchVolume);
 
 	QuestTarget = CreateDefaultSubobject<UAQSQuestTargetComponent>(TEXT("QuestTarget"));
+
+	QuestMarker = CreateDefaultSubobject<UAMSMapMarkerComponent>(TEXT("QuestMarker"));
+	QuestMarker->SetupAttachment(SearchVolume);
 }
 
 FGameplayTag APangeaSearchArea::GetSearchGroup() const
@@ -84,6 +88,14 @@ void APangeaSearchArea::SearchIfPlayerInside()
 	}
 }
 
+void APangeaSearchArea::OnLoaded_Implementation()
+{
+	if (bSearched || bExcluded)
+	{
+		UnregisterQuestTarget();
+	}
+}
+
 void APangeaSearchArea::BeginPlay()
 {
 	Super::BeginPlay();
@@ -139,5 +151,13 @@ void APangeaSearchArea::UnregisterQuestTarget()
 	if (UAQSQuestManagerComponent* const QuestManager = UAQSQuestFunctionLibrary::GetQuestManager(this); QuestManager != nullptr && IsValid(QuestTarget))
 	{
 		QuestManager->UnregisterTarget(QuestTarget);
+	}
+
+	// The running objective still lists this area, so ACF's marker manager would pin it again on its next refresh.
+	// Without a marker component it has nothing to pin; EndPlay of the component removes the current pin.
+	if (IsValid(QuestMarker))
+	{
+		QuestMarker->DestroyComponent();
+		QuestMarker = nullptr;
 	}
 }

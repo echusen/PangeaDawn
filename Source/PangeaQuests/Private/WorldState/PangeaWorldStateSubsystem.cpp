@@ -4,8 +4,42 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "UObject/UObjectGlobals.h"
+
+#include "ALSLoadAndSaveSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaWorldState, Log, All);
+
+void UPangeaWorldStateSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+
+	FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &UPangeaWorldStateSubsystem::HandlePreLoadMap);
+}
+
+void UPangeaWorldStateSubsystem::Deinitialize()
+{
+	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
+
+	Super::Deinitialize();
+}
+
+void UPangeaWorldStateSubsystem::HandlePreLoadMap(const FWorldContext& WorldContext, const FString& MapName)
+{
+	const UGameInstance* const GameInstance = GetGameInstance();
+	const UALSLoadAndSaveSubsystem* const SaveSystem = GameInstance->GetSubsystem<UALSLoadAndSaveSubsystem>();
+	if (WorldContext.OwningGameInstance != GameInstance || SaveSystem == nullptr)
+	{
+		return;
+	}
+
+	// ACF's NewGame sets both right before it opens the level. Travel and loading use another load type. Clearing before
+	// the map loads matters: construction sites read the world state in their BeginPlay.
+	if (SaveSystem->IsNewGame() && SaveSystem->GetLoadType() == ELoadType::EDontReload)
+	{
+		Values.Reset();
+	}
+}
 
 UPangeaWorldStateSubsystem* UPangeaWorldStateSubsystem::Get(const UObject* WorldContextObject)
 {

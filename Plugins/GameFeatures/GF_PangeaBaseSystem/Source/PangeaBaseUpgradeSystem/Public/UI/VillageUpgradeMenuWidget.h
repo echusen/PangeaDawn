@@ -12,6 +12,7 @@ class APawn;
 class UPangeaUpgradeSystemComponent;
 class URequirementEntryWidget;
 class UFacilityUnlockEntryWidget;
+class UUpgradeRequirement;
 
 class UTextBlock;
 class UScrollBox;
@@ -78,5 +79,6 @@ protected:
 private:
 	UPangeaUpgradeSystemComponent* GetUpgradeSystem() const;
 	FText GetFacilityDisplayName(const FGameplayTag& FacilityTag) const;
+	void AddRequirementRow(UUpgradeRequirement* Requirement, bool bMet);
 	void RefreshUI();
 };

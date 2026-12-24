@@ -6,14 +6,14 @@ public class PangeaDinosaurAI : ModuleRules
 {
 	public PangeaDinosaurAI(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new string[] { "MountSystem", "CharacterController", "CollisionsManager", "InventorySystem" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "MountSystem", "CharacterController", "CollisionsManager", "InventorySystem", "GameplayAbilities", "GameplayTasks", "AscentTargetingSystem", "Slate", "SlateCore" });
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "GameplayAbilities" }); // PIE/save regression tests.
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd" }); // PIE/save regression tests.
 		}
 
 		// Public headers derive from ACF character/initializer and expose save/interaction interfaces.
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "PangeaCore", "ModularGameplay", "AscentCombatFramework", "AscentSaveSystem", "AscentCoreInterfaces", "AdvancedRPGSystem", "AscentGASRuntime" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "PangeaCore", "ModularGameplay", "AscentCombatFramework", "AscentSaveSystem", "AscentCoreInterfaces", "AdvancedRPGSystem", "AscentGASRuntime", "UMG", "AIFramework", "ActionsSystem" });
 	}
 }

@@ -22,6 +22,11 @@ void UMiningSiteComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		TGuardValue<bool> Guard(bTimingOperationInProgress, true);
 		AccountElapsedTime(); // Day/production accounting only; transport owns dispatch policy.
 	}
+
+	if (IsTimingReady())
+	{
+		SyncAssignedCreature();
+	}
 }
 
 void UMiningSiteComponent::BeginPlay()
@@ -166,4 +171,7 @@ void UMiningSiteComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(UMiningSiteComponent, WorkerVacancies);
 	DOREPLIFETIME(UMiningSiteComponent, MiningDayElapsedSeconds);
 	DOREPLIFETIME(UMiningSiteComponent, CompletedMiningDays);
+	DOREPLIFETIME(UMiningSiteComponent, AssignedCreatureId);
+	DOREPLIFETIME(UMiningSiteComponent, AssignedCreatureName);
+	DOREPLIFETIME(UMiningSiteComponent, AssignedCreatureBonus);
 }

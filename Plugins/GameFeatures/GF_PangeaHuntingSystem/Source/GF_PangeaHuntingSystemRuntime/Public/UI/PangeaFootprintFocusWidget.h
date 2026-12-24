@@ -4,6 +4,9 @@
 #include "Blueprint/UserWidget.h"
 #include "PangeaFootprintFocusWidget.generated.h"
 
+class APlayerController;
+class UCanvasPanel;
+
 /**
  * HUD ring that fills while the player keeps the crosshair on an unidentified footprint.
  * Draws itself in NativePaint so it needs no designer-made widget tree.
@@ -14,6 +17,13 @@ class GF_PANGEAHUNTINGSYSTEMRUNTIME_API UPangeaFootprintFocusWidget : public UUs
 	GENERATED_BODY()
 
 public:
+	/** Returns the canvas of the player's HUD that takes gameplay overlays ("PangeaGameplayOverlay"), or null while the HUD does not exist yet. */
+	static UCanvasPanel* FindHUDOverlay(APlayerController& PlayerController);
+
+	/** Creates a hidden ring in the middle of the player's HUD (canvas "PangeaGameplayOverlay"). Returns null while the HUD does not exist yet. */
+	static UPangeaFootprintFocusWidget* CreateOnHUD(
+		APlayerController& PlayerController, TSubclassOf<UPangeaFootprintFocusWidget> WidgetClass, const FVector2D& Size);
+
 	/** Shows or hides the ring and sets how far it is filled. Progress is clamped to the 0 to 1 range. */
 	UFUNCTION(BlueprintCallable, Category = "Hunting|Focus")
 	void SetFocusState(bool bInHasTarget, float InProgress);

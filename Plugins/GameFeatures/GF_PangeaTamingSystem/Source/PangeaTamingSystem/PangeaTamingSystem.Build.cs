@@ -6,7 +6,13 @@ public class PangeaTamingSystem : ModuleRules
 {
 	public PangeaTamingSystem(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new string[] { "AIFramework", "AscentUINavigationSystem" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIFramework", "AscentUINavigationSystem", "AscentGASRuntime", "CommonInput" });
+
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "PangeaDinosaurAI", "AdvancedRPGSystem" }); // Creature leveling test.
+		}
+
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		// TamingWidget publicly inherits from ACFHUDUserWidget, which derives from CommonUI.

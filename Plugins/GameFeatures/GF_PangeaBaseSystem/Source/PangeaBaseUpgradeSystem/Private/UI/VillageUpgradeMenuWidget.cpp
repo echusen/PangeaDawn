@@ -9,7 +9,10 @@
 #include "Actors/VillageBase.h"
 #include "ANSNavPageWidget.h"
 #include "Components/UpgradeSystemComponent.h"
+#include "Objects/Requirements/Req_HasItems.h"
+#include "Objects/Requirements/Req_MilestoneCompleted.h"
 #include "Objects/UpgradeRequirement.h"
+#include "Progression/PangeaProgressionLibrary.h"
 #include "UI/FacilityUnlockEntryWidget.h"
 #include "UI/RequirementEntryWidget.h"
 
@@ -79,6 +82,19 @@ FText UVillageUpgradeMenuWidget::GetFacilityDisplayName(const FGameplayTag& Faci
 	}
 
 	return FText::FromString(FacilityTag.ToString());
+}
+
+void UVillageUpgradeMenuWidget::AddRequirementRow(UUpgradeRequirement* const Requirement, const bool bMet)
+{
+	URequirementEntryWidget* const Entry = CreateWidget<URequirementEntryWidget>(this, RequirementEntryClass);
+	if (Entry == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("FAILED to create RequirementEntryWidget!"));
+		return;
+	}
+
+	Entry->InitFromRequirement(Requirement, bMet);
+	RequirementsScroll->AddChild(Entry);
 }
 
 void UVillageUpgradeMenuWidget::RefreshUI()
@@ -187,19 +203,27 @@ void UVillageUpgradeMenuWidget::RefreshUI()
 				const bool bMet = !Unmet.Contains(Req);
 				UE_LOG(LogTemp, Warning, TEXT("Requirement '%s' Met = %s"), *GetNameSafe(Req), bMet ? TEXT("TRUE") : TEXT("FALSE"));
 
-				URequirementEntryWidget* const Entry = CreateWidget<URequirementEntryWidget>(this, RequirementEntryClass);
-
-				if (Entry == nullptr)
+				// A finished earlier milestone asks nothing of the player and has no text of its own.
+				if (bMet && Req->IsA<UReq_MilestoneCompleted>())
 				{
-					UE_LOG(LogTemp, Error, TEXT("FAILED to create RequirementEntryWidget!"));
 					continue;
 				}
 
-				Entry->InitFromRequirement(Req, bMet);
-				RequirementsScroll->AddChild(Entry);
-
+				AddRequirementRow(Req, bMet);
 				AddedRequirementCount++;
 			}
+		}
+
+		// The price reads like one more requirement, so it uses the same rows.
+		for (const FPangeaUpgradeItemCost& Cost : NextLevelDef.ItemCosts)
+		{
+			UReq_HasItems* const CostRequirement = NewObject<UReq_HasItems>(this);
+			FRequiredACFItem Item;
+			Item.ItemClass = Cost.ItemClass;
+			Item.Count = Cost.Count;
+			CostRequirement->RequiredItems.Add(Item);
+			AddRequirementRow(CostRequirement, CostRequirement->IsRequirementMet(InteractingPawn));
+			AddedRequirementCount++;
 		}
 	}
 
@@ -231,6 +255,13 @@ void UVillageUpgradeMenuWidget::RefreshUI()
 		UpgradeSystem->GetFacilitiesUnlockedAtLevel(NextLevelDef.Level, Facilities);
 
 		UE_LOG(LogTemp, Warning, TEXT("Facilities unlocked at next level: %d"), Facilities.Num());
+
+		if (!NextLevelDef.PerkSummary.IsEmpty())
+		{
+			UFacilityUnlockEntryWidget* const PerkEntry = CreateWidget<UFacilityUnlockEntryWidget>(this, FacilityUnlockEntryClass);
+			PerkEntry->InitFromFacilityDisplayName(FGameplayTag(), NextLevelDef.PerkSummary);
+			UnlocksScroll->AddChild(PerkEntry);
+		}
 
 		for (const FGameplayTag& Tag : Facilities)
 		{
@@ -283,6 +314,15 @@ void UVillageUpgradeMenuWidget::OnUpgradeButtonClicked()
 	}
 
 	const bool bSuccess = VillageActor->UpgradeBase(InteractingPawn);
+
+	const UPangeaUpgradeSystemComponent* const UpgradeSystem = GetUpgradeSystem();
+	if (UpgradeSystem != nullptr)
+	{
+		const FText Message = bSuccess
+			? FText::Format(NSLOCTEXT("PangeaSettlement", "LevelReached", "Settlement reached level {0}"), FText::AsNumber(UpgradeSystem->CurrentLevel))
+			: UpgradeSystem->LastUpgradeResult.Reason;
+		UPangeaProgressionLibrary::ShowNotification(InteractingPawn, Message);
+	}
 
 	if (bSuccess)
 	{

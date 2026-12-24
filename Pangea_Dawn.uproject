@@ -40,7 +40,7 @@
 		{
 			"Name": "PangeaEditor",
 			"Type": "Editor",
-			"LoadingPhase": "Default",
+			"LoadingPhase": "PostDefault",
 			"AdditionalDependencies": [
 				"Engine",
 				"CoreUObject"
@@ -119,6 +119,10 @@
 		},
 		{
 			"Name": "GF_PangeaHuntingSystem",
+			"Enabled": true
+		},
+		{
+			"Name": "GF_PangeaHarvestingSystem",
 			"Enabled": true
 		},
 		{

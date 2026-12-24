@@ -211,6 +211,33 @@ void UPangeaBreedableComponent::EndFertilityCooldown()
 	UE_LOG(LogTemp, Warning, TEXT("%s: fertility cooldown ended"), *GetOwner()->GetName());
 }
 
+FText UPangeaBreedableComponent::GetInheritableStatsText() const
+{
+	const UPangeaBreedingFragment* const BreedingFragment = GetBreedingFragment();
+	if (BreedingFragment == nullptr)
+	{
+		return FText::GetEmpty();
+	}
+
+	TArray<FText> Stats;
+
+	for (const FPangeaInheritedStatRule& Rule : BreedingFragment->InheritedStatRules)
+	{
+		if (Rule.StatTag.IsValid())
+		{
+			// The last tag segment is the stat's name, for example "Health".
+			const FString TagName = Rule.StatTag.ToString();
+			int32 LastDot = INDEX_NONE;
+			TagName.FindLastChar(TEXT('.'), LastDot);
+			Stats.Add(FText::Format(NSLOCTEXT("PangeaBreeding", "StatValue", "{0} {1}"),
+				FText::FromString(TagName.RightChop(LastDot + 1)),
+				FText::AsNumber(FMath::RoundToInt(GetInheritedSourceValue(Rule.StatType, Rule.StatTag)))));
+		}
+	}
+
+	return FText::Join(FText::FromString(TEXT("   ")), Stats);
+}
+
 FParentSnapshot UPangeaBreedableComponent::BuildParentSnapshot() const
 {
 	FParentSnapshot Snapshot;
@@ -603,7 +630,12 @@ void UPangeaBreedableComponent::OnComponentSaved()
 	}
 
 	EnsureFallbackIdentity();
-	FertilityCooldownRemaining = GetFertilityCooldownRemaining();
+	// ALS saves the world on a worker thread and the timer manager asserts off the game thread; there, keep the value
+	// UpdateFertilityCooldown refreshes every second.
+	if (IsInGameThread())
+	{
+		FertilityCooldownRemaining = GetFertilityCooldownRemaining();
+	}
 	BreedingStateVersion = 1;
 }
 

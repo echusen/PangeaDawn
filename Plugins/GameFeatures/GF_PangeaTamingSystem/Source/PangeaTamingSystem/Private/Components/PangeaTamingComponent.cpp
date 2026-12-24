@@ -6,12 +6,13 @@
 #include "AIController.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "BrainComponent.h"
 #include "CommonActivatableWidget.h"
 #include "Engine/GameInstance.h"
 
 #include "Actors/ACFCharacter.h"
 #include "ANSUIPlayerSubsystem.h"
-#include "Components/ACFCompanionGroupAIComponent.h"
+#include "ARSLevelingComponent.h"
 #include "Components/ACFInteractionComponent.h"
 #include "Components/ACFInventoryComponent.h"
 #include "Components/ACFTeamComponent.h"
@@ -21,6 +22,7 @@
 #include "Game/ACFFunctionLibrary.h"
 #include "Game/ACFPlayerController.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Progression/PangeaProgressionLibrary.h"
 #include "UI/TamingWidget.h"
 
 UPangeaTamingComponent::UPangeaTamingComponent()
@@ -117,7 +119,7 @@ void UPangeaTamingComponent::ResolveConfigFromOwnerClass()
 // --------------------- PREREQUISITES ------------------------
 // ------------------------------------------------------------
 
-bool UPangeaTamingComponent::HasRequiredStats(AActor* Instigator) const
+bool UPangeaTamingComponent::HasRequiredStats(AActor* Instigator, FText& OutReason) const
 {
 	if (TameSpeciesConfig == nullptr || TameSpeciesConfig->StatRequirements.IsEmpty())
 	{
@@ -142,6 +144,9 @@ bool UPangeaTamingComponent::HasRequiredStats(AActor* Instigator) const
 		{
 			const FString Label = Req.DisplayTag.IsValid() ? Req.DisplayTag.ToString() : Req.Attribute.GetName();
 			UE_LOG(LogTemp, Warning, TEXT("[Taming] Stat check failed %s: %.2f < %.2f"), *Label, Value, Req.MinValue);
+			OutReason = FText::Format(NSLOCTEXT("PangeaTaming", "NeedsStat", "You need {0} {1} to tame this creature"),
+				FText::FromString(FName::NameToDisplayString(Req.Attribute.GetName(), false)),
+				FText::AsNumber(FMath::CeilToInt(Req.MinValue)));
 
 			return false;
 		}
@@ -167,7 +172,7 @@ bool UPangeaTamingComponent::HasRequiredItem(AActor* Instigator) const
 		&& Inventory->GetTotalCountOfItemsByClass(TameSpeciesConfig->RequiredTamingItem) >= TameSpeciesConfig->RequiredItemCount;
 }
 
-bool UPangeaTamingComponent::CheckTamePrerequisites(AActor* Instigator) const
+bool UPangeaTamingComponent::CheckTamePrerequisites(AActor* Instigator, FText& OutReason) const
 {
 	if (!IsValid(Instigator) || !CanBeTamed() || TamedState == ETameState::Tamed)
 	{
@@ -177,10 +182,40 @@ bool UPangeaTamingComponent::CheckTamePrerequisites(AActor* Instigator) const
 	const UAbilitySystemComponent* const ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Instigator);
 	if (ASC != nullptr && TameSpeciesConfig->FailTag.IsValid() && ASC->HasMatchingGameplayTag(TameSpeciesConfig->FailTag))
 	{
+		OutReason = NSLOCTEXT("PangeaTaming", "TooSoon", "It does not trust you yet. Give it a moment.");
 		return false;
 	}
 
-	return HasRequiredItem(Instigator) && HasRequiredStats(Instigator);
+	if (!HasRequiredItem(Instigator))
+	{
+		OutReason = FText::Format(NSLOCTEXT("PangeaTaming", "NeedsItem", "You need {0} x{1} to tame this creature"),
+			TameSpeciesConfig->RequiredTamingItem->GetDefaultObject<UACFItem>()->GetItemName(),
+			FText::AsNumber(TameSpeciesConfig->RequiredItemCount));
+		return false;
+	}
+
+	if (!HasRequiredStats(Instigator, OutReason))
+	{
+		return false;
+	}
+
+	if (TameSpeciesConfig->FeedingsToTame > 0)
+	{
+		const ACharacter* const Character = Cast<ACharacter>(Instigator);
+		if (Character != nullptr && !Character->bIsCrouched)
+		{
+			OutReason = NSLOCTEXT("PangeaTaming", "Crouch", "It is wary of you. Approach it crouched.");
+			return false;
+		}
+
+		if (GetWorld()->GetTimeSeconds() < NextFeedingTime)
+		{
+			OutReason = NSLOCTEXT("PangeaTaming", "StillEating", "It is still eating");
+			return false;
+		}
+	}
+
+	return true;
 }
 
 // ------------------------------------------------------------
@@ -236,8 +271,17 @@ void UPangeaTamingComponent::InitializeHostile()
 
 void UPangeaTamingComponent::StartTameAttempt(AActor* Instigator)
 {
-	if (!CheckTamePrerequisites(Instigator) || IsValid(ActiveMinigameWidget))
+	FText BlockReason;
+	if (!CheckTamePrerequisites(Instigator, BlockReason) || IsValid(ActiveMinigameWidget))
 	{
+		UPangeaProgressionLibrary::ShowNotification(Instigator, BlockReason);
+		return;
+	}
+
+	if (TameSpeciesConfig->FeedingsToTame > 0)
+	{
+		// The tamer already crouches with the food in hand; the tame action would make them stand up.
+		StartMinigame(Instigator, GetOwner(), TameSpeciesConfig->TameDuration);
 		return;
 	}
 
@@ -258,6 +302,16 @@ void UPangeaTamingComponent::StartTameAttempt(AActor* Instigator)
 			Character->TriggerAction(TameSpeciesConfig->TameAbilityTag, EActionPriority::EHigh, false);
 		}
 	}
+}
+
+void UPangeaTamingComponent::AcceptFeeding()
+{
+	NextFeedingTime = GetWorld()->GetTimeSeconds() + TameSpeciesConfig->FeedingInterval;
+	ConsumeTameItems();
+	UPangeaProgressionLibrary::ShowNotification(CachedInstigator.Get(),
+		FText::Format(NSLOCTEXT("PangeaTaming", "Fed", "It eats from your hand ({0}/{1})"),
+			FText::AsNumber(FeedingsDone),
+			FText::AsNumber(TameSpeciesConfig->FeedingsToTame)));
 }
 
 // ------------------------------------------------------------
@@ -282,6 +336,14 @@ void UPangeaTamingComponent::OnTameResolved(bool bSuccess, ETamedRole DesiredRol
 		return;
 	}
 
+	++FeedingsDone;
+	if (FeedingsDone < TameSpeciesConfig->FeedingsToTame)
+	{
+		AcceptFeeding();
+		return;
+	}
+
+	// A successful tame consumes the last portion itself.
 	TransitionToTamedState(DesiredRole);
 }
 
@@ -306,6 +368,8 @@ void UPangeaTamingComponent::TransitionToTamedState(ETamedRole DesiredRole)
 	GrantTamedAbilities();
 	ApplyTameSuccessEffects();
 	ConsumeTameItems();
+	UPangeaProgressionLibrary::AwardExperience(
+		CachedInstigator.Get(), TameSpeciesConfig->TameExperience, NSLOCTEXT("PangeaTaming", "Tamed", "Creature tamed"));
 
 	// --- Broadcast event ---
 	OnTameStateChanged.Broadcast(TamedState);
@@ -334,7 +398,11 @@ void UPangeaTamingComponent::TransitionToFailedState(AActor* Instigator)
 	AddTagToActor(Instigator, TameSpeciesConfig->FailTag);
 	StartTameCooldown(Instigator);
 
-	if (TameSpeciesConfig->RunawayActionTag.IsValid())
+	UPangeaProgressionLibrary::ShowNotification(Instigator,
+		FeedingsDone > 0 ? NSLOCTEXT("PangeaTaming", "StartledFed", "You startled it, but it has not forgotten your food. Give it a moment.")
+						 : NSLOCTEXT("PangeaTaming", "Startled", "You startled it. Give it a moment."));
+
+	if (TameSpeciesConfig->bRunAwayOnFail && TameSpeciesConfig->RunawayActionTag.IsValid())
 	{
 		if (AACFCharacter* Dino = Cast<AACFCharacter>(GetOwner()))
 		{
@@ -356,12 +424,17 @@ void UPangeaTamingComponent::HandleTameStateChanged(ETameState NewState)
 		Controller = UACFFunctionLibrary::GetLocalACFPlayerController(GetWorld());
 	}
 
-	if (NewState == ETameState::Tamed && TamedRole == ETamedRole::Companion && Controller != nullptr && GetOwner()->HasAuthority())
+	// The player's UPangeaCompanionCommandComponent finds tamed creatures by itself. Do not add them to ACF's companion
+	// group: that initializes the character from its profile again and resets its team, level and health.
+	if (NewState == ETameState::Tamed && Controller != nullptr && GetOwner()->HasAuthority())
 	{
-		if (UACFCompanionGroupAIComponent* Group = Controller->FindComponentByClass<UACFCompanionGroupAIComponent>())
+		if (UARSLevelingComponent* Leveling = GetOwner()->FindComponentByClass<UARSLevelingComponent>())
 		{
-			Group->AddExistingCharacterToGroup(Cast<AACFCharacter>(GetOwner()));
+			Leveling->OnCharacterLevelUp.AddUniqueDynamic(this, &UPangeaTamingComponent::HandleLevelUp);
 		}
+
+		Controller->OnPossessedPawnChanged.AddUniqueDynamic(this, &UPangeaTamingComponent::HandleTamerPawnChanged);
+		HandleTamerPawnChanged(nullptr, Controller->GetPawn());
 	}
 
 	// Do not forcibly register distant dinosaurs or steal another player's interaction.
@@ -369,8 +442,58 @@ void UPangeaTamingComponent::HandleTameStateChanged(ETameState NewState)
 	{
 		if (UACFInteractionComponent* Interaction = Controller->GetPawn()->FindComponentByClass<UACFInteractionComponent>())
 		{
-			Interaction->RefreshInteractions();
+			// ACF keeps the old prompt while the best interactable stays the same actor, so "Tame" would remain on screen.
+			if (Interaction->GetCurrentBestInteractableActor() == GetOwner())
+			{
+				Interaction->UnregisterInteractable(GetOwner());
+				Interaction->RegisterInteractable(GetOwner());
+			}
+			else
+			{
+				Interaction->RefreshInteractions();
+			}
 		}
+	}
+}
+
+void UPangeaTamingComponent::HandleTamerPawnChanged(APawn* OldPawn, APawn* NewPawn)
+{
+	// The tamer possesses a mount while riding. Listening to another creature could pass experience around in a circle.
+	if (NewPawn == nullptr || NewPawn->FindComponentByClass<UPangeaTamingComponent>() != nullptr)
+	{
+		return;
+	}
+
+	if (UARSLevelingComponent* Leveling = NewPawn->FindComponentByClass<UARSLevelingComponent>())
+	{
+		Leveling->OnCurrentExpValueChanged.AddUniqueDynamic(this, &UPangeaTamingComponent::HandleTamerExperienceGained);
+	}
+}
+
+void UPangeaTamingComponent::HandleTamerExperienceGained(int32 CurrentExperience, int32 Gained)
+{
+	const AACFCharacter* const Creature = Cast<AACFCharacter>(GetOwner());
+	const APlayerController* const Controller = UACFFunctionLibrary::GetLocalACFPlayerController(GetWorld());
+	const APawn* const Tamer = Controller != nullptr ? Controller->GetPawn() : nullptr;
+	UARSLevelingComponent* const Leveling = GetOwner()->FindComponentByClass<UARSLevelingComponent>();
+	if (Creature == nullptr || !Creature->IsAlive() || Tamer == nullptr || Leveling == nullptr)
+	{
+		return;
+	}
+
+	if (FVector::DistSquared(Creature->GetActorLocation(), Tamer->GetActorLocation()) <= FMath::Square(SharedExperienceRadius))
+	{
+		Leveling->AddExp(Gained);
+	}
+}
+
+void UPangeaTamingComponent::HandleLevelUp(int32 NewLevel)
+{
+	const AACFCharacter* const Creature = Cast<AACFCharacter>(GetOwner());
+	if (Creature != nullptr)
+	{
+		UPangeaProgressionLibrary::ShowNotification(UACFFunctionLibrary::GetLocalACFPlayerController(GetWorld()),
+			FText::Format(NSLOCTEXT("PangeaTaming", "LevelUp", "{0} reached level {1}"), Creature->GetCharacterName(), FText::AsNumber(NewLevel)));
 	}
 }
 
@@ -446,7 +569,8 @@ void UPangeaTamingComponent::StartTameCooldown(AActor* Instigator)
 
 void UPangeaTamingComponent::StartMinigame(AActor* Instigator, AActor* Target, float Duration)
 {
-	if (Target != GetOwner() || !CheckTamePrerequisites(Instigator) || IsValid(ActiveMinigameWidget))
+	FText BlockReason;
+	if (Target != GetOwner() || !CheckTamePrerequisites(Instigator, BlockReason) || IsValid(ActiveMinigameWidget))
 	{
 		return;
 	}
@@ -467,10 +591,22 @@ void UPangeaTamingComponent::StartMinigame(AActor* Instigator, AActor* Target, f
 	UCommonActivatableWidget* const Page = UI != nullptr ? UI->SpawnWidgetByTag(FGameplayTag::RequestGameplayTag(TEXT("UI.Widget.Pangea.Taming"))) : nullptr;
 	if (UTamingWidget* Widget = Cast<UTamingWidget>(Page))
 	{
-		Widget->Duration = FMath::Max(0.1f, Duration);
+		FPangeaTamingRound Round;
+		Round.HitsNeeded = TameSpeciesConfig->HitsToCalm;
+		Round.MissesAllowed = TameSpeciesConfig->MistakesAllowed;
+		Round.ZoneSize = TameSpeciesConfig->CalmZoneSize;
+		Round.MarkerSpeed = TameSpeciesConfig->MarkerSpeed;
+
 		Widget->OnResult.AddDynamic(this, &UPangeaTamingComponent::OnMinigameResult);
 		ActiveMinigameWidget = Widget;
-		Widget->StartCountdown(Duration);
+		SetHoldingStill(true);
+		Widget->StartRound(Round,
+			Duration,
+			TameSpeciesConfig->FeedingsToTame > 0
+				? FText::Format(NSLOCTEXT("PangeaTaming", "FeedingTitle", "Feeding {0} of {1}"),
+					  FText::AsNumber(FeedingsDone + 1),
+					  FText::AsNumber(TameSpeciesConfig->FeedingsToTame))
+				: NSLOCTEXT("PangeaTaming", "CalmingTitle", "Calm the creature"));
 		UE_LOG(LogTemp, Log, TEXT("[TamingComponent] Minigame started for %s"), *GetNameSafe(Target));
 	}
 	else
@@ -486,6 +622,8 @@ void UPangeaTamingComponent::OnMinigameResult(bool bSuccess)
 	{
 		return;
 	}
+
+	SetHoldingStill(false);
 
 	// Release our reference before deactivation so cancellation cannot re-enter.
 	UTamingWidget* const Widget = Cast<UTamingWidget>(ActiveMinigameWidget);
@@ -510,6 +648,28 @@ void UPangeaTamingComponent::OnMinigameResult(bool bSuccess)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[TamingComponent] Minigame failed for %s"), *GetNameSafe(GetOwner()));
 		OnTameResolved(false, TamedRole);
+	}
+}
+
+void UPangeaTamingComponent::SetHoldingStill(const bool bHoldStill) const
+{
+	const APawn* const Creature = Cast<APawn>(GetOwner());
+	AAIController* const AIController = Creature != nullptr ? Cast<AAIController>(Creature->GetController()) : nullptr;
+	UBrainComponent* const Brain = AIController != nullptr ? AIController->GetBrainComponent() : nullptr;
+	if (Brain == nullptr)
+	{
+		return;
+	}
+
+	const FString Reason(TEXT("Taming minigame"));
+	if (bHoldStill)
+	{
+		AIController->StopMovement();
+		Brain->PauseLogic(Reason);
+	}
+	else
+	{
+		Brain->ResumeLogic(Reason);
 	}
 }
 
@@ -749,6 +909,9 @@ void UPangeaTamingComponent::SwitchAIController(TSubclassOf<AAIController> NewCo
 	{
 		return;
 	}
+
+	// ACF spawns this class when the player dismounts; without it a tamed mount would get its wild controller back.
+	Pawn->AIControllerClass = NewControllerClass;
 
 	// Never destroy a player's controller (including when a tamed mount is possessed).
 	if (Pawn->GetController() != nullptr && (!Pawn->GetController()->IsA<AAIController>() || Pawn->GetController()->IsA(NewControllerClass)))

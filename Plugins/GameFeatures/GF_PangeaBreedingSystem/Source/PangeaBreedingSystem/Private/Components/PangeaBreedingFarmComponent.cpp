@@ -4,12 +4,17 @@
 
 #include "Actors/PangeaBreedingFarmActor.h"
 #include "Actors/PangeaEggActor.h"
+#include "Components/ACFInventoryComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/PangeaBreedableComponent.h"
 #include "Definitions/PangeaBreedingFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Helpers/PangeaBreedingLibrary.h"
+#include "GameFramework/Pawn.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Items/PangeaEggItem.h"
+#include "Objects/PangeaGeneticStrategy.h"
+#include "Progression/PangeaProgressionLibrary.h"
 
 UPangeaBreedingFarmComponent::UPangeaBreedingFarmComponent()
 {
@@ -208,29 +213,92 @@ APangeaEggActor* UPangeaBreedingFarmComponent::SpawnEgg(UPangeaBreedableComponen
 	UPangeaCreatureDefinition* CreatureDefinition,
 	const UPangeaBreedingFragment* BreedingFragment)
 {
-	FActorSpawnParameters Params;
-	Params.Owner = GetOwner();
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-
-	const FVector SpawnLocation = GetOwner() != nullptr ? GetOwner()->GetActorLocation() : FVector::ZeroVector;
-	const TSubclassOf<APangeaEggActor> EggClassToSpawn =
-		BreedingFragment != nullptr && BreedingFragment->EggActorClass ? BreedingFragment->EggActorClass : EggClass;
-	if (!EggClassToSpawn)
-	{
-		return nullptr;
-	}
-
 	UPangeaGeneticStrategy* const StrategyToUse = UPangeaBreedingLibrary::CreateGeneticStrategy(this, Female, GeneticStrategy);
 	if (StrategyToUse == nullptr)
 	{
 		return nullptr;
 	}
 
+	return SpawnIncubatingEgg(Male->BuildParentSnapshot(), Female->BuildParentSnapshot(), StrategyToUse, CreatureDefinition, BreedingFragment);
+}
+
+int32 UPangeaBreedingFarmComponent::IncubateCarriedEggs(APawn* Carrier)
+{
+	UACFInventoryComponent* const Inventory = IsValid(Carrier) ? Carrier->FindComponentByClass<UACFInventoryComponent>() : nullptr;
+	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || Inventory == nullptr)
+	{
+		return 0;
+	}
+
+	int32 IncubatedCount = 0;
+	const TArray<FInventoryItem> CarriedItems = Inventory->GetInventory();
+	for (const FInventoryItem& Item : CarriedItems)
+	{
+		if (!Item.ItemClass || !Item.ItemClass->IsChildOf<UPangeaEggItem>())
+		{
+			continue;
+		}
+
+		const UPangeaEggItem* const EggItem = Item.ItemClass->GetDefaultObject<UPangeaEggItem>();
+		UPangeaCreatureDefinition* const Definition = EggItem->CreatureDefinition;
+		const UPangeaBreedingFragment* const Fragment = Definition != nullptr ? Definition->GetFragment<UPangeaBreedingFragment>() : nullptr;
+		if (Fragment == nullptr)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Egg item %s has no creature definition with a breeding fragment."), *GetNameSafe(Item.ItemClass));
+			continue;
+		}
+
+		UPangeaGeneticStrategy* const Strategy =
+			Fragment->GeneticStrategyClass ? NewObject<UPangeaGeneticStrategy>(this, Fragment->GeneticStrategyClass) : GeneticStrategy.Get();
+		for (int32 Index = 0; Index < Item.Count; ++Index)
+		{
+			APangeaEggActor* const Egg =
+				SpawnIncubatingEgg(EggItem->BuildWildParentSnapshot(), EggItem->BuildWildParentSnapshot(), Strategy, Definition, Fragment);
+			if (Egg == nullptr)
+			{
+				break;
+			}
+
+			Inventory->RemoveItem(Item, 1);
+			++IncubatedCount;
+			OnEggSpawned.Broadcast(Egg);
+		}
+	}
+
+	if (IncubatedCount > 0)
+	{
+		UPangeaProgressionLibrary::ShowNotification(Carrier,
+			FText::Format(NSLOCTEXT("PangeaBreeding", "EggsPlaced", "{0}|plural(one=The egg is,other=The eggs are) incubating in the farm."), IncubatedCount));
+	}
+
+	return IncubatedCount;
+}
+
+APangeaEggActor* UPangeaBreedingFarmComponent::SpawnIncubatingEgg(const FParentSnapshot& ParentA,
+	const FParentSnapshot& ParentB,
+	UPangeaGeneticStrategy* Strategy,
+	UPangeaCreatureDefinition* CreatureDefinition,
+	const UPangeaBreedingFragment* BreedingFragment)
+{
+	const TSubclassOf<APangeaEggActor> EggClassToSpawn =
+		BreedingFragment != nullptr && BreedingFragment->EggActorClass ? BreedingFragment->EggActorClass : EggClass;
+	if (!EggClassToSpawn || GetOwner() == nullptr)
+	{
+		return nullptr;
+	}
+
+	FActorSpawnParameters Params;
+	Params.Owner = GetOwner();
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	// Spread the eggs so several can incubate side by side.
+	const FVector2D Offset = FMath::RandPointInCircle(200.0f);
+	const FVector SpawnLocation = GetOwner()->GetActorLocation() + FVector(Offset, 0.0);
 	APangeaEggActor* const Egg = GetWorld()->SpawnActor<APangeaEggActor>(EggClassToSpawn, SpawnLocation, FRotator::ZeroRotator, Params);
 
 	if (Egg != nullptr)
 	{
-		Egg->InitializeEgg(Male->BuildParentSnapshot(), Female->BuildParentSnapshot(), StrategyToUse, CreatureDefinition);
+		Egg->InitializeEgg(ParentA, ParentB, Strategy, CreatureDefinition);
 		if (!Egg->IsInitialized())
 		{
 			Egg->Destroy();

@@ -8,11 +8,13 @@
 #include "PangeaBreedingFarmComponent.generated.h"
 
 class APangeaEggActor;
+class APawn;
 class UBoxComponent;
 class UPangeaBreedableComponent;
 class UPangeaBreedingFragment;
 class UPangeaCreatureDefinition;
 class UPangeaGeneticStrategy;
+struct FParentSnapshot;
 
 /** Broadcast on the server when a breeding attempt in the farm produced an egg. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEggSpawned, APangeaEggActor*, Egg);
@@ -65,6 +67,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
 	APangeaEggActor* TryBreed(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female);
 
+	/**
+	 * Server only. Puts every egg item in Carrier's inventory (UPangeaEggItem, for example stolen from a wild nest) into the
+	 * farm, where it incubates and hatches. An item is removed only after its egg started incubating. Returns how many did.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	int32 IncubateCarriedEggs(APawn* Carrier);
+
 	/** Rebuilds the tracked breedables from the actors currently overlapping the farm zone. */
 	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
 	void RefreshContainedBreedables();
@@ -88,5 +97,13 @@ private:
 		UPangeaBreedableComponent* Female,
 		UPangeaCreatureDefinition* CreatureDefinition,
 		const UPangeaBreedingFragment* BreedingFragment);
+
+	/** Spawns an egg near the farm's center and starts its incubation. Returns null, leaving nothing behind, when it cannot start. */
+	APangeaEggActor* SpawnIncubatingEgg(const FParentSnapshot& ParentA,
+		const FParentSnapshot& ParentB,
+		UPangeaGeneticStrategy* Strategy,
+		UPangeaCreatureDefinition* CreatureDefinition,
+		const UPangeaBreedingFragment* BreedingFragment);
+
 	static void ApplyFertilityCooldowns(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female, const UPangeaBreedingFragment* BreedingFragment);
 };

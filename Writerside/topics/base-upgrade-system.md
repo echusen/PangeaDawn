@@ -1,116 +1,81 @@
-﻿# Base Upgrade System
+# Base upgrades
 
-The **PangeaBaseUpgradeSystem** module provides a flexible, data-driven framework for managing base/village progression, facility unlocking, and milestone-based upgrade mechanics.
+The settlement has levels. Each level costs items and completes milestones. A milestone checks requirements and runs actions, such as showing a group of buildings or unlocking a mine.
 
-## Overview
+## Key classes
 
-The Base Upgrade System allows designers to create complex upgrade progression trees where:
-- Players upgrade their base from level to level
-- Each level can have multiple milestones with custom requirements
-- Milestones can unlock facilities, grant items, or trigger custom actions
-- All configuration is done through Data Assets, no C++ required for content
+Paths are relative to `Plugins/GameFeatures/GF_PangeaBaseSystem/Source/PangeaBaseUpgradeSystem/Public/`.
 
-## Core Concepts
+| Class | Header | Job |
+|---|---|---|
+| `AVillageBase` | `Actors/VillageBase.h` | The settlement actor the player interacts with |
+| `UPangeaUpgradeSystemComponent` | `Components/UpgradeSystemComponent.h` | Checks, pays and applies upgrades |
+| `UPangeaFacilityManagerComponent` | `Components/FacilityManagerComponent.h` | Which facilities are on |
+| `AFacilityGroup` | `Actors/FacilityGroup.h` | A group of buildings and characters |
+| `UFacilitySlotComponent` | `Components/FacilitySlotComponent.h` | One thing in a group |
+| `UBaseUpgradeDefinition` | `DataAssets/BaseUpgradeDefinition.h` | Data asset with all levels |
+| `UVillageUpgradeMenuWidget` | `UI/VillageUpgradeMenuWidget.h` | Settlement page, tag `UI.Widget.Pangea.Village` |
 
-### Village/Base Levels
-The system tracks a numeric level for each base (starting at 0). As the level increases, new facilities and features become available.
+## The definition
 
-### Milestones
-Each level can contain multiple milestones. A milestone is a logical grouping of:
-- **Requirements**: Conditions that must be met (e.g., "Have 50 Wood", "Complete Quest X")
-- **Actions**: Effects that occur when requirements are satisfied (e.g., "Unlock Blacksmith", "Grant 100 Gold")
+`UBaseUpgradeDefinition` has a `VillageTag` and four kinds of fragments:
 
-### Facilities
-Facilities are groups of actors (NPCs, decorations, interactables) that can be enabled or disabled. They're identified by Gameplay Tags and can be unlocked through milestone actions.
+| Fragment | Holds |
+|---|---|
+| `UBaseProgressionFragment` | The levels. Exactly one is required. Levels count up from 1 without gaps |
+| `UBaseFacilityCatalogFragment` | Display names of the facilities |
+| `UBasePresentationFragment` | The interaction text |
+| `UBaseSaveRulesFragment` | Whether completed milestones run again after loading (default on) |
 
-### Requirements
-Requirements are modular `UObject` classes that check if specific conditions are met. The system includes built-in requirements and supports custom Blueprint or C++ requirements.
+A level has a perk text, item costs and milestones. Each milestone needs a unique `MilestoneTag` and can have [requirements and actions](base-upgrade-requirements-actions.md).
 
-### Actions
-Actions are modular `UObject` classes that execute when a milestone is completed. They can unlock facilities, grant items, trigger events, or perform custom logic.
+## Current settlement
 
-## Architecture
+`/Game/_Game/BaseUpgradeSystem/BUD_Village`, read on 2026-12-24.
 
-```mermaid
-graph TD
-    A[VillageBase Actor] --> B[UpgradeSystemComponent]
-    A --> C[FacilityManagerComponent]
-    B --> D[VillageDefinitionData]
-    D --> E[UpgradeLevelDefinition]
-    E --> F[UpgradeMilestoneDefinition]
-    F --> G[UpgradeRequirement]
-    F --> H[UpgradeAction]
-    C --> I[FacilityGroup Actors]
-    I --> J[FacilitySlotComponent]
-```
+| Level | Cost | Milestones | Result |
+|---|---|---|---|
+| 1 | 4 stone, 4 branches | `Village.Milestone.Hearth`, `Village.Milestone.Blacksmith` | Hearth for resting, blacksmith |
+| 2 | 10 stone, 8 branches | `Village.Milestone.Outskirts`, `Village.Milestone.Mine` | More tents, the [iron mine](mining-system.md) |
 
-## Key Classes
+## How an upgrade runs
 
-| Class | Purpose |
-|-------|---------|
-| `AVillageBase` | Main actor representing the player's base |
-| `UUpgradeSystemComponent` | Manages level progression and milestone execution |
-| `UFacilityManagerComponent` | Tracks and enables/disables facility groups |
-| `UVillageDefinitionData` | Data Asset defining all levels and milestones |
-| `AFacilityGroup` | Actor containing multiple facility slots |
-| `UFacilitySlotComponent` | Component that spawns a specific actor when enabled |
-| `UUpgradeRequirement` | Base class for requirement checks |
-| `UUpgradeAction` | Base class for actions to execute |
+1. The server checks the requirements, then whether every action can run, then the costs. If one check fails, nothing changes.
+2. The actions run. The component records a receipt for each one that succeeded.
+3. The items are taken. ACF cannot take several items in one safe step, so a failure here is not retried.
+4. The milestones and the level are saved as completed.
 
-## Workflow
+`TryUpgradeChecked` returns the outcome:
 
-### For Designers
+| Result | Meaning |
+|---|---|
+| `Succeeded` | Done |
+| `NotAuthority` | Not called on the server |
+| `Busy` | Another upgrade is running |
+| `InvalidDefinition` | The data asset has an error |
+| `RequirementsNotMet`, `ActionNotReady`, `InsufficientItems` | A check failed; nothing was taken |
+| `RecoveryRequired` | An action or the payment failed in the middle. The settlement refuses every further upgrade until a save from before the failure is loaded |
 
-1. **Create a Village Definition Data Asset**
-   - Right-click in Content Browser → Miscellaneous → Data Asset → `VillageDefinitionData`
-   
-2. **Configure Levels**
-   - Add entries to the `Levels` array
-   - Set the level number for each entry
+## Facilities
 
-3. **Add Milestones**
-   - For each level, add milestones
-   - Give each milestone a unique Gameplay Tag
+1. Place an `AFacilityGroup` in the level and attach it to the village.
+2. Set its `FacilityTag`, for example `Village.Facility.Hearth`.
+3. Add a `UFacilitySlotComponent` for each building or character. A slot can stay hidden until the facility is unlocked, and it can snap to the ground.
+4. Add a `UUA_EnableFacility` action with the same tag to a milestone.
 
-4. **Configure Requirements**
-   - Add requirement objects (e.g., `Req_HasItems`, `Req_QuestCompleted`)
-   - Configure the specific values for each requirement
+There must be exactly one loaded group for each tag.
 
-5. **Configure Actions**
-   - Add action objects (e.g., `UA_EnableFacility`, `UA_GrantInventory`)
-   - Configure what happens when the milestone is complete
+## Saving
 
-6. **Set up Facility Groups**
-   - Place `AFacilityGroup` actors in your level
-   - Add `UFacilitySlotComponent` for each actor you want to spawn
-   - Tag each facility group with a Gameplay Tag
+The upgrade component and the facility component save the level, the completed milestones, the receipts and the unlocked facilities. After loading, the facilities are built again from this state. One-time rewards are not granted again.
 
-7. **Assign to Village Base**
-   - Place or configure your `AVillageBase` actor
-   - Assign the `VillageDefinitionData` to the UpgradeSystemComponent
+## Tests
 
-### For Programmers
+`Pangea.ACF.Base.*`. The design and the first test runs are in [Base-upgrade safety](acf-base-upgrade-safety.md).
 
-1. **Extending Requirements**
-   - Inherit from `UUpgradeRequirement`
-   - Override `IsRequirementMet_Implementation()`
-   - Add properties for designer configuration
+## Known limits
 
-2. **Extending Actions**
-   - Inherit from `UUpgradeAction`
-   - Override `Execute_Implementation()`
-   - Perform your custom logic
-
-3. **Integrating with Other Systems**
-   - Get reference to `UUpgradeSystemComponent`
-   - Call `OnLevelIncreased()` when player levels up
-   - Check `CanUpgradeToNextLevel()` for UI feedback
-   - Query milestone completion with `IsMilestoneCompleted()`
-
-## Next Steps
-
-- [Components Reference](base-upgrade-components.md) - Detailed component documentation
-- [Data Assets](base-upgrade-data-assets.md) - How to configure upgrade data
-- [Requirements & Actions](base-upgrade-requirements-actions.md) - Built-in and custom types
-- [Integration Guide](base-upgrade-integration.md) - Connecting to your game systems
-
+- The page and the upgrade call work for the local player on the server. There is no routing for remote clients.
+- There are only two levels.
+- The page shows no settlement statistics.
+- The interaction prompt says "Upgrade Village 2".

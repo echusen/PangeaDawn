@@ -11,6 +11,8 @@
 #include "PangeaHunterSenseComponent.generated.h"
 
 class AACFCharacter;
+class APangeaTrackTrail;
+class APlayerController;
 class UACFCharacterMovementComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -69,6 +71,13 @@ public:
 	/** Shows one actor's tracks for Duration seconds without aiming or crouching, for example after inspecting its dung heap. */
 	UFUNCTION(BlueprintCallable, Category = "Hunting|Sense")
 	void RevealTracksOf(AActor* SourceActor, float Duration);
+
+	/** True while the player hunts: crouched and aiming. */
+	UFUNCTION(BlueprintPure, Category = "Hunting|Sense")
+	bool IsHuntingSenseActive() const
+	{
+		return bHuntingSenseActive;
+	}
 
 	/** Fill amount of the footprint focus from 0 to 1. */
 	UFUNCTION(BlueprintPure, Category = "Hunting|Sense")
@@ -139,6 +148,10 @@ protected:
 	/** Screen distance in pixels from the crosshair within which a footprint counts as focused. The species config radius applies as well. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Sense|Footprint Focus", meta = (ClampMin = "1.0"))
 	float FootprintFocusScreenRadius = 48.f;
+
+	/** Screen distance in pixels from the crosshair within which a dung heap counts as focused for a scan. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Sense|Footprint Focus", meta = (ClampMin = "1.0"))
+	float HeapScanScreenRadius = 120.f;
 
 	/** When true, the footprints are identified as soon as the focus ring is full. The focused species config replaces this value. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Sense|Footprint Focus")
@@ -211,6 +224,8 @@ private:
 	void UpdateTrackVisuals();
 	void UpdateFootprintFocus(float DeltaTime);
 	AActor* FindFocusedFootprintSource() const;
+	APangeaTrackTrail* FindFocusedDungHeap(const APlayerController& PlayerController, const FVector2D& CrosshairPosition) const;
+	void ScanDungHeap(APangeaTrackTrail& TrackTrail);
 	void ResetFootprintFocus();
 	void EnsureFootprintFocusWidget();
 	void UpdateFootprintFocusWidget(bool bHasTarget, float Progress);
@@ -229,6 +244,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerIdentifyFootprints(AActor* SourceActor);
+
+	UFUNCTION(Server, Reliable)
+	void ServerCompleteDungHeapScan(APangeaTrackTrail* TrackTrail);
 
 	TWeakObjectPtr<AACFCharacter> CachedOwnerCharacter;
 	TWeakObjectPtr<UACFCharacterMovementComponent> CachedMovementComponent;

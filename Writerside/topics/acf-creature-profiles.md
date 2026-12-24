@@ -1,5 +1,7 @@
 # Creature profiles: implementation and migration
 
+> Engineering record from October 2026 about the move to character profiles. Results and versions here are not current. For the current state, see [Dinosaurs and companions](dinosaur-ai.md).
+
 **B03 follow-up:** [breeding persistence/replication](acf-breeding-persistence.md)
 is rebuilt and native Editor regression-verified: **25 passed, 0 failed, 0 skipped**.
 The 21-test result below is historical and is superseded by that run.

@@ -6,6 +6,7 @@
 #include "SearchAreas/PangeaSearchCompletion.h"
 #include "PangeaSearchAreaObjective.generated.h"
 
+class AActor;
 class APangeaSearchArea;
 
 /**
@@ -44,8 +45,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Search Area", meta = (Categories = "Pangea.WorldState"))
 	FGameplayTag SkipWhenSet;
 
+	/**
+	 * Spawned on the ground at the area where the search succeeds, for example an axe pickup the player then collects.
+	 * When the objective completes without a search, it spawns next to the player instead. Empty spawns nothing.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Search Area")
+	TSubclassOf<AActor> FoundActorClass;
+
 private:
 	void HandleAreaSearched(APangeaSearchArea& Area);
+	void CompleteWithFind(const FVector& FindLocation);
+	void SpawnFoundActor(const FVector& FindLocation) const;
 	void StopSearching();
 
 	FDelegateHandle AreaSearchedHandle;

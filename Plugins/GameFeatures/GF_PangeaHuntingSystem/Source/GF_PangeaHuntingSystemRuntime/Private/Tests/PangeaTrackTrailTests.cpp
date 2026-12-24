@@ -30,6 +30,7 @@ bool FPangeaTrackTrailTest::RunTest(const FString& Parameters)
 		}
 
 		TestTrue(TEXT("Proficiency keeps the tracks visible longer"), Trail->GetRevealSeconds(2) > Trail->GetRevealSeconds(0));
+		TestTrue(TEXT("Without proficiency the heap must be scanned"), Trail->NeedsHeapScan());
 	}
 
 	GEngine->DestroyWorldContext(World);

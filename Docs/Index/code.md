@@ -1,8 +1,8 @@
 # Code index
 
-Part of `Docs/Index/INDEX.md`. 192 reflected types: `Source/` 87, GameFeature plugins 105.
+Part of `Docs/Index/INDEX.md`. 234 reflected types: `Source/` 114, GameFeature plugins 120.
 Format of type rows: `Name` : parent, `Header.h:line`. Purposes come from names and parents; bodies were not read.
-No native gameplay tags exist in C++ (`UE_DEFINE_GAMEPLAY_TAG*` has zero hits). No subsystems and no GameInstance class exist in project code.
+No native gameplay tags exist in C++ (`UE_DEFINE_GAMEPLAY_TAG*` has zero hits). Subsystems: `UPangeaSearchAreaSubsystem` and `UPangeaWorldStateSubsystem` (module `PangeaQuests`). No GameInstance class exists in project code.
 
 ## 1. Modules and dependencies
 
@@ -10,18 +10,19 @@ Targets: `Source/Pangea_Dawn.Target.cs` (Game), `Source/Pangea_DawnEditor.Target
 
 | Module | Location | Type | Project dependencies | ACF and engine dependencies of note |
 |---|---|---|---|---|
-| `PangeaCore` | `Source/PangeaCore/` | Runtime | none | GameplayTags |
-| `PangeaDinosaurAI` | `Source/PangeaDinosaurAI/` | Runtime | PangeaCore | AscentCombatFramework, AscentSaveSystem, AscentCoreInterfaces, AdvancedRPGSystem, AscentGASRuntime, MountSystem, CharacterController, CollisionsManager, InventorySystem, ModularGameplay |
+| `PangeaCore` | `Source/PangeaCore/` | Runtime | none | GameplayTags, UMG, AscentGASRuntime, AscentUINavigationSystem |
+| `PangeaDinosaurAI` | `Source/PangeaDinosaurAI/` | Runtime | PangeaCore | AscentCombatFramework, AscentSaveSystem, AscentCoreInterfaces, AdvancedRPGSystem, AscentGASRuntime, MountSystem, CharacterController, CollisionsManager, InventorySystem, ModularGameplay, AIFramework, ActionsSystem, AscentTargetingSystem, UMG |
 | `Pangea_Dawn` | `Source/Pangea_Dawn/` | Runtime (primary) | GF_PangeaMiningSystemRuntime (dynamic) | AscentCombatFramework, ActionsSystem, CraftingSystem, AscentQuestSystem, AscentDialogueSystem, AGSGraphRuntime, AIFramework, CommonUI, StateTree, AdvancedRPGSystem, AscentGASRuntime, InventorySystem, MountSystem |
 | `PangeaBaseUpgradeSystem` | `Plugins/GameFeatures/GF_PangeaBaseSystem/Source/` | Runtime | none | InventorySystem, AscentQuestSystem, AscentMapsSystem, AscentSaveSystem, AdvancedRPGSystem, AscentUINavigationSystem, CommonUI |
 | `PangeaBreedingSystem` | `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/` | Runtime | PangeaCore | InventorySystem, StatusEffectSystem, ActionsSystem, AdvancedRPGSystem, AscentUINavigationSystem |
 | `GF_PangeaHuntingSystemRuntime` | `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/` | Runtime | PangeaCore, PangeaDinosaurAI, PangeaQuests | CharacterController, AdvancedRPGSystem, AscentQuestSystem, AscentUITools, GameFeatures |
-| `GF_PangeaMiningSystemRuntime` | `Plugins/GameFeatures/GF_PangeaMiningSystem/Source/` | Runtime | PangeaCore, PangeaBaseUpgradeSystem | AIFramework, AscentSaveSystem, InventorySystem, SmartObjects, GameplayInteractions, StateTree, NavigationSystem |
+| `GF_PangeaHarvestingSystemRuntime` | `Plugins/GameFeatures/GF_PangeaHarvestingSystem/Source/` | Runtime | AscentCoreInterfaces, InventorySystem | ActionsSystem, AscentCombatFramework, AscentMapsSystem, AscentQuestSystem, AscentUINavigationSystem, EnhancedInput, Niagara, GeometryCollectionEngine |
+| `GF_PangeaMiningSystemRuntime` | `Plugins/GameFeatures/GF_PangeaMiningSystem/Source/` | Runtime | PangeaCore, PangeaBaseUpgradeSystem, PangeaDinosaurAI | AIFramework, AscentSaveSystem, InventorySystem, SmartObjects, GameplayInteractions, StateTree, NavigationSystem |
 | `MiningSystemPresentation` | same plugin | Runtime | GF_PangeaMiningSystemRuntime | SmartObjects, StateTree, NavigationSystem |
-| `MiningSystemUI` | same plugin | Runtime | GF_PangeaMiningSystemRuntime, PangeaBaseUpgradeSystem | InventorySystem, AscentUITools, CommonUI |
+| `MiningSystemUI` | same plugin | Runtime | GF_PangeaMiningSystemRuntime, PangeaBaseUpgradeSystem, PangeaDinosaurAI | InventorySystem, AscentUITools, CommonUI |
 | `MiningSystemEditor` | same plugin | Editor | the three mining modules | UnrealEd, LevelEditor, AIFramework, AscentTeams |
-| `PangeaTamingSystem` | `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/` | Runtime | PangeaCore | GameplayAbilities, AscentTeams, InventorySystem, ActionsSystem, AIFramework, CommonUI |
-| `PangeaQuests` | `Source/PangeaQuests/` | Runtime | none | AscentQuestSystem, GameplayTags |
+| `PangeaTamingSystem` | `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/` | Runtime | PangeaCore | GameplayAbilities, AscentTeams, InventorySystem, ActionsSystem, AIFramework, AscentGASRuntime, CommonUI |
+| `PangeaQuests` | `Source/PangeaQuests/` | Runtime | none | AscentQuestSystem, GameplayTags, InventorySystem (public, `FBaseItem` in a public header) |
 | `PangeaEditor` | `Source/PangeaEditor/` | Editor (editor target only) | none | UnrealEd, AGSGraphEditor, AGSGraphRuntime |
 
 Plugin-level dependencies (`.uplugin`): the mining plugin depends on `GF_PangeaBaseSystem`. Every GameFeature plugin depends on `AscentCombatFramework`.
@@ -40,7 +41,7 @@ Blueprint entry points (GameMode, PlayerController, HUD) are in `content.md` sec
 
 ## 3. `#core`: `Source/PangeaCore/Public/`
 
-- `Definitions/PangeaCreatureDefinition.h:11` `UPangeaCreatureDefinition` : UPrimaryDataAsset. Creature definition; holds fragments.
+- `Definitions/PangeaCreatureDefinition.h:11` `UPangeaCreatureDefinition` : UPrimaryDataAsset. Creature definition; holds fragments and the `Icon` shown on the farm page.
 - `Definitions/PangeaDefinitionFragment.h:9` `UPangeaDefinitionFragment` : UObject. Abstract base for every system fragment.
 - `Interfaces/PDBreedableInterface.h:8` `UPDBreedableInterface`
 - `Interfaces/PDCreatureIdentityInterface.h:7` `UPDCreatureIdentityInterface`
@@ -49,13 +50,23 @@ Blueprint entry points (GameMode, PlayerController, HUD) are in `content.md` sec
 - `Types/BreedingTypes.h`: `ECreatureGender` :9, `ECreatureGenderAssignmentMode` :17, `FGeneticTrait` :24, `FGeneticTraitSet` :36, `FParentSnapshot` :66, `FPangeaInheritedColor` :112, `FPangeaInheritedScalar` :122, `FPangeaInheritedAppearance` :133, `FIncubationConfig` :146, `FFertilityConfig` :155
 - `Types/TamingTypes.h`: `ETameState` :7, `ETamedRole` :16, `FTameOutcome` :25
 
+- `Progression/PangeaProgressionLibrary.h:12` `UPangeaProgressionLibrary` : UBlueprintFunctionLibrary. `AwardExperience` and `ShowNotification`, used by every system that rewards a non-combat action.
+- `Types/PangeaChargeDamageType.h` `UPangeaChargeDamageType` : UDamageType. Marks the impact of a charging creature; only this smashes a boulder.
+- `UI/PangeaNotificationListWidget.h` `UPangeaNotificationListWidget` : UUserWidget. HUD notifications as cards that wrap, stack and stay long enough to be read. Test: `Private/Tests/PangeaNotificationTests.cpp`.
+
 Fragment subclasses in other modules: `UPangeaACFProfileFragment`, `UPangeaBreedingFragment`, `UPangeaHuntingFragment`, `UPangeaMiningFragment`, `UPangeaTamingFragment`.
 
 ## 4. `#dino`: `Source/PangeaDinosaurAI/Public/`
 
-- `Characters/PDDinosaurBase.h:21` `APDDinosaurBase` : AACFCharacter. Base for every dinosaur.
+- `Characters/PDDinosaurBase.h:21` `APDDinosaurBase` : AACFCharacter. Base for every dinosaur. `Provoke` makes a wild creature fight an offender on `ProvokedTeam`; it calms down 8 s after it loses the target. Keeps the companion order (saved) and the workplace of a tamed creature.
+- `Commands/PangeaCompanionOrder.h` `EPangeaCompanionOrder` (Follow, GoThere, Stay, Attack); `Commands/PangeaCompanionCommands.h` `UPangeaCompanionCommand` : UACFBaseCommand and its four children, which carry out the orders through ACF's command manager.
+- `Components/PangeaCompanionCommandComponent.h` `UPangeaCompanionCommandComponent` : UActorComponent. On the player controller: list of companions, command wheel, orders, companions joining the player's fights and catching up.
+- `UI/PangeaCompanionListWidget.h` `UPangeaCompanionListWidget`, `UI/PangeaCommandWheelWidget.h` `UPangeaCommandWheelWidget` : UUserWidget. HUD parts of that component.
+- `Abilities/PangeaChargeAbility.h` `UPangeaChargeAbility` : UACFActionAbility. Charge of a ridden creature: knocks enemies aside, smashes boulders, stops at walls.
+- `Actors/PangeaDangerZone.h` `APangeaDangerZone` : AActor. Box that damages the player after a grace time, except on a mount of `SafeMounts`.
 - `Components/PangeaCharacterInitializerComponent.h`: `EPangeaCharacterProfileSource` :7, `UPangeaCharacterInitializerComponent` :16 : UACFCharacterInitializerComponent
-- `Components/PangeaGASStatisticsComponent.h:8` `UPangeaGASStatisticsComponent` : UACFGASStatisticsComponent
+- `Components/PangeaGASStatisticsComponent.h:13` `UPangeaGASStatisticsComponent` : UACFGASStatisticsComponent. A creature gains experience only while tamed; each level raises its primary attributes.
+- `Save/PangeaSaveGame.h` `UPangeaSaveGame` : UALSSaveGame. Set as `SaveGameClass` in `Config/DefaultPlugins.ini`. Stores the rider and the mount correctly when the player saves while riding.
 - `Definitions/PangeaACFProfileFragment.h:10` `UPangeaACFProfileFragment` : UPangeaDefinitionFragment
 - Tests: `Source/PangeaDinosaurAI/Private/Tests/` (3 files)
 
@@ -73,20 +84,23 @@ Root: `Pangea_DawnCharacter.h`, `Pangea_DawnGameMode.h`, `Pangea_DawnPlayerContr
 
 Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 
-`Source/PangeaEditor/Public/` (`#quest` `dialogue`, editor only):
+`Source/PangeaEditor/Public/` (`#quest` `dialogue`, editor only). Module startup loads `AscentEditor` before game features load ACF animation Blueprints:
 - `PangeaGraphEditingLibrary.h:22` `UPangeaGraphEditingLibrary` : UBlueprintFunctionLibrary. `ConnectGraphNodes` / `DisconnectGraphNodes` rewire ADS dialogue and AQS quest graphs by node GUID (the ADS screenplay importer cannot give each player answer its own reply).
 
 `Source/PangeaQuests/Public/SearchAreas/` (`#quest`, S3.1 axe search):
-- `PangeaSearchArea.h:24` `APangeaSearchArea` : AActor. Sphere the player searches by walking in while a search for its `SearchGroup` (`Pangea.SearchArea.*`) runs; drops its `UAQSQuestTargetComponent` once searched.
+- `PangeaSearchArea.h:24` `APangeaSearchArea` : AActor. Sphere the player searches by walking in while a search for its `SearchGroup` (`Pangea.SearchArea.*`) runs; drops its `UAQSQuestTargetComponent` and `QuestMarker` (`UAMSMapMarkerComponent`, compass pin) once searched. Saves its searched state (`IALSSavableInterface`).
 - `PangeaSearchAreaSubsystem.h:19` `UPangeaSearchAreaSubsystem` : UWorldSubsystem. Area registry, active search groups, `OnAreaSearched`.
-- `PangeaSearchAreaObjective.h:19` `UPangeaSearchAreaObjective` : UAQSQuestObjective. Completes on the first or the last unsearched area of its group.
+- `PangeaSearchAreaObjective.h:19` `UPangeaSearchAreaObjective` : UAQSQuestObjective. Completes on the first or the last unsearched area of its group; `FoundActorClass` spawns at the find (the axe pickup).
 - `PangeaSearchCompletion.h:8` `EPangeaSearchCompletion` (FirstArea, LastArea).
 
 `Source/PangeaQuests/Public/`, other folders (`#quest`):
-- `WorldState/`: `UPangeaWorldStateSubsystem` :23 (flags and counters under `Pangea.WorldState`), `UPangeaSetWorldStateAction` :30, `UPangeaWorldStateCondition` :36, `UPangeaWorldStateSaveComponent` :16
+- `WorldState/`: `UPangeaWorldStateSubsystem` :23 (flags and counters under `Pangea.WorldState`, cleared by New Game), `UPangeaSetWorldStateAction` :30, `UPangeaWorldStateCondition` :36, `UPangeaWorldStateSaveComponent` :16
 - `Actions/`: `UPangeaGatedAction` :16 (base, skips on a flag), `UPangeaPlayWorldDialogueAction` :22, `UPangeaShowNotificationAction` :16, `UPangeaGrantPrimaryAttributeAction` :20
 - `Creatures/`: `UPangeaCreatureFleeComponent` :27, `UPangeaRepelGroupObjective` :21
-- `Gathering/`: `APangeaFellableTree` :24, `APangeaInspectSpot` :23
+- `Gathering/`: `APangeaInspectSpot` :23, `UPangeaItemCheckObjective` :18 : UAQSQuestObjective (polls the player inventory for `ItemsToCheck`; replaces ACF_MultiItemCheckerObjective_BP, whose completion unbinds every `OnItemAdded` listener and stalls other active item objectives)
+- `QuestFocus/`: `UPangeaQuestFocusComponent` (on the player controller; keeps the tracked quest on the quest line the player works on, `FollowUpQuests` names the continuation of each quest)
+- `Revival/`: `APangeaRevivalStone` (respawn point behind a world-state flag; `FindRevivalTransform`)
+- `Private/PangeaQuestsModule.cpp`: stops ACF world dialogues when a level unloads; without it a load during a voice-over crashes
 - `Construction/`: `APangeaConstructionSite` :39, `UPangeaStartConstructionAction` :15
 
 ### Engine template sample code (do not build on it)
@@ -118,9 +132,11 @@ Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 - `UI/`: `UFacilityUnlockEntryWidget` :12, `URequirementEntryWidget` :12, `UVillageUpgradeMenuWidget` :27
 - Tests: `Private/Tests/` (quest requirement, upgrade safety)
 
-## 7. `#breeding`: `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/PangeaBreedingSystem/Public/` (17 types)
+## 7. `#breeding`: `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/PangeaBreedingSystem/Public/` (19 types)
 
 - `Actors/PangeaBreedingFarmActor.h:12` `APangeaBreedingFarmActor` : AActor
+- `Actors/PangeaWildNest.h:27` `APangeaWildNest` : AActor, IACFInteractableInterface, IALSSavableInterface. Gives one egg item and provokes the parents nearby. Saves whether the egg is there; the respawn wait starts over after loading.
+- `Items/PangeaEggItem.h:21` `UPangeaEggItem` : UACFItem. A carried egg; `UPangeaBreedingFarmComponent::IncubateCarriedEggs` turns it into an incubating egg.
 - `Actors/PangeaEggActor.h`: `EPangeaEggState` :13, `APangeaEggActor` :26 : AACFWorldItem
 - `Components/PangeaBreedableComponent.h:25` `UPangeaBreedableComponent` : UActorComponent, IPDBreedableInterface
 - `Components/PangeaBreedingFarmComponent.h:19` `UPangeaBreedingFarmComponent` : UActorComponent, IPangeaFarmInterface
@@ -135,23 +151,39 @@ Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 ## 8. `#taming`: `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/PangeaTamingSystem/Public/` (6 types)
 
 - `Abilities/PangeaTamingAbility.h:13` `UPangeaTamingAbility` : UACFActionAbility
-- `Components/PangeaTamingComponent.h:22` `UPangeaTamingComponent` : UActorComponent, IPDTameableInterface
+- `Components/PangeaTamingComponent.h:22` `UPangeaTamingComponent` : UActorComponent, IPDTameableInterface. Also shares the tamer's experience with the tamed creature and announces its level-ups.
 - `DataAssets/TameSpeciesConfig.h`: `FTameStatRequirement` :19, `UTameSpeciesConfig` :41 : UPrimaryDataAsset
 - `Definitions/PangeaTamingFragment.h:9` `UPangeaTamingFragment`
-- `UI/TamingWidget.h:14` `UTamingWidget` : UACFHUDUserWidget
+- `Minigame/PangeaTamingRound.h` `FPangeaTamingRound`: rules of one taming round (moving marker, calm zone, hits needed, mistakes allowed)
+- `UI/TamingWidget.h:14` `UTamingWidget` : UACFHUDUserWidget. Timing bar that plays one round
 - Tests: `Private/Tests/` (compatibility)
 
-## 9. `#hunting`: `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/GF_PangeaHuntingSystemRuntime/Public/` (11 types)
+## 9. `#hunting`: `Plugins/GameFeatures/GF_PangeaHuntingSystem/Source/GF_PangeaHuntingSystemRuntime/Public/` (16 types)
 
 - `Actors/PangeaHuntClueActor.h:16` `APangeaHuntClueActor` : AActor, IACFInteractableInterface
-- `Actors/PangeaTrackTrail.h:27` `APangeaTrackTrail` : AActor, IACFInteractableInterface. Dung heap plus a fixed spline trail; shows its tracks through `RevealTracksOf`, longer with `TrackingProficiency`, and completes the S3.2 objectives.
-- `Components/PangeaHunterSenseComponent.h`: `FPangeaHuntVisualSlot` :20, `UPangeaHunterSenseComponent` :37. `RevealTracksOf` shows one trail without aiming or crouching.
+- `Actors/PangeaTrackTrail.h:26` `APangeaTrackTrail` : AActor. Dung heap plus a fixed spline trail; scanning the heap in hunting sense shows its tracks through `RevealTracksOf`, longer with `TrackingProficiency`, and completes the S3.2 objectives.
+- `Components/PangeaHunterSenseComponent.h`: `FPangeaHuntVisualSlot` :32, `UPangeaHunterSenseComponent` :54. Crouch + aim = hunting sense; the focus ring identifies footprints or scans a dung heap (`HeapScanScreenRadius`). `RevealTracksOf` shows one trail without aiming or crouching.
 - `Components/PangeaTrackEmitterComponent.h:16` `UPangeaTrackEmitterComponent`
 - `DataAssets/HuntSpeciesConfig.h`: `FHuntSpecialClueConfig` :16, `UHuntSpeciesConfig` :52 : UPrimaryDataAsset
+- `Components/PangeaCreatureLogComponent.h:22` `UPangeaCreatureLogComponent`. Identifies a species while the player crouches and holds the hunter senses on it; stored as `Pangea.WorldState.Identified.*`. Watching an identified creature shows its stats (`GetCreatureStatsText`).
+- `DataAssets/PangeaCreatureLogData.h`: `FPangeaCreatureLogEntry` :13, `UPangeaCreatureLogData` :44 : UPrimaryDataAsset
+- `UI/PangeaCreatureLogWidget.h`: `UPangeaCreatureLogEntryWidget` :14, `UPangeaCreatureLogWidget` :38 (Creatures tab of the in-game menu)
 - `Definitions/PangeaHuntingFragment.h:9` `UPangeaHuntingFragment`
 - `Types/HuntingTypes.h`: `EHuntClueType` :7, `FHuntTrackPoint` :19
 - `UI/PangeaFootprintFocusWidget.h:7` `UPangeaFootprintFocusWidget`
 - Tests: `Private/Tests/` (lifecycle, replication)
+
+## 9b. `#harvesting`: `Plugins/GameFeatures/GF_PangeaHarvestingSystem/Source/GF_PangeaHarvestingSystemRuntime/Public/` (7 types)
+
+- `Actors/PangeaHarvestable.h:26` `APangeaHarvestable` : AActor, IACFInteractableInterface. One ACF interact swing = one hit (`RegisterHit`); after the definition's `SwingsToHarvest` hits the yield goes to the harvester. Replicated `HitsTaken`.
+- `Actors/PangeaHarvestableTree.h:17` `APangeaHarvestableTree` : APangeaHarvestable. Wobbles per hit, falls away from the woodcutter, spawns the drop spot (fallen branches/feathers). A felled tree is hidden, not destroyed, and saves its state (`IALSSavableInterface`).
+- `Actors/PangeaResourceNode.h:12` `APangeaResourceNode` : APangeaHarvestable. Stone, branch or fruit node, gathered by holding interact.
+- `Actors/PangeaBreakableBoulder.h` `APangeaBreakableBoulder` : APangeaHarvestable. Only `UPangeaChargeDamageType` smashes it; it shows Chaos pieces and leaves rubble nodes to gather.
+- `Actors/PangeaResourceSpawner.h:16` `APangeaResourceSpawner` : AActor. Fills a radius with nodes and refills it.
+- `UI/PangeaHarvestBarWidget.h:12` `UPangeaHarvestBarWidget` : UUserWidget. Gather progress on the HUD.
+- `Components/PangeaHarvesterComponent.h:20` `UPangeaHarvesterComponent`. Added to player pawns by the GF; holding interact chains the next swing.
+- `DataAssets/PangeaHarvestableDefinition.h:17` `UPangeaHarvestableDefinition` : UPrimaryDataAsset (tool, swings, yield min/max, messages, hit sound/effect)
+- Tests: `Private/Tests/PangeaHarvestingTests.cpp` (`Pangea.Harvesting.YieldRoll`, `.SwingCount`)
 
 ## 10. `#mining`: `Plugins/GameFeatures/GF_PangeaMiningSystem/Source/` (37 types)
 
@@ -159,7 +191,7 @@ Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 
 | Subtag | Types |
 |---|---|
-| `site` | `Actors/MiningSiteActor.h:25` `AMiningSiteActor`; `Components/MiningSiteComponent.h:21` `UMiningSiteComponent` (core site state, harvest timing); `DataAssets/MiningSiteDefinition.h:14` `UMiningSiteDefinition`; `Types/MiningTypes.h`: `FMiningItemQuantity` :9, `FMiningStoredItem` :24, `FMiningSiteLevelDefinition` :39 |
+| `site` | `Actors/MiningSiteActor.h:25` `AMiningSiteActor`; `Components/MiningSiteComponent.h:21` `UMiningSiteComponent` (core site state, harvest timing, assigned creature and its production bonus in `MiningSiteComponent.Creature.cpp`); `DataAssets/MiningSiteDefinition.h:14` `UMiningSiteDefinition`; `Types/MiningTypes.h`: `FMiningItemQuantity` :9, `FMiningStoredItem` :24, `FMiningSiteLevelDefinition` :39 |
 | `discovery` | `Actors/MiningDiscoveryNodeActor.h:18` `AMiningDiscoveryNodeActor`; `Actions/UA_UnlockMiningSite.h`: `EMiningUnlockMode` :8, `UUA_UnlockMiningSite` :16 : UUpgradeAction |
 | `stockpile`, `chest` | `Actors/MiningSettlementStockpileActor.h:18` `AMiningSettlementStockpileActor`; `Actors/MiningSiteChestActor.h:15` `AMiningSiteChestActor` |
 | `routine` | `Components/MiningRoutineJobComponent.h`: `EMiningRoutineJobStatus` :18, `UMiningRoutineJobComponent` :25; `Private/Tasks/MiningRoutineTask.h:8` `UMiningRoutineTask` : UACFTask; `Private/Tasks/MiningSmartObjectInteractionTask.h:12` `UMiningSmartObjectInteractionTask` : UAITask |
@@ -181,12 +213,14 @@ Private implementation folders: `Private/Runtime/` (presentation sync, movement,
 | Area | Location | Files |
 |---|---|---|
 | Pangea_Dawn | `Source/Pangea_Dawn/Private/Tests/` | 3 |
-| PangeaDinosaurAI | `Source/PangeaDinosaurAI/Private/Tests/` | 3 |
+| PangeaDinosaurAI | `Source/PangeaDinosaurAI/Private/Tests/` | 4 |
+| PangeaCore | `Source/PangeaCore/Private/Tests/` | 1 |
 | Base | `.../PangeaBaseUpgradeSystem/Private/Tests/` | 2 |
 | Breeding | `.../PangeaBreedingSystem/Private/Tests/` | 3 |
 | Hunting | `.../GF_PangeaHuntingSystemRuntime/Private/Tests/` | 2 |
+| Harvesting | `.../GF_PangeaHarvestingSystemRuntime/Private/Tests/` | 1 |
 | Mining runtime | `.../GF_PangeaMiningSystemRuntime/Private/Tests/` | 9 |
 | Mining presentation, UI, editor | `.../MiningSystemPresentation`, `MiningSystemUI`, `MiningSystemEditor` `/Private/Tests/` | 1, 1, 5 |
-| Taming | `.../PangeaTamingSystem/Private/Tests/` | 1 |
+| Taming | `.../PangeaTamingSystem/Private/Tests/` | 2 |
 
 Automation test prefix in the docs: `Pangea.ACF`.

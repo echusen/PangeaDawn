@@ -1,4 +1,4 @@
-﻿using UnrealBuildTool;
+using UnrealBuildTool;
 
 public class PangeaCore : ModuleRules
 {
@@ -13,12 +13,15 @@ public class PangeaCore : ModuleRules
                 "CoreUObject",
                 "Engine",
                 "GameplayTags",
+                "UMG",
             }
         );
 
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
+                "AscentGASRuntime",
+                "AscentUINavigationSystem",
                 "Slate",
                 "SlateCore"
             }

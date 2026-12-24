@@ -12,6 +12,7 @@
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Definitions/PangeaHuntingFragment.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Progression/PangeaProgressionLibrary.h"
 
 namespace PangeaHuntingDefaults
 {
@@ -239,6 +240,9 @@ void UPangeaTrackEmitterComponent::MarkClueTypeIdentified(const EHuntClueType Cl
 	}
 
 	bTrackSetIdentified = bFootprintsIdentified || bBloodIdentified || bBrokenFoliageIdentified || bEatenFoodIdentified || bDroppingsIdentified;
+
+	const int32 TrackingExperience = 15;
+	UPangeaProgressionLibrary::AwardExperience(Identifier, TrackingExperience, NSLOCTEXT("PangeaHunting", "Tracking", "Tracking"));
 
 	if (bPrimaryChanged)
 	{

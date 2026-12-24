@@ -21,7 +21,6 @@ APangeaBreedingFarmActor::APangeaBreedingFarmActor()
 	BreedingZone->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	BreedingZone->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Overlap);
 	BreedingZone->SetGenerateOverlapEvents(true);
-	BreedingZone->bHiddenInGame = false;
 
 	FarmLogic = CreateDefaultSubobject<UPangeaBreedingFarmComponent>(TEXT("Pangea Breeding Farm Component"));
 }

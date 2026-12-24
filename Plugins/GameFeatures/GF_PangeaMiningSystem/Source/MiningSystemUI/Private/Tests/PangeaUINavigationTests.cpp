@@ -8,6 +8,7 @@
 #include "ANSUIWidgetRegistryDataAsset.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/ACFInteractionComponent.h"
+#include "Components/ACFInventoryComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/UpgradeSystemComponent.h"
 #include "Engine/Engine.h"
@@ -309,17 +310,9 @@ bool FPangeaMiningWorldInteractionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	AMiningDiscoveryNodeActor* Node = nullptr;
+	TActorIterator<AMiningDiscoveryNodeActor> NodeIterator(World);
+	AMiningDiscoveryNodeActor* const Node = NodeIterator ? *NodeIterator : nullptr;
 	UPangeaUpgradeSystemComponent* Upgrades = nullptr;
-
-	for (TActorIterator<AMiningDiscoveryNodeActor> It(World); It; ++It)
-	{
-		if (!It->ActorHasTag(TEXT("Pangea.Mining.Prototype")))
-		{
-			Node = *It;
-			break;
-		}
-	}
 
 	for (TActorIterator<AVillageBase> It(World); It; ++It)
 	{
@@ -339,10 +332,26 @@ bool FPangeaMiningWorldInteractionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	Node->SetUnlocked(false);
 	TestFalse(TEXT("Map mine starts locked"), Node->CanSetUpSite());
-	Upgrades->OnLevelIncreased(1, Pawn);
-	Upgrades->OnLevelIncreased(2, Pawn);
+
+	// Levels cost materials, so the player carries exactly the authored price of each one.
+	UACFInventoryComponent* const Inventory = Pawn->FindComponentByClass<UACFInventoryComponent>();
+	for (int32 Level = Upgrades->CurrentLevel + 1; Inventory != nullptr && Level <= 2; ++Level)
+	{
+		FUpgradeLevelDefinition LevelDefinition;
+		if (!TestTrue(TEXT("Village level is authored"), Upgrades->GetNextLevelDefinition(LevelDefinition)))
+		{
+			return false;
+		}
+
+		for (const FPangeaUpgradeItemCost& Cost : LevelDefinition.ItemCosts)
+		{
+			Inventory->AddItemToInventoryByClass(Cost.ItemClass, Cost.Count, false);
+		}
+
+		Upgrades->OnLevelIncreased(Level, Pawn);
+		TestEqual(TEXT("Paid village level commits"), Upgrades->CurrentLevel, Level);
+	}
 
 	if (!TestTrue(TEXT("Map village upgrade unlocks the actual mine"), Node->CanSetUpSite()))
 	{

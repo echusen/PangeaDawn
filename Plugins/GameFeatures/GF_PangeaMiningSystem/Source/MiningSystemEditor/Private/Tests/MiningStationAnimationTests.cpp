@@ -38,8 +38,14 @@ bool FMiningStationAnimationDataTest::RunTest(const FString& Parameters)
 	}
 
 	UMiningPresentationAgentComponent* const Agent = NewObject<UMiningPresentationAgentComponent>();
-	TestTrue(TEXT("Duty waits for the full mining strike"),
-		FMath::IsNearlyEqual(Agent->GetMiningPresentationDuration_Implementation(EMiningPresentationState::Working), 3.125f, .01f));
+	const UAnimSequence* const Strike = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Yarin/AS_Pangea_MiningStrike.AS_Pangea_MiningStrike"));
+	if (TestNotNull(TEXT("Mining strike"), Strike))
+	{
+		TestNearlyEqual(TEXT("Duty waits for the full mining strike"),
+			Agent->GetMiningPresentationDuration_Implementation(EMiningPresentationState::Working),
+			Strike->GetPlayLength() / Strike->RateScale,
+			.01f);
+	}
 	TestTrue(TEXT("Retrieval has its own positive duration"), Agent->GetMiningPresentationDuration_Implementation(EMiningPresentationState::Retrieving) > 1.8f);
 	TestTrue(TEXT("Deposit has its own positive duration"), Agent->GetMiningPresentationDuration_Implementation(EMiningPresentationState::Depositing) > .7f);
 

@@ -31,6 +31,7 @@ public class GF_PangeaMiningSystemRuntime : ModuleRules
 				"GameplayTags",
 				"SmartObjectsModule",
 				"PangeaCore",
+				"PangeaDinosaurAI",
 				"PangeaBaseUpgradeSystem",
 				"AscentCombatFramework",
 				"AIFramework",
@@ -45,6 +46,7 @@ public class GF_PangeaMiningSystemRuntime : ModuleRules
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
+				"AdvancedRPGSystem",
 				"AIModule",
 				"GameplayBehaviorSmartObjectsModule",
 				"GameplayInteractionsModule",

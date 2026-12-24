@@ -3,14 +3,56 @@
 #include "GameFramework/PlayerController.h"
 
 #include "Actors/ACFCharacter.h"
+#include "Characters/PDDinosaurBase.h"
 #include "Components/MiningSiteComponent.h"
 
 bool AMiningSiteActor::CanRecruitFromInteraction(APawn* InteractingPawn) const
 {
-	const APlayerController* const Player = IsValid(InteractingPawn) ? Cast<APlayerController>(InteractingPawn->GetController()) : nullptr;
-	return Player != nullptr && Player->GetPawn() == InteractingPawn && MiningSiteComponent != nullptr
-		&& FVector::DistSquared(InteractingPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(600.0)
+	return IsPlayerInReach(InteractingPawn) && MiningSiteComponent != nullptr
 		&& MiningSiteComponent->CanRecruitWorker(ResolveUpgradeCostContext(InteractingPawn));
+}
+
+bool AMiningSiteActor::IsPlayerInReach(const APawn* InteractingPawn) const
+{
+	const APlayerController* const Player = IsValid(InteractingPawn) ? Cast<APlayerController>(InteractingPawn->GetController()) : nullptr;
+	return Player != nullptr && Player->GetPawn() == InteractingPawn
+		&& FVector::DistSquared(InteractingPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(600.0);
+}
+
+bool AMiningSiteActor::HandleCreatureInteraction(const APawn* InteractingPawn, const FString& InteractionType)
+{
+	const FString AssignPrefix = TEXT("Mining.AssignCreature:");
+	const bool bRelease = InteractionType == TEXT("Mining.ReleaseCreature");
+	if (!bRelease && !InteractionType.StartsWith(AssignPrefix))
+	{
+		return false;
+	}
+
+	if (!HasAuthority() || !IsPlayerInReach(InteractingPawn) || MiningSiteComponent == nullptr)
+	{
+		return true;
+	}
+
+	if (bRelease)
+	{
+		MiningSiteComponent->ReleaseCreature();
+		return true;
+	}
+
+	FGuid CreatureId;
+	if (FGuid::Parse(InteractionType.RightChop(AssignPrefix.Len()), CreatureId))
+	{
+		for (APDDinosaurBase* const Creature : MiningSiteComponent->GetAssignableCreatures())
+		{
+			if (IPDCreatureIdentityInterface::Execute_GetCreatureId(Creature) == CreatureId)
+			{
+				MiningSiteComponent->AssignCreature(Creature);
+				break;
+			}
+		}
+	}
+
+	return true;
 }
 
 void AMiningSiteActor::HandleWorkerDeath(AACFCharacter* Worker)

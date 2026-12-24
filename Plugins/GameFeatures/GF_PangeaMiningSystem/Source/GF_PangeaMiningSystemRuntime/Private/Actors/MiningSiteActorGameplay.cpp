@@ -68,6 +68,11 @@ void AMiningSiteActor::OnInteractedByPawn_Implementation(APawn* Pawn, const FStr
 		return;
 	}
 
+	if (HandleCreatureInteraction(Pawn, interactionType))
+	{
+		return;
+	}
+
 	UE_LOG(LogPangeaMiningSiteActorInteraction,
 		Log,
 		TEXT("Mining site interaction accepted. Actor=%s Interactor=%s CanUpgrade=%s Level=%d"),
@@ -79,7 +84,7 @@ void AMiningSiteActor::OnInteractedByPawn_Implementation(APawn* Pawn, const FStr
 
 void AMiningSiteActor::OnLocalInteractedByPawn_Implementation(APawn* Pawn, const FString& interactionType)
 {
-	if (interactionType == TEXT("Mining.RecruitWorker"))
+	if (interactionType.StartsWith(TEXT("Mining."))) // Buttons of the open menu, not a request to open it.
 	{
 		return;
 	}

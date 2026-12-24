@@ -1,9 +1,6 @@
 #include "Components/PangeaHunterSenseComponent.h"
 
-#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
-#include "Blueprint/WidgetTree.h"
-#include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -19,6 +16,7 @@
 
 #include "Actors/ACFCharacter.h"
 #include "Actors/PangeaHuntClueActor.h"
+#include "Actors/PangeaTrackTrail.h"
 #include "ANSUIPlayerSubsystem.h"
 #include "Components/ACFCharacterMovementComponent.h"
 #include "Components/PangeaTrackEmitterComponent.h"
@@ -542,6 +540,17 @@ void UPangeaHunterSenseComponent::UpdateFootprintFocus(const float DeltaTime)
 	OnFootprintFocusChanged.Broadcast(true, FootprintFocusProgress, FocusTarget);
 	UpdateFootprintFocusWidget(true, FootprintFocusProgress);
 
+	// A dung heap fills the same ring; a full ring scans it instead of identifying footprints.
+	if (APangeaTrackTrail* const TrackTrail = Cast<APangeaTrackTrail>(FocusTarget))
+	{
+		if (FootprintFocusProgress >= 1.f)
+		{
+			ScanDungHeap(*TrackTrail);
+		}
+
+		return;
+	}
+
 	const bool bAutoIdentify = FocusConfig != nullptr ? FocusConfig->bAutoIdentifyFocusedFootprints : bAutoIdentifyFocusedFootprints;
 	if (bAutoIdentify && !bFocusedFootprintAlreadyIdentified && FootprintFocusProgress >= 1.f)
 	{
@@ -617,7 +626,74 @@ AActor* UPangeaHunterSenseComponent::FindFocusedFootprintSource() const
 		}
 	}
 
+	if (BestSourceActor == nullptr)
+	{
+		return FindFocusedDungHeap(*PlayerController, CrosshairPosition);
+	}
+
 	return BestSourceActor;
+}
+
+APangeaTrackTrail* UPangeaHunterSenseComponent::FindFocusedDungHeap(const APlayerController& PlayerController, const FVector2D& CrosshairPosition) const
+{
+	const AActor* const Owner = GetOwner();
+	UWorld* const World = GetWorld();
+	if (Owner == nullptr || World == nullptr)
+	{
+		return nullptr;
+	}
+
+	APangeaTrackTrail* BestTrackTrail = nullptr;
+	float BestScreenDistanceSq = FMath::Square(HeapScanScreenRadius);
+
+	for (TActorIterator<APangeaTrackTrail> TrailIterator(World); TrailIterator; ++TrailIterator)
+	{
+		APangeaTrackTrail* const TrackTrail = *TrailIterator;
+
+		// A heap whose tracks are showing was just scanned; it can be scanned again once they fade.
+		if (!TrackTrail->NeedsHeapScan() || (IsRevealingTracks() && RevealedTrackSource.Get() == TrackTrail))
+		{
+			continue;
+		}
+
+		const FVector ScanLocation = TrackTrail->GetScanLocation();
+		if (FVector::DistSquared(ScanLocation, Owner->GetActorLocation()) > FMath::Square(TrackTrail->GetScanDistance()))
+		{
+			continue;
+		}
+
+		FVector2D ScreenPosition;
+		if (!PlayerController.ProjectWorldLocationToScreen(ScanLocation, ScreenPosition, true))
+		{
+			continue;
+		}
+
+		const float ScreenDistanceSq = FVector2D::DistSquared(ScreenPosition, CrosshairPosition);
+		if (ScreenDistanceSq <= BestScreenDistanceSq)
+		{
+			BestScreenDistanceSq = ScreenDistanceSq;
+			BestTrackTrail = TrackTrail;
+		}
+	}
+
+	return BestTrackTrail;
+}
+
+void UPangeaHunterSenseComponent::ScanDungHeap(APangeaTrackTrail& TrackTrail)
+{
+	TrackTrail.RevealTracksTo(*this);
+
+	const AActor* const Owner = GetOwner();
+	if (Owner != nullptr && Owner->HasAuthority())
+	{
+		TrackTrail.CompleteInspection();
+	}
+	else
+	{
+		ServerCompleteDungHeapScan(&TrackTrail);
+	}
+
+	ResetFootprintFocus();
 }
 
 void UPangeaHunterSenseComponent::ResetFootprintFocus()
@@ -664,41 +740,9 @@ void UPangeaHunterSenseComponent::EnsureFootprintFocusWidget()
 		WidgetClass = UPangeaFootprintFocusWidget::StaticClass();
 	}
 
-	// The focus indicator is HUD content, never an independent viewport widget.
-	TArray<UUserWidget*> Widgets;
-	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgets, UUserWidget::StaticClass(), false);
-
-	for (UUserWidget* HUDWidget : Widgets)
-	{
-		if (HUDWidget == nullptr || HUDWidget->GetOwningPlayer() != PlayerController)
-		{
-			continue;
-		}
-
-		UCanvasPanel* const Layer = Cast<UCanvasPanel>(HUDWidget->GetWidgetFromName(TEXT("PangeaGameplayOverlay")));
-		if (Layer == nullptr)
-		{
-			continue;
-		}
-
-		FootprintFocusWidget = CreateWidget<UPangeaFootprintFocusWidget>(PlayerController, WidgetClass);
-		if (FootprintFocusWidget == nullptr)
-		{
-			return;
-		}
-
-		UCanvasPanelSlot* const Slot = Layer->AddChildToCanvas(FootprintFocusWidget);
-		Slot->SetAnchors(FAnchors(0.5f, 0.5f));
-		Slot->SetAlignment(FVector2D(0.5f, 0.5f));
-		Slot->SetAutoSize(false);
-		Slot->SetSize(FocusConfig != nullptr ? FocusConfig->FootprintFocusWidgetSize : FootprintFocusWidgetSize);
-		FootprintFocusWidget->SetRingCenter(FVector2D::ZeroVector);
-		FootprintFocusWidget->SetFocusState(false, 0.f);
-
-		return;
-	}
-
 	// HUD may not have constructed yet. A later focus update retries safely.
+	FootprintFocusWidget = UPangeaFootprintFocusWidget::CreateOnHUD(
+		*PlayerController, WidgetClass, FocusConfig != nullptr ? FocusConfig->FootprintFocusWidgetSize : FootprintFocusWidgetSize);
 }
 
 void UPangeaHunterSenseComponent::UpdateFootprintFocusWidget(const bool bHasTarget, const float Progress)
@@ -928,6 +972,19 @@ void UPangeaHunterSenseComponent::ServerIdentifyFootprints_Implementation(AActor
 			return;
 		}
 	}
+}
+
+void UPangeaHunterSenseComponent::ServerCompleteDungHeapScan_Implementation(APangeaTrackTrail* TrackTrail)
+{
+	// The client only reports the scan, so check the hunter is near the heap. The margin covers movement since the scan.
+	const AActor* const Owner = GetOwner();
+	if (!IsValid(TrackTrail) || Owner == nullptr
+		|| FVector::Dist(TrackTrail->GetScanLocation(), Owner->GetActorLocation()) > TrackTrail->GetScanDistance() * 1.5f)
+	{
+		return;
+	}
+
+	TrackTrail->CompleteInspection();
 }
 
 void UPangeaHunterSenseComponent::PrintDebugMessage(const FString& Message, const FColor& Color, const bool bLogAlso) const

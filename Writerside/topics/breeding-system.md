@@ -1,199 +1,63 @@
-﻿# Breeding System
+# Breeding
 
-The **PangeaBreedingSystem** module provides a comprehensive genetic breeding system for dinosaurs, featuring trait inheritance, visual gene mixing, and egg incubation mechanics.
+Two creatures of the same species and different sex can breed in a farm. The result is an egg that incubates and hatches into a child with inherited stats, traits and colours. Eggs can also be stolen from wild nests.
 
-## Overview
+## Key classes
 
-The Breeding System allows players to:
-- Breed two compatible dinosaurs (male + female)
-- Produce eggs with genetic traits inherited from both parents
-- Incubate eggs over time
-- Hatch offspring with mixed visual characteristics
-- Manage fertility cooldowns between breeding attempts
+Paths are relative to `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/PangeaBreedingSystem/Public/`.
 
-## Core Concepts
+| Class | Header | Job |
+|---|---|---|
+| `UPangeaBreedingFragment` | `Definitions/PangeaBreedingFragment.h` | Breeding settings of a species |
+| `UPangeaBreedableComponent` | `Components/PangeaBreedableComponent.h` | Sex, fertility, traits, parents |
+| `APangeaBreedingFarmActor` | `Actors/PangeaBreedingFarmActor.h` | Farm with the breeding zone |
+| `UPangeaBreedingFarmComponent` | `Components/PangeaBreedingFarmComponent.h` | Checks and starts a pairing |
+| `APangeaEggActor` | `Actors/PangeaEggActor.h` | Incubation and hatching |
+| `APangeaWildNest` | `Actors/PangeaWildNest.h` | Nest with an egg to steal |
+| `UPangeaEggItem` | `Items/PangeaEggItem.h` | Egg in the inventory |
+| `UPangeaBreedingFarmWidget` | `UI/PangeaBreedingFarmWidget.h` | Farm page, tag `UI.Widget.Pangea.Breeding` |
 
-### Genetic Traits
+## Flow
 
-Traits are named numeric values that represent characteristics of a creature (e.g., Strength, Speed, Size). When two creatures breed, their traits are combined using a **Genetic Strategy** to produce offspring traits.
+1. The player opens the farm page and selects a male and a female.
+2. `TryBreed` runs on the server. Both creatures must be inside the zone, fertile, of the same species and of different sex.
+3. The egg appears. The creature definition and the breeding settings come from the mother.
+4. The mother becomes infertile for the cooldown. The father does too when `bAffectsBothParents` is on.
+5. The [inheritance](breeding-genetics.md) is rolled once, when the egg is created. Loading a save does not roll it again.
+6. After the incubation time the egg hatches into the class of the offspring definition.
 
-### Parent Snapshots
+The farm does not check whether the creatures are tamed.
 
-Before breeding, the system captures a "snapshot" of each parent containing:
-- Species ID
-- Creature unique ID
-- All genetic traits
-- Visual data (colors, patterns)
-- Material parameters
+## Wild nests
 
-### Genetic Strategy
+`APangeaWildNest` holds one egg item. Stealing it gives 60 experience and provokes the creatures of that species within `GuardRadius` (4000 cm). The nest gets a new egg after `RespawnSeconds` (600). The player carries the egg to a farm, which incubates it.
 
-A pluggable `UObject` that defines **how** traits are combined. The default implementation can:
-- Average parent traits
-- Apply random mutations
-- Bias toward one parent
-- Clamp values to valid ranges
+A stolen egg is not linked to the creatures that guard the nest. The egg item holds typical parent stats instead (`WildParentStats`) and varies them by `StatVariation` (10 percent).
 
-You can create custom strategies in Blueprint or C++ for different breeding behaviors.
+`/Game/Yarin/Creatures/BP_Pangea_WildNest_Triceratops` is the nest in SC_Demo. `/Game/Yarin/Creatures/BP_Pangea_NestRaid` brings a Ceratosaurus to it.
 
-### Visual Inheritance
+## Set up a species
 
-Beyond stats, offspring inherit visual characteristics:
-- Material color parameters (skin, patterns, eyes)
-- Blended between parents with mutation chances
-- Configurable per-species via `MaterialGeneticGroups`
+1. Add a `UPangeaBreedingFragment` to the creature definition.
+2. Set the egg actor class and the offspring definition. The Triceratops uses a separate child definition, `CD_Triceratops_Child`.
+3. Set the incubation time and the fertility cooldown. Both default to 120 seconds. The Triceratops uses 5 and 10 seconds, which are test values.
+4. Add the stat rules and set the inherited stats effect. See [Inheritance](breeding-genetics.md).
+5. Place a farm, breed a pair, and check the child after saving and loading.
 
-### Fertility System
+To fix the sex of a placed Triceratops, give the actor the tag `Pangea.Male` or `Pangea.Female`. `BP_Pangea_Triceratops` reads these tags. Without a tag the sex is random, and both farm animals can be the same sex.
 
-After breeding, creatures enter a cooldown period:
-- Prevents immediate re-breeding
-- Configurable duration per species
-- Can affect one or both parents
-- Events fired for UI updates
+## Saving
 
-### Breeding Farm
+Saved: sex, fertility and remaining cooldown, traits, inherited stats and appearance, the ids of both parents, egg state and remaining incubation time, and whether a nest has its egg.
 
-A `UPangeaBreedingFarmComponent` manages a breeding zone:
-- Tracks creatures within the zone
-- Handles breeding between compatible pairs
-- Spawns eggs at a specified location
-- Manages the incubation timer
+Timers pause while the game is closed. The wait for a new nest egg starts again after loading.
 
-## Architecture
+## Tests
 
-```mermaid
-graph TD
-    A[PangeaBreedableComponent] -->|Parents| B[BreedingFarmComponent]
-    B --> C[GeneticStrategy]
-    C --> D[PangeaEggActor]
-    D --> E[Incubation Timer]
-    E --> F[Hatched Creature]
-    G[SpeciesDataAsset] -->|Config| B
-    G -->|Config| A
-    G -->|Config| D
-```
+`Pangea.ACF.Breeding.*`, `Pangea.Breeding.WildNest.*`. The design and the first test runs are in [Breeding persistence](acf-breeding-persistence.md).
 
-## Key Classes
+## Known limits
 
-| Class | Purpose |
-|-------|---------|
-| `UPangeaBreedableComponent` | Marks a creature as breedable, stores genetic traits |
-| `UPangeaBreedingFarmComponent` | Manages breeding zone and breeding attempts |
-| `APangeaEggActor` | Represents an egg during incubation |
-| `UPangeaSpeciesDataAsset` | Per-species breeding configuration |
-| `UPangeaGeneticStrategy` | Defines how parent traits combine |
-| `FGeneticTraitSet` | Container for named trait values |
-| `FParentSnapshot` | Captured parent data for breeding |
-
-## Workflow
-
-### For Designers
-
-1. **Create Species Data Asset**
-   - Configure incubation time
-   - Set fertility cooldown
-   - Define material genetic groups
-   - Set creature class to spawn
-
-2. **Assign to Creatures**
-   - Add `UPangeaBreedableComponent` to dinosaur
-   - Set `SpeciesData` reference
-   - Set gender (Male/Female)
-   - Configure initial traits (optional)
-
-3. **Set Up Breeding Farm**
-   - Add `UPangeaBreedingFarmComponent` to farm actor
-   - Assign breeding zone box component
-   - Set egg class
-   - Optionally assign custom genetic strategy
-
-4. **Test Breeding**
-   - Place male and female in zone
-   - Call `TryBreed()` or use Blueprint logic
-   - Egg spawns and begins incubation
-   - Wait for hatch timer to complete
-
-### For Programmers
-
-1. **Extend Genetic Strategy**
-   - Inherit from `UPangeaGeneticStrategy`
-   - Override `CombineTraits()`
-   - Implement custom mixing logic
-
-2. **Custom Trait Sources**
-   - Override `PullAttributesIntoTraits()` in breedable component
-   - Pull from GAS attributes, equipment, buffs, etc.
-
-3. **Integrate with Save System**
-   - `UPangeaBreedableComponent` properties are marked `SaveGame`
-   - Eggs save parent snapshots and trait data
-   - Use provided save interfaces
-
-4. **UI Integration**
-   - Listen to `OnBred` event on breedable component
-   - Subscribe to `OnEggProgress` on egg actor
-   - Display fertility cooldown via `OnFertilityCooldownTick`
-
-## Example Use Cases
-
-### Basic Breeding
-
-```cpp
-// Get two breedable creatures
-UPangeaBreedableComponent* Male = MaleDinosaur->FindComponentByClass<UPangeaBreedableComponent>();
-UPangeaBreedableComponent* Female = FemaleDinosaur->FindComponentByClass<UPangeaBreedableComponent>();
-
-// Breed them via farm
-APangeaEggActor* Egg = Farm->BreedingFarmComponent->TryBreed(Male, Female);
-
-if (Egg)
-{
-    // Success! Egg is incubating
-}
-```
-
-### Custom Genetic Strategy
-
-```cpp
-UCLASS()
-class UMyGeneticStrategy : public UPangeaGeneticStrategy
-{
-    GENERATED_BODY()
-
-public:
-    virtual FGeneticTraitSet CombineTraits_Implementation(
-        const FParentSnapshot& ParentA,
-        const FParentSnapshot& ParentB) const override
-    {
-        FGeneticTraitSet Result;
-        
-        // Custom logic: dominant/recessive genes
-        // More complex than simple averaging
-        
-        return Result;
-    }
-};
-```
-
-### Trait-Based Stat System
-
-```cpp
-void UPangeaBreedableComponent::PullAttributesIntoTraits_Implementation(FGeneticTraitSet& InOutTraits) const
-{
-    if (!ACFAttributes)
-        return;
-
-    // Pull GAS attributes into genetic traits
-    InOutTraits.SetValue("Strength", ACFAttributes->GetAttributeValue("Strength"));
-    InOutTraits.SetValue("Speed", ACFAttributes->GetAttributeValue("Speed"));
-    InOutTraits.SetValue("Health", ACFAttributes->GetAttributeValue("MaxHealth"));
-}
-```
-
-## Next Steps
-
-- [Components Reference](breeding-components.md) - Detailed component API
-- [Genetics System](breeding-genetics.md) - How trait inheritance works
-- [Breeding Farm](breeding-farm.md) - Setting up breeding zones
-- [Integration Guide](breeding-integration.md) - Connecting to your game
-
+- A hatchling has adult health, because there is no growth system.
+- `UPangeaSpeciesDataAsset` is a leftover. The breeding code does not read it.
+- Only the Triceratops has a wild nest.

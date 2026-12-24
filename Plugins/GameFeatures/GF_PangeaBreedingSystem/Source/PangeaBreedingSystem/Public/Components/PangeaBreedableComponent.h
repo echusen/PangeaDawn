@@ -147,6 +147,10 @@ public:
 	UFUNCTION(BlueprintCallable)
 	FParentSnapshot BuildParentSnapshot() const;
 
+	/** The stats this creature passes on, as text for the farm screen, for example "Health 450   Strength 10". Empty without inheritance rules. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stats")
+	FText GetInheritableStatsText() const;
+
 	/** Server only. Breeds this creature with OtherParent in Farm. Returns the spawned egg, or null when breeding is not possible. */
 	UFUNCTION(BlueprintCallable)
 	APangeaEggActor* BreedWith(UPangeaBreedableComponent* OtherParent, UPangeaBreedingFarmComponent* Farm);

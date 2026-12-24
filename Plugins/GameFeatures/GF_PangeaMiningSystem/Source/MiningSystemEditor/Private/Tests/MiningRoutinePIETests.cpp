@@ -194,16 +194,8 @@ struct FMiningPIEProbe
 				return false;
 			}
 
-			AMiningDiscoveryNodeActor* Node = nullptr;
-
-			for (TActorIterator<AMiningDiscoveryNodeActor> It(World); It; ++It)
-			{
-				if (It->ActorHasTag(TEXT("Pangea.Mining.Prototype")) == bTransportFixture)
-				{
-					Node = *It;
-					break;
-				}
-			}
+			TActorIterator<AMiningDiscoveryNodeActor> NodeIterator(World);
+			AMiningDiscoveryNodeActor* const Node = NodeIterator ? *NodeIterator : nullptr;
 
 			if (!Node || !Node->SiteDefinition || !Node->MiningSiteActorClass)
 			{
@@ -228,10 +220,10 @@ struct FMiningPIEProbe
 
 			// Test-only tier fixture: no cost/progression or content asset is edited or saved.
 			Level.Level = 0;
+			Definition->bUseHybridTransport = bTransportFixture;
 
 			if (bTransportFixture)
 			{
-				Definition->bUseHybridTransport = true;
 				Level.AutomatedMineralsPerDay = 0;
 				Level.MaxShipmentUnits = 5;
 				Level.ShipmentIntervalSeconds = 0.f;
@@ -1029,6 +1021,8 @@ struct FMiningAnimationPIEProbe : FMiningPIEProbe
 			}
 
 			USkeletalMeshComponent* Mesh = It->GetMesh();
+			// ACF 4.6 skips poses off camera, and this observer does not look at the roles.
+			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
 			// Changing poses alone also passes with the sample AnimBP's idle/jog blend.
 			// Assert the actual spawned classes, not just transient mesh CDO edits: the
@@ -1611,6 +1605,11 @@ struct FMiningActiveRestoreProbe : FMiningPIEProbe
 				if (!It->ActorHasTag(SiteTag))
 				{
 					continue;
+				}
+
+				if (UALSFunctionLibrary::ShouldSaveActor(*It))
+				{
+					return Fail(TEXT("Mining crew would be written to the save and collide with the crew the site respawns"));
 				}
 
 				Retired.Add(*It);

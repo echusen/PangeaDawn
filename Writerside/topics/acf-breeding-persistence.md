@@ -1,5 +1,7 @@
 # Breeding persistence and replication (B03)
 
+> Engineering record from October 2026 about saving and replication of breeding (B03). Results and versions here are not current. For the current state, see [Breeding](breeding-system.md).
+
 ## Status — rebuilt and native Editor regression verified
 
 The user completed a full C++ build and reopened the Editor. DLLs were dated

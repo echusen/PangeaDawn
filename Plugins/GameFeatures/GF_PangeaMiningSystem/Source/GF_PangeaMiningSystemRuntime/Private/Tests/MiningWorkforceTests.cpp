@@ -254,12 +254,54 @@ bool FMiningRecruitmentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMiningCreatureHelpTest, "Pangea.ACF.Mining.Workforce.CreatureHelp", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMiningCreatureHelpTest::RunTest(const FString& Parameters)
+{
+	MiningWorkforceTestsHelpers::FMiningWorkforceFixture Fixture;
+	UMiningSiteComponent* const Site = Fixture.AddSite(0.0f);
+	if (!TestNotNull(TEXT("Site"), Site))
+	{
+		return false;
+	}
+
+	const TArray<uint8> Before = MiningWorkforceTestsHelpers::WorkforceSnapshot(Site);
+	TestFalse(TEXT("Nobody to release"), Site->ReleaseCreature());
+	TestFalse(TEXT("No creature is not a creature"), Site->AssignCreature(nullptr));
+
+	Site->ProduceForElapsedSeconds(100.0f);
+	TestEqual(TEXT("Miners alone"), Site->GetStoredUnits(), 20);
+	TestTrue(TEXT("A creature starts"), Site->SetCreatureHelp(FGuid::NewGuid(), FText::FromString(TEXT("Helper")), 0.5f));
+	TestEqual(TEXT("Past work is not raised"), Site->GetStoredUnits(), 20);
+	Site->ProduceForElapsedSeconds(100.0f);
+	TestEqual(TEXT("Half as much again with the creature"), Site->GetStoredUnits(), 50);
+
+	const TArray<uint8> Assigned = MiningWorkforceTestsHelpers::WorkforceSnapshot(Site);
+	TestTrue(TEXT("The creature leaves"), Site->ReleaseCreature());
+	Site->ProduceForElapsedSeconds(100.0f);
+	TestEqual(TEXT("Miners alone again"), Site->GetStoredUnits(), 70);
+
+	MiningWorkforceTestsHelpers::RestoreWorkforce(Site, Assigned);
+	TestTrue(TEXT("Loading brings the assignment back"), Site->HasAssignedCreature());
+	TestEqual(TEXT("With its name"), Site->GetAssignedCreatureName().ToString(), FString(TEXT("Helper")));
+	TestEqual(TEXT("And its bonus"), Site->GetAssignedCreatureBonus(), 0.5f);
+	MiningWorkforceTestsHelpers::RestoreWorkforce(Site, Before);
+	TestFalse(TEXT("A save without a creature clears the assignment"), Site->HasAssignedCreature());
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMiningWorkforceReplicationTest,
 	"Pangea.ACF.Mining.Workforce.ReplicationAndSaveContract",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FMiningWorkforceReplicationTest::RunTest(const FString& Parameters)
 {
-	for (const TCHAR* Name : { TEXT("WorkerVacancies"), TEXT("MiningDayElapsedSeconds"), TEXT("CompletedMiningDays") })
+	for (const TCHAR* Name : { TEXT("WorkerVacancies"),
+			 TEXT("MiningDayElapsedSeconds"),
+			 TEXT("CompletedMiningDays"),
+			 TEXT("AssignedCreatureId"),
+			 TEXT("AssignedCreatureName"),
+			 TEXT("AssignedCreatureBonus") })
 	{
 		const FProperty* Property = FindFProperty<FProperty>(UMiningSiteComponent::StaticClass(), Name);
 		TestTrue(FString::Printf(TEXT("%s replicated and saved"), Name), Property && Property->HasAllPropertyFlags(CPF_Net | CPF_SaveGame));

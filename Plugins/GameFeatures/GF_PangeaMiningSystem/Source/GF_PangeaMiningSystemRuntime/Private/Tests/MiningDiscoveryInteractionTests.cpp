@@ -7,6 +7,7 @@
 #include "Components/UpgradeSystemComponent.h"
 #include "DataAssets/BaseUpgradeDefinition.h"
 #include "DataAssets/MiningSiteDefinition.h"
+#include "Definitions/Fragments/BaseProgressionFragment.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -64,7 +65,20 @@ bool FPangeaMiningDiscoveryInteractionTest::RunTest(const FString& Parameters)
 	Node->MiningSiteActorClass = AMiningSiteActor::StaticClass();
 	UPangeaUpgradeSystemComponent* Upgrades = NewObject<UPangeaUpgradeSystemComponent>(Village);
 	Village->AddInstanceComponent(Upgrades);
-	Upgrades->UpgradeDefinition = VillageDefinition;
+	// The bare test pawn has no inventory to pay from, so use a free copy. Payment is covered by the in-map test.
+	UBaseUpgradeDefinition* const FreeDefinition = DuplicateObject<UBaseUpgradeDefinition>(VillageDefinition, GetTransientPackage());
+	UBaseProgressionFragment* const Progression = FreeDefinition->GetFragment<UBaseProgressionFragment>();
+	if (!TestNotNull(TEXT("Village progression"), Progression))
+	{
+		return false;
+	}
+
+	for (FUpgradeLevelDefinition& Level : Progression->Levels)
+	{
+		Level.ItemCosts.Reset();
+	}
+
+	Upgrades->UpgradeDefinition = FreeDefinition;
 
 	// Real checked actions require a concrete target, not the old silent missing-manager no-op.
 	UPangeaFacilityManagerComponent* Facilities = NewObject<UPangeaFacilityManagerComponent>(Village);
@@ -77,6 +91,20 @@ bool FPangeaMiningDiscoveryInteractionTest::RunTest(const FString& Parameters)
 
 	Blacksmith->FacilityTag = FGameplayTag::RequestGameplayTag(TEXT("Test.Village.Blacksmith"));
 	Blacksmith->AttachToActor(Village, FAttachmentTransformRules::KeepRelativeTransform);
+
+	// The village levels also build these groups, and a missing group stops the whole level.
+	for (const TCHAR* const FacilityName : {TEXT("Village.Facility.Hearth"), TEXT("Village.Facility.Outskirts")})
+	{
+		AFacilityGroup* const Facility = World->SpawnActor<AFacilityGroup>();
+		if (!TestNotNull(FacilityName, Facility))
+		{
+			return false;
+		}
+
+		Facility->FacilityTag = FGameplayTag::RequestGameplayTag(FacilityName);
+		Facility->AttachToActor(Village, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+
 	Facilities->DiscoverFacilityGroups();
 	TArray<FGameplayTag> AdvertisedUnlocks;
 	Upgrades->GetFacilitiesUnlockedAtLevel(2, AdvertisedUnlocks);

@@ -24,7 +24,9 @@ class PANGEABASEUPGRADESYSTEM_API UFacilitySlotComponent : public USceneComponen
 public:
 	UFacilitySlotComponent();
 	virtual void BeginPlay() override;
+#if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
 
 	/** What this slot spawns. Decides which of the asset properties below is editable. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Facility Slot")

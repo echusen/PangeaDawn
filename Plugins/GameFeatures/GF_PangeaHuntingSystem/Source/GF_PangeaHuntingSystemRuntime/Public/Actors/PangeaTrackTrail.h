@@ -3,10 +3,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
-#include "Interfaces/ACFInteractableInterface.h"
 #include "PangeaTrackTrail.generated.h"
 
-class APawn;
+class UPangeaHunterSenseComponent;
 class UPangeaTrackEmitterComponent;
 class UPrimitiveComponent;
 class USphereComponent;
@@ -17,28 +16,41 @@ struct FHitResult;
 /**
  * A dung heap and the fixed trail its creature left, for story tracking (board S3.2, note n_882057).
  *
- * Interacting with the heap shows the trail for a while, without aiming or crouching. The higher the tracking
- * proficiency, the longer it stays; at SelfSufficientProficiency the normal hunting sense shows it and the heap is no
- * longer needed. The heap can be used again whenever the tracks fade.
+ * In hunting sense (crouching and aiming) the player scans the heap by holding the crosshair on it; the scan shows the
+ * trail for a while. The higher the tracking proficiency, the longer it stays; at SelfSufficientProficiency the normal
+ * hunting sense shows it and the heap is no longer needed. The heap can be scanned again whenever the tracks fade.
  *
  * The trail follows a spline instead of a live creature, so it never expires and needs no creature in the level.
  */
 UCLASS(Blueprintable)
-class GF_PANGEAHUNTINGSYSTEMRUNTIME_API APangeaTrackTrail : public AActor, public IACFInteractableInterface
+class GF_PANGEAHUNTINGSYSTEMRUNTIME_API APangeaTrackTrail : public AActor
 {
 	GENERATED_BODY()
 
 public:
 	APangeaTrackTrail();
 
-	// IACFInteractableInterface
-	virtual void OnInteractedByPawn_Implementation(APawn* Pawn, const FString& InteractionType) override;
-	virtual void OnLocalInteractedByPawn_Implementation(APawn* Pawn, const FString& InteractionType) override;
-	virtual FText GetInteractableName_Implementation() override;
-
-	/** Seconds the trail stays visible after using the heap, for the given proficiency. */
+	/** Seconds the trail stays visible after scanning the heap, for the given proficiency. */
 	UFUNCTION(BlueprintPure, Category = "Hunting|Trail")
 	float GetRevealSeconds(int32 Proficiency) const;
+
+	/** True while the player's proficiency is too low to see the trail without scanning the heap. */
+	UFUNCTION(BlueprintPure, Category = "Hunting|Trail")
+	bool NeedsHeapScan() const;
+
+	/** World point the hunting sense aims at to scan the heap. */
+	FVector GetScanLocation() const;
+
+	float GetScanDistance() const
+	{
+		return ScanDistance;
+	}
+
+	/** Local half of a finished heap scan: lays the footprints and shows them to this hunter. */
+	void RevealTracksTo(UPangeaHunterSenseComponent& HunterSense);
+
+	/** Server half of a finished heap scan: completes InspectObjective. */
+	void CompleteInspection();
 
 	/** Lays the footprints along the spline, snapped to the ground that is loaded now. */
 	void BuildTracks();
@@ -53,10 +65,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hunting|Trail")
 	TObjectPtr<UStaticMeshComponent> DungMesh;
 
-	/** Overlap volume the player's ACF interaction sphere detects. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hunting|Trail")
-	TObjectPtr<USphereComponent> InteractionVolume;
-
 	/** Path of the creature, from the heap to where the trail ends. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hunting|Trail")
 	TObjectPtr<USplineComponent> Trail;
@@ -69,9 +77,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hunting|Trail")
 	TObjectPtr<USphereComponent> HalfwayVolume;
 
-	/** Interaction prompt. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Trail")
-	FText Prompt;
+	/** Farthest distance from the heap at which the hunting sense can scan it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Trail", meta = (ClampMin = "100.0", Units = "cm"))
+	float ScanDistance = 1500.0f;
 
 	/** Distance between two footprints. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Trail", meta = (ClampMin = "50.0", Units = "cm"))
@@ -93,7 +101,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Trail", meta = (Categories = "Pangea.WorldState"))
 	FGameplayTag ProficiencyKey;
 
-	/** Quest objective completed by using the heap. */
+	/** Quest objective completed by scanning the heap. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hunting|Quest", meta = (Categories = "Quest"))
 	FGameplayTag InspectObjective;
 

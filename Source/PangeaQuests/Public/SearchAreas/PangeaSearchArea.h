@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ALSSavableInterface.h"
 #include "GameplayTagContainer.h"
 #include "PangeaSearchArea.generated.h"
 
 class APangeaSearchArea;
+class UAMSMapMarkerComponent;
 class UAQSQuestTargetComponent;
 class UPrimitiveComponent;
 class USphereComponent;
@@ -21,7 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FPangeaSearchAreaSearchedSignature, 
  * and out of later objectives. Areas of one group are searched in any order; the objective decides which one counts.
  */
 UCLASS(Blueprintable)
-class PANGEAQUESTS_API APangeaSearchArea : public AActor
+class PANGEAQUESTS_API APangeaSearchArea : public AActor, public IALSSavableInterface
 {
 	GENERATED_BODY()
 
@@ -55,6 +57,9 @@ public:
 	/** Searches the area if a player pawn is standing in it. Called when a search for its group starts. */
 	void SearchIfPlayerInside();
 
+	// IALSSavableInterface
+	virtual void OnLoaded_Implementation() override;
+
 	/** Broadcast once, when the area is searched. */
 	UPROPERTY(BlueprintAssignable, Category = "Pangea|Search Area")
 	FPangeaSearchAreaSearchedSignature OnSearched;
@@ -70,6 +75,13 @@ protected:
 	/** Quest target for map and compass markers. Give it the Target Tag that the search objectives reference. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pangea|Search Area")
 	TObjectPtr<UAQSQuestTargetComponent> QuestTarget;
+
+	/**
+	 * Compass and world pin. ACF's quest marker manager (on the player controller) shows it while the tracked quest's
+	 * objective targets this area. Removed once the area is searched or excluded. Set its icon and widget per instance.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pangea|Search Area")
+	TObjectPtr<UAMSMapMarkerComponent> QuestMarker;
 
 	/** Search group this area belongs to, for example Pangea.SearchArea.Axe. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pangea|Search Area", meta = (Categories = "Pangea.SearchArea"))
@@ -91,6 +103,9 @@ private:
 	bool CanBeSearchedBy(const AActor* Actor) const;
 	void UnregisterQuestTarget();
 
+	UPROPERTY(SaveGame)
 	bool bSearched = false;
+
+	UPROPERTY(SaveGame)
 	bool bExcluded = false;
 };

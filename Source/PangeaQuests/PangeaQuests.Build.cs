@@ -15,7 +15,9 @@ public class PangeaQuests : ModuleRules
 				"GameplayTags",
 				"AGSGraphRuntime",
 				"AscentCoreInterfaces",
-				"AscentQuestSystem"
+				"AscentQuestSystem",
+				"AscentSaveSystem",
+				"InventorySystem"
 			}
 		);
 
@@ -28,11 +30,11 @@ public class PangeaQuests : ModuleRules
 				"AdvancedRPGSystem",
 				"AIFramework",
 				"AscentCombatFramework",
+				"AscentMapsSystem",
 				"AscentDialogueSystem",
 				"AscentGASRuntime",
 				"AscentUINavigationSystem",
-				"CharacterController",
-				"InventorySystem"
+				"CharacterController"
 			}
 		);
 	}

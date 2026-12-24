@@ -447,18 +447,14 @@ struct FMiningMultiplayerProbe
 				bProjectPreviewsChecked = true;
 			}
 
-			AMiningDiscoveryNodeActor* Node = nullptr;
+			TActorIterator<AMiningDiscoveryNodeActor> NodeIterator(Server);
+			AMiningDiscoveryNodeActor* const Node = NodeIterator ? *NodeIterator : nullptr;
 
-			for (TActorIterator<AMiningDiscoveryNodeActor> It(Server); It; ++It)
-			{
-				if (!It->ActorHasTag(TEXT("Pangea.Mining.Prototype")))
-				{
-					Node = *It;
-					break;
-				}
-			}
+			// The placed mine sends its courier only with a convoy. This definition has the same balance and a standing courier.
+			UMiningSiteDefinition* const Definition =
+				LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/_Game/MiningSystem/DA_MiningSite_Iron_Test.DA_MiningSite_Iron_Test"));
 
-			if (!Node || !Node->SiteDefinition || !Node->MiningSiteActorClass)
+			if (!Node || !Definition || !Node->MiningSiteActorClass)
 			{
 				return Fail(TEXT("SC_Demo mining discovery configuration required"));
 			}
@@ -484,7 +480,7 @@ struct FMiningMultiplayerProbe
 
 			Site = Fixture;
 			Fixture->SetFlags(RF_Transient);
-			Fixture->MiningSiteComponent->SiteDefinition = Node->SiteDefinition; // Real asset reference, not an unreplicable transient definition.
+			Fixture->MiningSiteComponent->SiteDefinition = Definition; // Real asset reference, not an unreplicable transient definition.
 			// Fixture state only: no upgrade purchase, definition mutation, inventory grant or save.
 			const FBoolProperty* Established = FindFProperty<FBoolProperty>(Fixture->MiningSiteComponent->GetClass(), TEXT("bEstablished"));
 			const FIntProperty* Level = FindFProperty<FIntProperty>(Fixture->MiningSiteComponent->GetClass(), TEXT("CurrentLevel"));
@@ -624,6 +620,9 @@ struct FMiningMultiplayerProbe
 			{
 				return Fail(TEXT("Remote setters authored mining presentation"));
 			}
+
+			// ACF 4.6 skips poses off camera, and this client does not look at the roles.
+			Remote->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
 			UACFAnimInstance* Anim = Remote->GetACFAnimInstance();
 			if (!Anim || !Anim->GetCurrentMoveset())

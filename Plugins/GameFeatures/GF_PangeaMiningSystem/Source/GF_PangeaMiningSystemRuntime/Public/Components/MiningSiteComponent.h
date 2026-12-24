@@ -8,6 +8,7 @@
 
 #include "MiningSiteComponent.generated.h"
 
+class APDDinosaurBase;
 class FLifetimeProperty;
 class UACFStorageComponent;
 class UMiningSiteDefinition;
@@ -124,6 +125,47 @@ public:
 	/** Called by the owned worker's ACF OnDeath, never by presentation culling/OnDestroyed. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Mining|Workforce")
 	bool RecordWorkerDeath();
+
+	/** Share by which Creature would raise automated production, from its species and strength. 0.5 means 50% more ore. */
+	UFUNCTION(BlueprintPure, Category = "Mining|Creature")
+	float GetCreatureBonus(const APDDinosaurBase* Creature) const;
+
+	/** Tamed creatures near the site that are free to work here. */
+	UFUNCTION(BlueprintCallable, Category = "Mining|Creature")
+	TArray<APDDinosaurBase*> GetAssignableCreatures() const;
+
+	/** Authority only. Puts Creature to work here until it is released; fails when another one works here. Saved with the site. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Mining|Creature")
+	bool AssignCreature(APDDinosaurBase* Creature);
+
+	/** Authority only. Sends the working creature back to its owner. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Mining|Creature")
+	bool ReleaseCreature();
+
+	/** True while a creature works here. */
+	UFUNCTION(BlueprintPure, Category = "Mining|Creature")
+	bool HasAssignedCreature() const
+	{
+		return AssignedCreatureId.IsValid();
+	}
+
+	/** Name of the working creature; empty without one. */
+	UFUNCTION(BlueprintPure, Category = "Mining|Creature")
+	FText GetAssignedCreatureName() const
+	{
+		return AssignedCreatureName;
+	}
+
+	/** Share of extra ore the working creature brings; 0 without one. */
+	UFUNCTION(BlueprintPure, Category = "Mining|Creature")
+	float GetAssignedCreatureBonus() const
+	{
+		return AssignedCreatureBonus;
+	}
+
+	/** Where the working creature stands, relative to the site. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mining|Creature", meta = (MakeEditWidget = true))
+	FVector CreatureWorkSpot = FVector(500.0, 0.0, 0.0);
 
 	/** True once EstablishSite has succeeded (or an established site was loaded). */
 	UFUNCTION(BlueprintPure, Category = "Mining")
@@ -279,8 +321,27 @@ protected:
 	UPROPERTY(SaveGame)
 	int32 MiningWorkforceVersion = 1;
 
+	/** Identity of the creature that works here; invalid without one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, SaveGame, Category = "Mining|Creature")
+	FGuid AssignedCreatureId;
+
+	/** Its name, so the menu can show it while the creature itself is not loaded. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, SaveGame, Category = "Mining|Creature")
+	FText AssignedCreatureName;
+
+	/** Its production bonus, fixed when it was assigned. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, SaveGame, Category = "Mining|Creature")
+	float AssignedCreatureBonus = 0.0f;
+
 private:
 	friend class UPangeaMiningTransportComponent;
+	friend class FMiningCreatureHelpTest;
+
+	/** Settles production with the old bonus and then switches to the new one. */
+	bool SetCreatureHelp(const FGuid& CreatureId, const FText& CreatureName, float Bonus);
+
+	/** Makes the creatures in the world match the assignment: after a change, after loading and when the creature dies. */
+	void SyncAssignedCreature();
 
 	// Only the authoritative ledger may withdraw cargo without immediately delivering it.
 	bool ReserveTransportCargo(FMiningItemQuantity& OutCargo);

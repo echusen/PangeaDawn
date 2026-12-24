@@ -33,6 +33,8 @@ public class MiningSystemUI : ModuleRules
                 "CommonUI",
                 "AscentUITools",
                 "GameplayTags",
+                "PangeaCore",
+                "PangeaDinosaurAI",
             }
         );
 

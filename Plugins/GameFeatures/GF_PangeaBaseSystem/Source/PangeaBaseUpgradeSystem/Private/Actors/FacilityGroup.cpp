@@ -104,6 +104,8 @@ void AFacilityGroup::SpawnFromSlot(UFacilitySlotComponent* Slot)
 
 			if (MeshActor != nullptr)
 			{
+				// A static component refuses a new mesh once the world has begun play, for example in a streamed-in cell.
+				MeshActor->SetMobility(EComponentMobility::Movable);
 				MeshActor->GetStaticMeshComponent()->SetStaticMesh(StaticMesh);
 				Spawned = MeshActor;
 			}

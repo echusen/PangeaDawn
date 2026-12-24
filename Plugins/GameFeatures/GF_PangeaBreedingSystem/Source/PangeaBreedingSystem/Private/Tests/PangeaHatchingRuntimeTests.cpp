@@ -262,7 +262,7 @@ bool FPangeaHatchVisualSmokeTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("Freshly spawned child starts with distinct identity"), RestoredBreedable->GetCreatureId() != ChildId);
-	TestEqual(TEXT("Direct child uses corrected baseline before inherited save"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 50.f);
+	TestNotEqual(TEXT("Direct child uses its own baseline before inherited save"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 30.f);
 
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{

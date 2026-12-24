@@ -1,5 +1,7 @@
 # Base-upgrade safety (B04): implementation and verification
 
+> Engineering record from October 2026 about safe settlement upgrades (B04). Results and versions here are not current. For the current state, see [Base upgrades](base-upgrade-system.md).
+
 ## Status — full build and native Editor regression verified (2026-10-20)
 
 The user completed the full C++ rebuild and reopened the Editor. Verified DLL

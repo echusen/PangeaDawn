@@ -7,6 +7,7 @@
 #include "Actors/ACFCharacter.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
 #include "Interfaces/PDCreatureIdentityInterface.h"
+#include "Commands/PangeaCompanionOrder.h"
 #include "PDDinosaurBase.generated.h"
 
 
@@ -34,6 +35,7 @@ public:
 	virtual void PreInitializeComponents() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void NotifyControllerChanged() override;
 	void ChangeVelocityState();
 	virtual void Tick(float DeltaTime) override;
 	
@@ -48,9 +50,59 @@ public:
 	
 	UFUNCTION()
 	virtual TArray<UActorComponent*> GetComponentsToSave_Implementation() const override;
-	
+
+	/**
+	 * Server only. Makes this wild creature fight Offender, for example after a hit or a stolen egg. It joins ProvokedTeam
+	 * until it has had no valid enemy for CalmDownSeconds, then returns to its own team. Ignored for tamed or dead creatures.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Pangea|Temper")
+	void Provoke(AActor* Offender);
+
+	/** True while the creature fights because it was provoked. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
+	bool IsProvoked() const { return bProvoked; }
+
+	/** True when a taming component on this creature reports the Tamed state. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
+	bool IsTamed() const;
+
+	/** Order a tamed creature follows. Attack is never kept: it ends with the fight. Saved with the creature. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	EPangeaCompanionOrder GetCompanionOrder() const { return CompanionOrder; }
+
+	/** Remembers the order; UPangeaCompanionCommandComponent carries it out. Destination only matters for GoThere. */
+	void SetCompanionOrder(EPangeaCompanionOrder NewOrder, const FVector& Destination = FVector::ZeroVector);
+
+	/** Where GoThere leads: the spot at the workplace while the creature works, otherwise the ordered place. */
+	FVector GetOrderDestination() const;
+
+	/**
+	 * Server only. Puts a tamed creature to work at NewWorkplace, for example a mine: it goes to WorkSpot, ignores orders
+	 * and cannot be ridden. Null ends the work. Not saved here; the workplace saves it and assigns the creature again.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Pangea|Companion")
+	void SetWorkplace(AActor* NewWorkplace, FVector WorkSpot);
+
+	/** Actor the creature works for, or null. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	AActor* GetWorkplace() const { return Workplace.Get(); }
+
+	/** True while the creature works somewhere, even when the workplace itself is not loaded right now. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	bool IsAtWork() const { return !Workplace.IsExplicitlyNull(); }
+
+	/** Increases with every change of order or workplace, so a listener knows when to carry it out again. */
+	int32 GetOrderRevision() const { return OrderRevision; }
 
 protected:
+	/** Team the creature fights for while provoked. It must be hostile to the player's team. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Pangea|Temper", meta=(Categories="Teams"))
+	FGameplayTag ProvokedTeam;
+
+	/** Seconds without a valid enemy after which a provoked creature calms down. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Pangea|Temper", meta=(ClampMin="1.0", Units="s"))
+	float CalmDownSeconds = 8.0f;
+
 	void EnsureDefaultCombatStatRow(bool bReinitializeIfAssigned);
 	void ConfigureCombatCollision();
 
@@ -98,4 +150,29 @@ protected:
 
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadWrite, Category="Dinosaur Movement")
 	TSoftClassPtr<AACFCharacter> PlayerRider;
+
+private:
+	/** Wild creatures fight back when a hostile entity hurts them. */
+	UFUNCTION()
+	void HandleWildHurt(const FACFDamageEvent& DamageEvent);
+
+	void UpdateProvoked();
+	void CalmDown();
+
+	/** Team to return to once calm. Only valid while bProvoked is set. */
+	FGameplayTag CalmTeam;
+
+	FTimerHandle ProvokedTimer;
+	float SecondsWithoutEnemy = 0.0f;
+	bool bProvoked = false;
+
+	UPROPERTY(SaveGame)
+	EPangeaCompanionOrder CompanionOrder = EPangeaCompanionOrder::Follow;
+
+	UPROPERTY(SaveGame)
+	FVector OrderedPlace = FVector::ZeroVector;
+
+	TWeakObjectPtr<AActor> Workplace;
+	FVector WorkplaceSpot = FVector::ZeroVector;
+	int32 OrderRevision = 0;
 };

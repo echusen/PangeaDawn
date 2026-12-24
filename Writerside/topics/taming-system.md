@@ -1,137 +1,57 @@
-﻿# Taming System
+# Taming
 
-The **PangeaTamingSystem** module implements mechanics for taming wild dinosaurs, managing tame states, and assigning roles to tamed creatures.
+The player calms a wild creature with a timing minigame. Some species must first be approached crouched and fed. A tamed creature becomes a mount or a companion.
 
-## Overview
+## Key classes
 
-The Taming System provides:
-- **State-based taming**: Wild → Hostile → Tamed transitions
-- **Role assignment**: Mount or Companion roles for tamed creatures  
-- **Requirement checking**: Stat and item requirements for taming
-- **Minigame support**: Integrate custom taming minigames
-- **GAS integration**: Uses Gameplay Ability System for abilities and tags
-- **AI controller switching**: Different AI behaviors based on state/role
-- **Team management**: Automatic team switching on tame
+Paths are relative to `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/PangeaTamingSystem/Public/`.
 
-## Core Concepts
+| Class | Header | Job |
+|---|---|---|
+| `UPangeaTamingComponent` | `Components/PangeaTamingComponent.h` | State, checks, result; added to creatures by the game feature |
+| `UTameSpeciesConfig` | `DataAssets/TameSpeciesConfig.h` | [Settings per species](taming-config.md) |
+| `UPangeaTamingFragment` | `Definitions/PangeaTamingFragment.h` | Links a config to a creature definition |
+| `UPangeaTamingAbility` | `Abilities/PangeaTamingAbility.h` | Approach ability of the tamer |
+| `FPangeaTamingRound` | `Minigame/PangeaTamingRound.h` | Minigame rules, without UI |
+| `UTamingWidget` | `UI/TamingWidget.h` | Minigame page; the Blueprint is `WBP_TamingMinigame` |
 
-### Tame States
+States and roles (`ETameState`, `ETamedRole`) are in `Source/PangeaCore/Public/Types/TamingTypes.h`.
 
-| State | Description |
-|-------|-------------|
-| **Wild** | Natural, non-aggressive state. Can be tamed. |
-| **Hostile** | Aggressive toward player. Must be calmed before taming. |
-| **Tamed** | Successfully tamed, belongs to player. |
+## Flow
 
-### Tamed Roles
+1. The player interacts with a wild creature.
+2. The component checks the requirements: tameable, no cooldown from a failed attempt, item in the inventory, stats. Species that need feeding also check that the player is crouched and that the last feeding was long enough ago. A failed check shows its reason as a notification.
+3. Species without feeding play the approach ability first. If it is cancelled, nothing else happens. Species with feeding skip this step.
+4. The minigame page opens and the AI of the creature pauses.
+5. **Success with feedings left:** the item is consumed and the feeding counts. The creature stays wild.
+6. **Success on the last feeding, or without feeding:** the item is consumed and the creature is tamed.
+7. **Failure:** the player gets a cooldown tag, and the creature flees if the config says so. No item is consumed. Earlier feedings still count.
 
-| Role | Description |
-|------|-------------|
-| **None** | No role assigned (temporary state) |
-| **Mount** | Can be ridden by player |
-| **Companion** | Follows and fights alongside player |
+## Minigame
 
-### Taming Flow
+A marker sweeps across a bar. The player presses the shown key while the marker is in the green zone. Each hit makes the zone smaller (to 85 percent). The round is won after `HitsToCalm` hits. It is lost with more than `MistakesAllowed` misses, or when `TameDuration` runs out.
 
-```mermaid
-graph LR
-    A[Wild] -->|Start Tame| B[Taming Minigame]
-    B -->|Success| C{Choose Role}
-    B -->|Fail| D[Hostile/Cooldown]
-    C -->|Mount| E[Tamed Mount]
-    C -->|Companion| F[Tamed Companion]
-    D -->|Wait| A
-```
+All species use this minigame. Only the numbers differ.
 
-## Architecture
+## When a creature is tamed
 
-```
-UPangeaTamingComponent
-├── TameSpeciesConfig (Data Asset)
-│   ├── Requirements (Stats, Items)
-│   ├── Behavior (Duration, Cooldown)
-│   ├── GAS Integration (Abilities, Effects)
-│   └── Gameplay Tags (States, Roles, Teams)
-├── State Management
-│   ├── InitializeWild()
-│   ├── InitializeHostile()
-│   ├── StartTameAttempt()
-│   └── OnTameResolved()
-└── Role Management
-    ├── SetTamedRole()
-    ├── Team Switching
-    └── AI Controller Switching
-```
+The component sets the state and role tags, changes the team to `TamedTeamTag`, grants the configured abilities, applies the configured effects, switches to the AI controller of the role and gives the tamer experience.
 
-## Key Classes
+There is no choice of role in the game. If the config allows one role, the creature gets it. If it allows both and the caller asks for none, it becomes a mount.
 
-| Class | Purpose |
-|-------|---------|
-| `UPangeaTamingComponent` | Main component for tameable creatures |
-| `UTameSpeciesConfig` | Data asset defining species taming parameters |
-| `UPangeaTamingAbility` | GAS ability for taming actions |
-| `UTamingWidget` | UI for taming minigame |
-| `ETameState` | Enum: Wild, Hostile, Tamed |
-| `ETamedRole` | Enum: None, Mount, Companion |
+A tamed creature shares the experience of its tamer within 5000 cm. Orders, mounting and levels are described in [Dinosaurs and companions](dinosaur-ai.md).
 
-## Configuration
+## Saving and multiplayer
 
-### Species Data Asset
+State, role and feeding progress are saved. After loading, the component applies the tamed state again without consuming items or repeating the one-time effects.
 
-Create `DA_RaptorTameConfig`:
+The server decides the result. The minigame page opens only for a local player. Taming on a dedicated server has no recorded test.
 
-**Requirements**:
-- Required Item: `Meat` x5
-- Minimum Dexterity: 15
-- Minimum Strength: 10
+## Tests
 
-**Behavior**:
-- Tame Duration: 5 seconds
-- Retry Cooldown: 10 seconds
-- Run Away on Fail: Yes
+`Pangea.ACF.Taming.*`
 
-**Roles**:
-- Can Be Mount: Yes (AI: `MountAI_Controller`)
-- Can Be Companion: Yes (AI: `CompanionAI_Controller`)
+## Known limits
 
-**GAS**:
-- Abilities Granted: `Ability_RaptorRoar`, `Ability_RaptorPounce`
-- Effects on Success: `GE_TameSuccess_Buff`
-
-## Usage
-
-### Basic Taming
-
-```cpp
-// Player initiates tame
-void APlayerCharacter::InteractWithDinosaur(APDDinosaurBase* Dinosaur)
-{
-    UPangeaTamingComponent* TamingComp = Dinosaur->FindComponentByClass<UPangeaTamingComponent>();
-    if (!TamingComp)
-        return;
-
-    // Check if can tame
-    if (TamingComp->GetTameState() != ETameState::Wild)
-    {
-        ShowMessage("Creature is not tameable right now");
-        return;
-    }
-
-    // Start taming attempt
-    TamingComp->StartTameAttempt(this);
-}
-
-// Taming resolved (from minigame)
-void OnMinigameCompleted(bool bSuccess, ETamedRole DesiredRole)
-{
-    TamingComp->OnTameResolved(bSuccess, DesiredRole);
-}
-```
-
-## Next Steps
-
-- [Taming Component](taming-component.md) - Component API reference
-- [Taming Config](taming-config.md) - Species configuration
-- [States & Roles](taming-states-roles.md) - State management details
-- [Integration Guide](taming-integration.md) - Full game integration
-
+- `TameDifficultyCurve` and the `Tame.Attempt.Success` tag exist but nothing reads them.
+- A tamed creature that dies cannot be brought back.

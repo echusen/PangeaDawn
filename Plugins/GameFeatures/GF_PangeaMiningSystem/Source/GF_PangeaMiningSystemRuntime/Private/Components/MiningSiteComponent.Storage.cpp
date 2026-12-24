@@ -195,7 +195,7 @@ int32 UMiningSiteComponent::ProduceSegment(const double ElapsedSeconds)
 
 	// Levels with no authored workforce retain legacy passive-production semantics.
 	const double StaffingRatio = Definition.WorkerCount > 0 ? double(GetLivingWorkerCount()) / Definition.WorkerCount : 1.0;
-	const double Total = ProductionRemainder + (ElapsedSeconds / DaySeconds) * Definition.AutomatedMineralsPerDay * StaffingRatio;
+	const double Total = ProductionRemainder + (ElapsedSeconds / DaySeconds) * Definition.AutomatedMineralsPerDay * StaffingRatio * (1.0 + AssignedCreatureBonus);
 	if (!FMath::IsFinite(Total))
 	{
 		return 0;

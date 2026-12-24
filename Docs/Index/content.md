@@ -27,21 +27,43 @@ The vendor check on 2026-11-27 also listed newly added files under `Yarin/BowAnd
 |---|---|
 | `#mining` | `ABP_Pangea_MiningLocomotion`, `ABP_Pangea_MiningUnarmedMoveset`, `BS_Pangea_MiningLocomotion`, `AS_Pangea_MinerDeposit`, `AS_Pangea_MinerRetrieve`, `AS_Pangea_MiningStrike`, `BP_Pangea_MiningChariot`, `BP_Pangea_MiningRoutineController`, `BP_Pangea_MiningDiscovery_HybridPrototype`, `BP_Pangea_MiningSite_HybridPrototype`, `BP_Pangea_MiningStockpile_HybridPrototype`, `DA_Pangea_MiningSite_HybridPrototype`, `BP_Pangea_KorroDraft`, `DA_Pangea_KorroDraft`, `GF_PangeaMiningSystem` (GameFeatureData override) |
 | `#player` | `BP_Pangea_FullPlayerControllerBase`, `BP_Pangea_UltimatePlayerControllerBase`, `GA_Pangea_Jump` |
-| `#quest`, NPCs | `BP_Pangea_NPC` (Huscarl in SC_Demo), `TP_Pangea_HuscarlAtElder` (SC_Demo target point, Huscarl's walk destination), `BP_Pangea_Enemy`, `BP_Pangea_AIGroupSpawner` (DoroSpawner, DoroAmbushSpawner; spawns `BP_Pangea_Korro` with `DA_Pangea_Doro`), `AxeSearchArea_West`/`_East` (`APangeaSearchArea`), `BP_Pangea_TimberTree` ×5, `BP_Pangea_PlayWorldDialogueAction`, `ACF_CinematicLibrary_BP` |
-| `#dino` | `DA_Character_Triceratops`, `DA_Character_Triceratops_Child`, `DT_Pangea_CreatureAttributes`, `DT_Pangea_SerializableAttributes`, `GE_Pangea_AttributeDependencies`, `GE_Pangea_InheritedStatTargets`, `GE_Pangea_StatInit` |
-| `#ui` | `DA_PangeaUITheme`, `DA_PangeaWidgetRegistry`, `WBP_PangeaHUDRoot`, `WBP_PangeaNotifications`, `WBP_PangeaBreedingPage`, `WBP_PangeaMiningChestPage`, `WBP_PangeaMiningSitePage`, `WBP_PangeaStockpilePage`, `WBP_PangeaVillagePage`, `WBP_Pangea_SkillInfo`, `WBP_Pangea_SkillTrees`, `WBP_Pangea_SkillTreesNavigation` |
+| `#quest`, NPCs | `BP_Pangea_NPC` (all SC_Demo villagers; anim class `Animations/ABP_Pangea_NPC`, team `Teams.Neutral` so they neither fight nor get hurt; re-binds ACF's dialogue-end handler on every dialogue start, see E2-15), `TP_Pangea_HuscarlAtElder` (SC_Demo target point, Huscarl's walk destination), `BP_Pangea_Enemy`, `BP_Pangea_AIGroupSpawner` (DoroSpawner, DoroAmbushSpawner; spawns `BP_Pangea_Korro` with `DA_Pangea_Doro`), `AxeSearchArea_West`/`_East` (`APangeaSearchArea`), `Items/BP_Pangea_Axe` (`ACFAxeBP` child on `Moveset.Greatsword`; quest reward and felling tool), `BP_Pangea_TimberTree` ×5, `BP_Pangea_PlayWorldDialogueAction`, `ACF_CinematicLibrary_BP` |
+| `#dino` | `DA_Character_Triceratops`, `DA_Character_Triceratops_Child`, `DT_Pangea_CreatureAttributes` (rows Triceratops_Adult, Triceratops_Child, Doro, Korro, Cerato, Taco, Meddylos; every dinosaur needs a row or it keeps 10 stamina and cannot attack), `Animations/AM_Pangea_Korro_Bite`, `Animations/AM_Pangea_Korro_Hit`, `Animations/BS_Pangea_Taco_WalkRun`, `Animations/AM_Pangea_Taco_*` (Bite, Hit), `Animations/BS_Pangea_Meddylos_WalkRun`, `Animations/AM_Pangea_Meddylos_*` (Bite, Hit, Death), `Animations/ABP_Pangea_TriceratopsChild` and `Animations/BS_Pangea_TriceratopsChild_WalkRun` (hatchling), `Animations/AN_Pangea_Footfall` (footstep sound and camera shake, on the mount walk and run clips), `DT_Pangea_SerializableAttributes`, `GE_Pangea_AttributeDependencies`, `GE_Pangea_InheritedStatTargets`, `GE_Pangea_StatInit` |
+| `#ui` | `DA_PangeaUITheme`, `DA_PangeaWidgetRegistry`, `WBP_PangeaHUDRoot` (holds the notification cards, the companion list and the command wheel), `WBP_PangeaNotifications`, `WBP_PangeaBreedingPage`, `WBP_PangeaMiningChestPage`, `WBP_PangeaMiningSitePage`, `WBP_PangeaStockpilePage`, `WBP_PangeaVillagePage`, `WBP_Pangea_SkillInfo`, `WBP_Pangea_SkillTrees`, `WBP_Pangea_SkillTreesNavigation`, `UI/WBP_Pangea_MinimalDialogue` (registry `UI.Widget.DialogueWidget`; copy of ACF_MinimalDialogue_WB with wrapped answers and an Accept guard so the answer key cannot skip the NPC reply) |
 
 ### `Content/Yarin/Quests/` (`#quest`)
 
 | Folder | Assets |
 |---|---|
-| root | `DT_Pangea_Quests` (quest registry, row struct `AQSQuestData`), `DA_Pangea_VoicesConfig`, `DA_Pangea_DialogueMediumShot` |
-| `Characters/` | `DA_Pangea_Daughter`, `DA_Pangea_DesperateMan`, `DA_Pangea_Doro`, `DA_Pangea_Druwid`, `DA_Pangea_Elder`, `DA_Pangea_ScaredWoman` |
+| root | `DT_Pangea_Quests` (quest registry, row struct `AQSQuestData`), `DA_Pangea_VoicesConfig`, `DA_Pangea_DialogueMediumShot` (speaker camera, set per line in `DLG_Pangea_Elder_CS4`) |
+| `Characters/` | `DA_Pangea_Daughter`, `DA_Pangea_DesperateMan`, `DA_Pangea_Doro`, `DA_Pangea_DoroCB` (Doro combat behaviour), `DA_Pangea_Druwid`, `DA_Pangea_Elder`, `DA_Pangea_ScaredWoman` |
 | `Tutorial/` | `AQS_Pangea_Tutorial`, `DA_Pangea_Huscarl`, `DLG_Pangea_Huscarl_CS1`, `DLG_Pangea_Huscarl_CS2`, `WDLG_Pangea_Tutorial_Attack`, `_Move`, `_MultiAttack`, `_Roll`, `_Sneak`, `_Sprint`, `_Weapon` |
 | `ClearTheArea/` | `AQS_Pangea_ClearTheArea`, `DLG_Pangea_Huscarl_CS3`, `DLG_Pangea_Daughter_N0028`, `DLG_Pangea_ScaredWoman_N0029`, `DLG_Pangea_DesperateMan_N0030` |
 | `MeetTheElder/` | `AQS_Pangea_MeetTheElder`, `DLG_Pangea_Elder_CS4`, `DLG_Pangea_Elder_CS5` |
-| `BuildPalisade/` | `AQS_Pangea_BuildPalisade`, `DLG_Pangea_Huscarl_N0067`, `DLG_Pangea_Huscarl_N0080`, `WDLG_Pangea_Palisade_NoAxe`, `_Ambush`, `_AxeFound`, `BP_Pangea_FellableTree`, `BP_Pangea_FallenBranches`, `BP_Pangea_Palisade`, `BP_Pangea_DoroFleeComponent`; older `BP_Pangea_TimberTree`, `BP_Pangea_PlayWorldDialogueAction` |
+| `BuildPalisade/` | `AQS_Pangea_BuildPalisade`, `DLG_Pangea_Huscarl_N0067`, `DLG_Pangea_Huscarl_N0080`, `WDLG_Pangea_Palisade_NoAxe`, `_Ambush`, `_AxeFound`, `BP_Pangea_AxePickup` (`ACF_WorldItem_BP` child holding `BP_Pangea_Axe`, shown by an `AxeMesh` skeletal component because the item has no world mesh; target `Location.AxePickup` + compass pin; spawned by FindAxe), `BP_Pangea_FellableTree` (`APangeaHarvestableTree` child, definition `/Game/Yarin/Harvesting/DA_Pangea_Harvest_CycadTree`; target `Location.FellableTree`, montage `Animations/AM_Pangea_FellTree`), `BP_Pangea_FallenBranches`, `BP_Pangea_Palisade`, `BP_Pangea_DoroFleeComponent`; older `BP_Pangea_TimberTree`, `BP_Pangea_PlayWorldDialogueAction` |
 | `LearnToTrack/` | `AQS_Pangea_LearnToTrack`, `WDLG_Pangea_Track_Taco`, `WDLG_Pangea_Track_Meddylos`, `BP_Pangea_TrackTrail` (dung heap and trail), `MI_Pangea_DungPlaceholder`; in SC_Demo the actors `TrackPerimeter_Taco`, `TrackPerimeter_Meddylos`, `TrackTrail_Taco` and `TrackTrail_Meddylos` (folder `Quests/LearnToTrack`). `PlayerStart_Camp` (folder `Quests`) is the SC_Demo spawn point |
+| `SideQuests/` | S5.1 to S5.3. Quests `AQS_Pangea_ScaredWoman`, `_ScaredWomanFeathers`, `_DesperateMan`, `_Headstones`, `_Daughter`, `_HerbalRemedy`, `_WaterReeds` (all started by MeetTheElder objective 2). Dialogues `DLG_Pangea_ScaredWoman_N0081`, `_ScaredWoman_Feathers` (placeholder line), `DLG_Pangea_DesperateMan_N0115`, `_N0124`, `DLG_Pangea_Daughter_N0090`, `_N0103`, `_N0111`; barks `WDLG_Pangea_Remedy_N0100`, `_N0104`, `_N0105`. `BP_Pangea_QuestPickup` (`ACF_WorldItem_BP` child, interact prompt, quest target + compass pin; set `Object Mesh` per instance with `bUseWorldMeshFromFirstItem` off, because ACF only shows an item world mesh that is already loaded). In SC_Demo (folder `Quests/SideQuests`): `FeathersPickup`, `HeadstonePickup_1`..`_3`, `ParchmentPickup_WoundDressing`, `ParchmentPickup_Fever`, `HerbPickup`, `RiverbankWeedPickup`, `WaterReedsPickup` |
+| `/Game/Yarin/Items/` (weapons) | `BP_Pangea_HuntingBow`, `BP_Pangea_HuntingBowActor`, `BP_Pangea_Item_Arrow`, `BP_Pangea_Shield`: copies of the ACF samples, made at the blacksmith |
+| `/Game/Yarin/Items/` (side quests) | `BP_Pangea_Item_Headstone`, `BP_Pangea_Item_Parchment_WoundDressing`, `BP_Pangea_Item_Parchment_Fever`, `BP_Pangea_Item_Herb`, `BP_Pangea_Item_RiverbankWeed`, `BP_Pangea_Item_WaterReeds` (ACFMaterial, `ItemSlot.Material`), `BP_Pangea_Item_Timber` (`ACFWoodBP` child named Timber; harvesting yield, BuildPalisade FellTrees/ReturnHuscarl), plus the older `BP_Pangea_Item_ColourfulFeathers` |
+
+### Gap work of 2026-12-22 (`/Game/Yarin/<folder>/`)
+
+| Folder | Tag | Assets |
+|---|---|---|
+| `Creatures/` | `#breeding`, `#taming`, `#hunting` | `BP_Pangea_WildNest_Triceratops`, `PHYS_Pangea_Ceratosaurus` (death ragdoll: small feet and a `Root` body), `SM_Pangea_Egg`, `SM_Pangea_Nest`, `M_Pangea_Egg`, `DA_Pangea_Tame_Triceratops` (three crouched feedings), `DA_Pangea_CreatureLog`, `BPC_Pangea_CreatureLog`, `BP_Pangea_NestRaid` (a Ceratosaurus on `Teams.Predators` attacks its `Defenders` when the player comes near), `M_Pangea_CreaturePlaceholder` (one colour, for creatures without textures); `Taco/` and `Meddylos/` each hold `BP_Pangea_*`, `CD_Pangea_*`, `DA_Pangea_Tame_*`, `DA_Pangea_*_AS`, `ABP_Pangea_*` and `MI_Pangea_*` |
+| `Harvesting/` | `#harvesting` | `DA_Pangea_Harvest_*`, `BP_Pangea_Node_*` (`_StoneChunk` is the rubble of a boulder), `BP_Pangea_ResourceSpawner`, `BP_Pangea_BreakableBoulder` with `GC_Pangea_Boulder` (16 Chaos pieces), `M_Pangea_Boulder` and `NS_Pangea_StoneChips` (chips and a dust cloud, `M_Pangea_BoulderDust`), `NS_Pangea_WoodChips` with `M_Pangea_WoodChip` (hit effect of the trees); in `Animations/`: `AM_Pangea_FellTree` (plays `AS_Pangea_ChopLoop`), `AM_Pangea_MineRock` (stone and iron), `ANS_Pangea_HoldMeleeWeapon` (puts the axe in the hand during a chop; the hands stay empty when another weapon is equipped). The clips were generated with Kimodo; the uncut takes are in `Animations/Source/` |
+| `Input/` | `#taming`, `#ui` | `IA_Pangea_CompanionCommands` and `IMC_Pangea_Companions` (Left Ctrl, left shoulder; loaded for every player through `DefaultMappingContexts` in `Config/DefaultInput.ini`. Priority 10: ACF's own mapping also claims these keys, and at equal priority it blocks ours) |
+| `World/` | `#world` | `BP_Pangea_RevivalStone` (flag `Pangea.WorldState.ShrineBuilt`), `BP_Pangea_DangerZone` |
+| `Items/` | `#harvesting`, `#breeding` | `BP_Pangea_Item_Stone`, `_Branch`, `_Fruit`, `_TriceratopsEgg` |
+| `Settlement/` | `#base` | `BP_FG_Pangea_Hearth`, `BP_FG_Pangea_Outskirts` (facility groups), `BP_Pangea_RestPoint`, `BP_Pangea_Blacksmith`, `DA_Pangea_Recipe_Axe`, `DA_Pangea_Recipe_Shield`, `DA_Pangea_Recipe_HuntingBow`, `DA_Pangea_Recipe_Arrows` |
+| `UI/` | `#ui` | `WBP_Pangea_InGameMenu`, `WBP_Pangea_CreatureLog`, `WBP_Pangea_CreatureLogEntry`, `WBP_Pangea_HarvestBar`; `Icons/T_Pangea_Icon_*` (items, creatures, egg), `Maps/T_Pangea_Map_Demo` (picture for `MapArea_Demo` in SC_Demo) |
+| `Quests/Characters/` | `#quest` | `DA_Pangea_NoAbilities` (empty ability set for the villagers; without it ACF logs an error per villager) |
+
+SC_Demo actors: `Settlement/` `FG_Hearth`, `FG_Outskirts`, `Pangea Prototype - Mining Discovery` (locked until settlement level 2, `Test.Village.Mine`), `Pangea Prototype - Settlement Stockpile`; `Gathering/` `Gathering_North`, `Gathering_East`, `Gathering_West`, `Gathering_DangerZone_Iron`, `Boulders_NorthWest`, `Boulders_East`; `Creatures/` `Taco_Wild`, `Meddylos_Wild` (at the ends of their quest trails); `Creatures/WildNest/` `WildNest_Triceratops`, `WildTriceratops_Mother`, `WildTriceratops_Father`, `NestRaid_Triceratops`; `World/Revival/` `RevivalStone_East`; `World/DangerZone/` `DangerZone_Miasma_*` ×4, `Miasma_01` to `_10`.
+
+Creature Blueprints must set `PelvisBone` of the ACF ragdoll component to a bone of their rig (`Root_M` for Triceratops, `Root` for Ceratosaurus and Korro). The bone must own the root body of the physics asset. With any other bone a ragdolled creature flies up or falls through the ground. They die as a ragdoll (`DeathType`), because they have no death animation, and vanish after 6 seconds (`bAutoDestroyOnDeath`).
+
+Creature attack montages (`AM_Triceratops_Attack`, `AM_Creat_Ceratosaurus_Attack`, `AM_Pangea_Korro_Bite`) carry a `MotionWarping` notify named `Target`. Its static warp point holds the reach of the creature **and the rotation of the root bone** (rolled 90 or 180 degrees in these rigs). Without that rotation the creature shakes during the attack.
 
 ## 3. `Content/_Game/` (project, older layout)
 
@@ -60,7 +82,7 @@ The vendor check on 2026-11-27 also listed newly added files under `Yarin/BowAnd
 | `BreedingSystem` | `#breeding` | `GE_Pangea_BreedingInheritedStats`, `Pangea_BP_Farm_Base` |
 | `HuntingSystem` | `#hunting` | `BP_HuntClueActor`, `DA_HuntSpecies_Default`, `M_HuntBlood_Decal`, `M_HuntBrokenFoliage_Decal`, `M_HuntTrack_Visual` |
 | `MiningSystem` (27) | `#mining` | Test scaffolding, all suffixed `_Test` except `BP_MiningSiteChest_Clean` and `BP_SettlementStockpile`. Per role (Worker, Guard, Courier): `BP_Mining<Role>Actor_Test`, `BP_Mining<Role>AIController_Test`, `GI_BD_Mining<Role>_Test`, `SO_Mining<Role>_Test`, `ST_Mining<Role>_Test`, `ST_GI_Mining<Role>_Test`. Also `BP_MiningSite_Test`, `BP_MiningSiteVisual_Test`, `BP_MiningDiscoveryNode_Test`, `DA_MiningSite_Iron_Test`, `DA_MiningSitePresentation_Test`, `WBP_MiningSiteMenu_Test`, `WBP_MiningSettlementStockpile_Test` |
-| `UI` | `#ui` | `WBP_BreedableEntry`, `WBP_BreedingFarmPanel`, `WBP_EggEntry`, `WBP_TamingMinigame`, `HUD/BP_Pangea_HUD`, `HUD/Pangea_HUD_WB` |
+| `UI` | `#ui` | `WBP_BreedableEntry`, `WBP_BreedingFarmPanel`, `WBP_EggEntry`, `WBP_TamingMinigame`, `HUD/BP_Pangea_HUD`, `HUD/Pangea_HUD_WB` (tracks the next in-progress quest when the tracked one ends) |
 | `GameplayTags` | `#gameplay-tags` | `DT_Pangea_GameplayTags` |
 
 GameFeature plugin content: each plugin has a `GF_Pangea*System` GameFeatureData asset. Hunting adds `Materials/M_HuntTrack_Visual` and `DataAssets/DA_HuntSpecies_Default`. Mining adds `Mining/Test/BP_MiningDiscoveryNode_Test` and `Mining/Maps/L_MiningTest.umap`.
@@ -113,6 +135,9 @@ Read from the asset's name table on 2026-11-27. Confirm in the Editor before rel
 | `Quest.Tutorial` | `.Move`, `.Sprint`, `.Roll`, `.Sneak`, `.RetrieveWeapon`, `.EquipWeapon`, `.Attack`, `.MultiAttack`, `.TalkToHuscarl`, `.ReportToHuscarl` |
 | `Quest.ClearTheArea` | `.ClearDoros`, `.LocateHuscarl`, `.TalkDaughter`, `.TalkDesperateMan`, `.TalkScaredWoman` |
 | `Quest.MeetTheElder` | `.MeetElder`, `.TalkElderAgain` |
+| Side quests (added 2026-12-22) | `Quest.ScaredWoman.TalkScaredWoman`, `Quest.ScaredWomanFeathers.CollectFeathers`/`.ReturnFeathers`, `Quest.DesperateMan.TalkDesperateMan`, `Quest.Headstones.FindHeadstones`/`.LocateDesperateMan`, `Quest.Daughter.TalkDaughter`, `Quest.HerbalRemedy.FindParchments`/`.FindHerbs`/`.FindWeed`/`.ReturnDaughter`, `Quest.WaterReeds.FindReeds`/`.ReturnReeds` |
+| `Location` (side quests) | `.Feathers`, `.Headstone`, `.Parchment`, `.Herb`, `.RiverbankWeed`, `.WaterReeds` |
+| `Pangea.WorldState` (side quests) | `.Intimidation` (counter), `.ScaredWomanDismissed`, `.ShrineBuilt`, `.DesperateManHasAxe`, `.FatherTreatment` (1 herb, 2/3 other answers), `.DaughterBindings` |
 | `Character` | `.Player`, `.Huscarl`, `.Elder`, `.Druwid`, `.Daughter`, `.DesperateMan`, `.ScaredWoman`, `.Doro` |
 | `Tame.State` | `.Wild`, `.Hostile`, `.Tamed` |
 | `Tame.Role` | `.Mount`, `.Companion` |
@@ -128,13 +153,15 @@ Read from the asset's name table on 2026-11-27. Confirm in the Editor before rel
 
 | Root | Tags |
 |---|---|
+| `Pangea.WorldState.Identified` | `.Triceratops`, `.Ceratosaurus`, `.Korro`, `.Doro`, `.Taco`, `.Meddylos` (creature log) |
+| `Village.Facility` | `.Hearth`, `.Outskirts` |
 | `UI.Widget.Pangea` | `.Breeding`, `.MiningChest`, `.MiningSite`, `.Stockpile`, `.Village` (feature pages), `.Taming` (non-pausing overlay) |
 | `UI.Layer` | `.PangeaActivity` (non-interactive live minigames) |
 | `UI.Widget` | `.Settings` (ACF settings registry key) |
 | `UI.Action` | `.AddMarker`, `.Cancel`, `.Confirm`, `.Continue`, `.Next`, `.NextTab`, `.Previous`, `.PreviousTab` |
-| `Village.Milestone` | `.Mine` |
+| `Village.Milestone` | `.Mine`, `.Hearth`, `.Outskirts` |
 | `Test.Village` | `.Mine` |
-| `Teams` | `.Dinosaurs` |
+| `Teams` | `.Dinosaurs`, `.Predators` (hostile to heroes, enemies, dinosaurs and companions), `.Companions` (tamed creatures: hostile to enemies and predators only) |
 | `Abilities`, `GameplayCue` | `Abilities.ContextualAnim`, `Abilities.MoveTo`, `GameplayCue.ContextualAnim` |
 | `Character` | `.AncientStone`, `.Grumpy`, `.Itchy` (sample leftovers) |
 | `Conquest` | `.Capital`, `.Egypt`, `.Island`, `.Land`, `.Snow` (sample leftovers) |
