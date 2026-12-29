@@ -69,7 +69,12 @@ void UPangeaCreatureFleeComponent::Flee(AActor* Threat)
 	RunAway();
 	FTimerManager& TimerManager = GetWorld()->GetTimerManager();
 	TimerManager.SetTimer(RepathTimer, this, &UPangeaCreatureFleeComponent::RunAway, 1.5f, true);
-	TimerManager.SetTimer(DespawnTimer, this, &UPangeaCreatureFleeComponent::Despawn, DespawnSeconds, false);
+	TimerManager.SetTimer(DespawnTimer, this, &UPangeaCreatureFleeComponent::FinishFlight, DespawnSeconds, false);
+}
+
+void UPangeaCreatureFleeComponent::SetLeavesWorld(const bool bNewLeavesWorld)
+{
+	bLeavesWorld = bNewLeavesWorld;
 }
 
 bool UPangeaCreatureFleeComponent::IsFleeing() const
@@ -92,7 +97,7 @@ void UPangeaCreatureFleeComponent::BeginPlay()
 		return;
 	}
 
-	Creature->OnDamageReceived.AddDynamic(this, &UPangeaCreatureFleeComponent::HandleDamageReceived);
+	Creature->OnDamageReceived.AddUniqueDynamic(this, &UPangeaCreatureFleeComponent::HandleDamageReceived);
 	GetWorld()->GetTimerManager().SetTimer(CheckTimer, this, &UPangeaCreatureFleeComponent::CheckAwareness, CheckInterval, true);
 }
 
@@ -174,7 +179,7 @@ void UPangeaCreatureFleeComponent::RunAway()
 	AIController->MoveToLocation(Destination, 100.0f, false);
 }
 
-void UPangeaCreatureFleeComponent::Despawn()
+void UPangeaCreatureFleeComponent::FinishFlight()
 {
 	AACFCharacter* const Creature = GetCreature();
 	if (Creature == nullptr || !Creature->IsAlive())
@@ -184,6 +189,26 @@ void UPangeaCreatureFleeComponent::Despawn()
 
 	bFled = true;
 	GetWorld()->GetTimerManager().ClearTimer(RepathTimer);
+	if (!bLeavesWorld)
+	{
+		bFleeing = false;
+		AAIController* const AIController = Cast<AAIController>(Creature->GetController());
+		if (UBrainComponent* const Brain = AIController != nullptr ? AIController->GetBrainComponent() : nullptr)
+		{
+			AIController->StopMovement();
+			Brain->RestartLogic();
+		}
+
+		if (UACFCharacterMovementComponent* const Movement = Creature->FindComponentByClass<UACFCharacterMovementComponent>())
+		{
+			Movement->SetLocomotionState(ELocomotionState::EWalk);
+		}
+
+		// Last, because the listener may destroy this component.
+		OnFled.Broadcast(this);
+		return;
+	}
+
 	UE_LOG(LogPangeaFlee, Log, TEXT("%s fled and leaves the world."), *Creature->GetName());
 	OnFled.Broadcast(this);
 

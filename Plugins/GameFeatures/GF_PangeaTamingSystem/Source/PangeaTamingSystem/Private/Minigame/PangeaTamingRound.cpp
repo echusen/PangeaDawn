@@ -1,5 +1,7 @@
 #include "Minigame/PangeaTamingRound.h"
 
+#include "Settings/PangeaTamingSettings.h"
+
 void FPangeaTamingRound::Advance(const float Seconds)
 {
 	// A long frame may cross the bar more than once, so fold the travelled distance instead of clamping it.
@@ -23,8 +25,7 @@ bool FPangeaTamingRound::Press(const float NextZone)
 	}
 
 	++Hits;
-	const float ZoneShrink = 0.85f;
-	ZoneSize *= ZoneShrink;
+	ZoneSize *= GetDefault<UPangeaTamingSettings>()->ZoneShrinkPerHit;
 	PlaceZone(NextZone);
 	return true;
 }

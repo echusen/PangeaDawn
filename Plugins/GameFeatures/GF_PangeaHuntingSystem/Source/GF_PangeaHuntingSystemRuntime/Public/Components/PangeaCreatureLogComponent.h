@@ -7,11 +7,10 @@
 
 class APlayerController;
 class UAUTTextBlock;
-class UPangeaCreatureLogData;
+class UPangeaCreatureDefinition;
 class UPangeaFootprintFocusWidget;
-struct FPangeaCreatureLogEntry;
 
-/** Broadcast when the player identifies a species. Name is the species name from the creature log. */
+/** Broadcast when the player identifies a species. Name is the character name in its creature definition. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FPangeaCreatureIdentifiedSignature, const FText&, Name);
 
 /**
@@ -45,15 +44,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hunting|Creature Log")
 	FText GetCreatureStatsText(const AActor* Creature) const;
 
-	/** True when the player has identified the species of Entry. */
+	/** True when the player has identified the species of Definition. */
 	UFUNCTION(BlueprintPure, Category = "Hunting|Creature Log")
-	bool IsIdentified(const FPangeaCreatureLogEntry& Entry) const;
+	bool IsIdentified(const UPangeaCreatureDefinition* Definition) const;
 
-	/** Species data of this log, or null when none is assigned. */
+	/** Species of the log, in the order it shows them. */
 	UFUNCTION(BlueprintPure, Category = "Hunting|Creature Log")
-	const UPangeaCreatureLogData* GetLogData() const
+	const TArray<UPangeaCreatureDefinition*>& GetSpecies() const
 	{
-		return LogData;
+		return ObjectPtrDecay(Species);
 	}
 
 	/** Fired on the server when a species was identified. */
@@ -63,9 +62,9 @@ public:
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Species the player can identify. Required. */
+	/** Species the player can identify, in the order the log shows them. Each needs a creature log fragment. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hunting|Creature Log")
-	TObjectPtr<UPangeaCreatureLogData> LogData;
+	TArray<TObjectPtr<UPangeaCreatureDefinition>> Species;
 
 	/** Farthest distance a creature can be identified from. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hunting|Creature Log", meta = (ClampMin = "100.0", Units = "cm"))
@@ -86,6 +85,9 @@ protected:
 private:
 	UFUNCTION(Server, Reliable)
 	void Server_IdentifyCreature(AActor* Creature);
+
+	/** Returns the log entry of Creature's species, or null when the log does not cover it. */
+	const UPangeaCreatureDefinition* FindEntry(const AActor* Creature) const;
 
 	AActor* FindWatchedCreature(const APlayerController& PlayerController, bool bIdentified) const;
 	void UpdateStats(APlayerController& PlayerController, const FText& Stats);

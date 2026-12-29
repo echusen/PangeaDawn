@@ -18,13 +18,13 @@ bool FMiningHybridPrototypeContractTest::RunTest(const FString& Parameters)
 	const UMiningSiteDefinition* const Baseline =
 		LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/_Game/MiningSystem/DA_MiningSite_Iron_Test.DA_MiningSite_Iron_Test"));
 	const UMiningSiteDefinition* const Prototype =
-		LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/Yarin/DA_Pangea_MiningSite_HybridPrototype.DA_Pangea_MiningSite_HybridPrototype"));
+		LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/_Game/MiningSystem/DA_Pangea_MiningSite_HybridPrototype.DA_Pangea_MiningSite_HybridPrototype"));
 	UClass* const NodeClass = LoadClass<AMiningDiscoveryNodeActor>(
-		nullptr, TEXT("/Game/Yarin/BP_Pangea_MiningDiscovery_HybridPrototype.BP_Pangea_MiningDiscovery_HybridPrototype_C"));
+		nullptr, TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningDiscovery_HybridPrototype.BP_Pangea_MiningDiscovery_HybridPrototype_C"));
 	UClass* const SiteClass =
-		LoadClass<AMiningSiteActor>(nullptr, TEXT("/Game/Yarin/BP_Pangea_MiningSite_HybridPrototype.BP_Pangea_MiningSite_HybridPrototype_C"));
+		LoadClass<AMiningSiteActor>(nullptr, TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningSite_HybridPrototype.BP_Pangea_MiningSite_HybridPrototype_C"));
 	UClass* const StockpileClass = LoadClass<AMiningSettlementStockpileActor>(
-		nullptr, TEXT("/Game/Yarin/BP_Pangea_MiningStockpile_HybridPrototype.BP_Pangea_MiningStockpile_HybridPrototype_C"));
+		nullptr, TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningStockpile_HybridPrototype.BP_Pangea_MiningStockpile_HybridPrototype_C"));
 	if (!TestNotNull(TEXT("Baseline"), Baseline) || !TestNotNull(TEXT("Prototype"), Prototype) || !TestNotNull(TEXT("Prototype discovery"), NodeClass)
 		|| !TestNotNull(TEXT("Prototype site"), SiteClass) || !TestNotNull(TEXT("Prototype stockpile"), StockpileClass))
 	{
@@ -50,8 +50,8 @@ bool FMiningHybridPrototypeContractTest::RunTest(const FString& Parameters)
 
 		if (Original.Level >= 4)
 		{
-			Expected.TransportChariotClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/Yarin/BP_Pangea_MiningChariot.BP_Pangea_MiningChariot_C")));
-			Expected.TransportDraftAnimalClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/Yarin/BP_Pangea_KorroDraft.BP_Pangea_KorroDraft_C")));
+			Expected.TransportChariotClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningChariot.BP_Pangea_MiningChariot_C")));
+			Expected.TransportDraftAnimalClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/_Game/MiningSystem/BP_Pangea_KorroDraft.BP_Pangea_KorroDraft_C")));
 			Expected.TransportTravelSpeed = 450.f;
 		}
 

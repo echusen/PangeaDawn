@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AttributeSet.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 
 #include "PangeaProgressionLibrary.generated.h"
@@ -24,4 +25,11 @@ public:
 	/** Shows Message in the ACF notification list when Recipient (a pawn or its controller) belongs to the local player. */
 	UFUNCTION(BlueprintCallable, Category = "Pangea|Progression")
 	static void ShowNotification(const AActor* Recipient, const FText& Message, float Duration = 3.0f);
+
+	/**
+	 * Whole points Character has in Attribute, for example UPangeaAttributeSet::Looting. Never below zero, and zero without the
+	 * attribute. Companions, skills and equipment all raise the same attribute, so a feature never asks where a bonus comes from.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Progression")
+	static int32 GetBonus(const AActor* Character, FGameplayAttribute Attribute);
 };

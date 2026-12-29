@@ -29,6 +29,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** The region. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pangea|Danger Zone")

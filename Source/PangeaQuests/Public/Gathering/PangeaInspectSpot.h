@@ -32,6 +32,10 @@ public:
 	virtual FText GetInteractableName_Implementation() override;
 	virtual bool CanBeInteracted_Implementation(APawn* Pawn) override;
 
+	/** Chance from 0 to 1 that Looter finds the item here. Every point of UPangeaAttributeSet::Looting is one more try. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Inspect")
+	float GetFindChance(const APawn* Looter) const;
+
 protected:
 	/** Scene root. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pangea|Inspect")
@@ -57,7 +61,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pangea|Inspect", meta = (ClampMin = "1"))
 	int32 FoundCount = 1;
 
-	/** Chance from 0 to 1 that the spot holds the item. */
+	/** Chance from 0 to 1 to find the item without any looting bonus. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pangea|Inspect", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float FindChance = 1.0f;
 

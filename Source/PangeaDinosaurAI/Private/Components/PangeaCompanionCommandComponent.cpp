@@ -1,20 +1,31 @@
 #include "Components/PangeaCompanionCommandComponent.h"
 
+#include "AbilitySystemComponent.h"
+#include "Engine/Level.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "TimerManager.h"
+#include "WorldPartition/WorldPartitionRuntimeCellInterface.h"
+#include "WorldPartition/WorldPartitionSubsystem.h"
 
 #include "ACFAIController.h"
 #include "ATSBaseTargetComponent.h"
 #include "Actors/ACFCharacter.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Commands/PangeaCompanionCommands.h"
+#include "Components/ACFAbilitySystemComponent.h"
 #include "Components/ACFCommandsManagerComponent.h"
+#include "Components/ACFInteractionComponent.h"
+#include "Components/ACFInventoryComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Definitions/PangeaCreatureDefinition.h"
 #include "Game/ACFFunctionLibrary.h"
 #include "Interfaces/ACFEntityInterface.h"
+#include "Items/ACFItem.h"
 #include "Progression/PangeaProgressionLibrary.h"
+#include "Settings/PangeaCompanionSettings.h"
 
 namespace PangeaCompanionOrders
 {
@@ -76,6 +87,11 @@ void UPangeaCompanionCommandComponent::BeginPlay()
 	{
 		const float RefreshSeconds = 0.5f;
 		GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &UPangeaCompanionCommandComponent::RefreshCompanions, RefreshSeconds, true, 0.0f);
+
+		if (UWorldPartitionSubsystem* const WorldPartition = GetWorld()->GetSubsystem<UWorldPartitionSubsystem>())
+		{
+			WorldPartition->RegisterStreamingSourceProvider(this);
+		}
 	}
 }
 
@@ -83,6 +99,11 @@ void UPangeaCompanionCommandComponent::EndPlay(const EEndPlayReason::Type EndPla
 {
 	GetWorld()->GetTimerManager().ClearTimer(RefreshTimer);
 	SetWheelOpen(false);
+
+	if (UWorldPartitionSubsystem* const WorldPartition = GetWorld()->GetSubsystem<UWorldPartitionSubsystem>())
+	{
+		WorldPartition->UnregisterStreamingSourceProvider(this);
+	}
 
 	if (AACFCharacter* const Leader = ObservedLeader.Get())
 	{
@@ -132,11 +153,243 @@ void UPangeaCompanionCommandComponent::RefreshCompanions()
 		{
 			Companions.AddDefaulted_GetRef().Creature = Creature;
 		}
+
+		if (Creature->IsTamed())
+		{
+			RememberHome(*Creature);
+		}
 	}
 
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Minutes = (Now - LastRefreshSeconds) / 60.0;
+	LastRefreshSeconds = Now;
 	for (FCompanion& Companion : Companions)
 	{
 		UpdateCompanion(Companion);
+		if (IsHelping(Companion.Creature.Get()))
+		{
+			Companion.Creature->ChangeAffection(GetDefault<UPangeaCompanionSettings>()->AffectionPerMinute * Minutes);
+		}
+	}
+
+	RefreshPacked();
+	UpdateEffects();
+}
+
+void UPangeaCompanionCommandComponent::RememberHome(const APDDinosaurBase& Creature)
+{
+	// Creatures spawned at runtime live in the persistent level, which never unloads.
+	const ULevel* const Level = Creature.GetLevel();
+	const IWorldPartitionCell* const Cell = Level != nullptr ? Level->GetWorldPartitionRuntimeCell() : nullptr;
+	if (Cell != nullptr)
+	{
+		CompanionHomes.AddUnique(Cell->GetContentBounds().GetCenter());
+	}
+}
+
+bool UPangeaCompanionCommandComponent::GetStreamingSources(TArray<FWorldPartitionStreamingSource>& StreamingSources) const
+{
+	const auto AddPlace = [&StreamingSources](const FVector& Place, const float Radius)
+	{
+		// The number keeps the names unique, as the engine requires.
+		FWorldPartitionStreamingSource& Source = StreamingSources.Emplace_GetRef(FName(TEXT("PangeaCompanion"), StreamingSources.Num() + 1),
+			Place,
+			FRotator::ZeroRotator,
+			EStreamingSourceTargetState::Activated,
+			false,
+			EStreamingSourcePriority::Low,
+			false);
+		FStreamingSourceShape& Shape = Source.Shapes.AddDefaulted_GetRef();
+		Shape.bUseGridLoadingRange = false;
+		Shape.Radius = Radius;
+	};
+
+	const float HomeRadius = 100.0f;
+	for (const FVector& Home : CompanionHomes)
+	{
+		AddPlace(Home, HomeRadius);
+	}
+
+	// A companion that waits far away needs ground under its feet.
+	const float GroundRadius = 5000.0f;
+	for (const FCompanion& Companion : Companions)
+	{
+		if (Companion.Creature.IsValid())
+		{
+			AddPlace(Companion.Creature->GetActorLocation(), GroundRadius);
+		}
+	}
+
+	return !StreamingSources.IsEmpty();
+}
+
+void UPangeaCompanionCommandComponent::RefreshPacked()
+{
+	Packed.RemoveAll([](const TWeakObjectPtr<APDDinosaurBase>& Creature) { return !Creature.IsValid() || !Creature->IsPacked(); });
+
+	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
+	{
+		if (Creature->IsPacked() && !Packed.Contains(Creature))
+		{
+			Packed.Add(Creature);
+			Notify(FText::Format(NSLOCTEXT("PangeaCompanions", "WentDown", "{0} is down. Help it here, or rest at the camp."), Creature->GetCharacterName()));
+		}
+
+		if (Creature->IsPacked())
+		{
+			UpdateRevivePrompt(*Creature);
+		}
+	}
+}
+
+void UPangeaCompanionCommandComponent::UpdateRevivePrompt(APDDinosaurBase& Creature) const
+{
+	UACFInteractionComponent* const Interaction = GetLeader() != nullptr ? GetLeader()->FindComponentByClass<UACFInteractionComponent>() : nullptr;
+	if (Interaction == nullptr)
+	{
+		return;
+	}
+
+	const FBoxSphereBounds Body = Creature.GetMesh()->Bounds;
+	const double Reach = Interaction->GetScaledSphereRadius() + Body.SphereRadius;
+	if (!Creature.IsHidden() && FVector::DistSquared(Body.Origin, Interaction->GetComponentLocation()) <= FMath::Square(Reach))
+	{
+		Interaction->RegisterInteractable(&Creature);
+	}
+	else
+	{
+		Interaction->UnregisterInteractable(&Creature);
+	}
+}
+
+TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetPackedCompanions() const
+{
+	TArray<APDDinosaurBase*> Result;
+	for (const TWeakObjectPtr<APDDinosaurBase>& Creature : Packed)
+	{
+		if (Creature.IsValid() && Creature->IsPacked())
+		{
+			Result.Add(Creature.Get());
+		}
+	}
+
+	return Result;
+}
+
+int32 UPangeaCompanionCommandComponent::RevivePackedCompanions()
+{
+	APawn* const Leader = GetLeader();
+	if (Leader == nullptr || !GetOwner()->HasAuthority())
+	{
+		return 0;
+	}
+
+	RefreshPacked();
+	const TArray<APDDinosaurBase*> Creatures = GetPackedCompanions();
+	for (APDDinosaurBase* const Creature : Creatures)
+	{
+		ReturnToField(*Creature, Leader->GetNavAgentLocation(), 1.0f);
+	}
+
+	RefreshCompanions();
+	return Creatures.Num();
+}
+
+bool UPangeaCompanionCommandComponent::ReviveWithItem(APDDinosaurBase* Creature)
+{
+	const APawn* const Leader = GetLeader();
+	const UPangeaCompanionSettings* const Settings = GetDefault<UPangeaCompanionSettings>();
+	const TSubclassOf<UACFItem> ItemClass = Settings->ReviveItem.LoadSynchronous();
+	if (!IsValid(Creature) || !Creature->IsPacked() || Creature->IsHidden() || ItemClass == nullptr || Leader == nullptr || !GetOwner()->HasAuthority())
+	{
+		return false;
+	}
+
+	UACFInventoryComponent* const Inventory = Leader->FindComponentByClass<UACFInventoryComponent>();
+	const TArray<FBaseItem> Cost = { FBaseItem(ItemClass, Settings->ReviveItemCount) };
+	if (Inventory == nullptr || !Inventory->HasEnoughItemsOfType(Cost))
+	{
+		Notify(FText::Format(NSLOCTEXT("PangeaCompanions", "NeedsItem", "You need {0} x {1} to revive {2} here"),
+			ItemClass.GetDefaultObject()->GetItemName(),
+			FText::AsNumber(Settings->ReviveItemCount),
+			Creature->GetCharacterName()));
+		return false;
+	}
+
+	Inventory->ConsumeItems(Cost);
+	if (UACFInteractionComponent* const Interaction = Leader->FindComponentByClass<UACFInteractionComponent>())
+	{
+		// Back on its feet it touches the interaction sphere again by itself.
+		Interaction->UnregisterInteractable(Creature);
+	}
+
+	ReturnToField(*Creature, Creature->GetMesh()->Bounds.Origin, Settings->ReviveItemHealth);
+	RefreshCompanions();
+	return true;
+}
+
+void UPangeaCompanionCommandComponent::ReturnToField(APDDinosaurBase& Creature, const FVector& Place, const float HealthShare) const
+{
+	Creature.Unpack(Place, HealthShare);
+	if (AACFAIController* const AIController = Cast<AACFAIController>(Creature.GetController()))
+	{
+		AIController->SetLeadActorBK(GetLeader());
+	}
+
+	Notify(FText::Format(NSLOCTEXT("PangeaCompanions", "Revived", "{0} is back on its feet."), Creature.GetCharacterName()));
+}
+
+bool UPangeaCompanionCommandComponent::IsHelping(const APDDinosaurBase* Creature) const
+{
+	const APawn* const Leader = GetLeader();
+	return IsValid(Creature) && Leader != nullptr && Creature->IsTamed() && Creature->IsAlive() && !Creature->IsAtWork()
+		&& FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(GetDefault<UPangeaCompanionSettings>()->CommandRange);
+}
+
+void UPangeaCompanionCommandComponent::UpdateEffects()
+{
+	// While riding, the leader is the mount. The rider keeps what they had.
+	const AACFCharacter* const Player = Cast<AACFCharacter>(GetLeader());
+	if (Player == nullptr || Player->IsA<APDDinosaurBase>())
+	{
+		return;
+	}
+
+	TSet<TSubclassOf<UGameplayEffect>> Wanted;
+	for (const APDDinosaurBase* const Creature : GetCompanions())
+	{
+		const UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(Creature);
+		if (Definition != nullptr && Definition->CompanionEffect && IsHelping(Creature))
+		{
+			Wanted.Add(Definition->CompanionEffect);
+		}
+	}
+
+	UAbilitySystemComponent* const AbilitySystem = Player->GetActionsComponent();
+	for (auto Iterator = Effects.CreateIterator(); Iterator; ++Iterator)
+	{
+		// A respawn or a load can also drop an effect.
+		const bool bActive = EffectTarget == AbilitySystem && AbilitySystem->GetActiveGameplayEffect(Iterator.Value()) != nullptr;
+		if (bActive && Wanted.Contains(Iterator.Key()))
+		{
+			continue;
+		}
+
+		if (EffectTarget.IsValid())
+		{
+			EffectTarget->RemoveActiveGameplayEffect(Iterator.Value());
+		}
+
+		Iterator.RemoveCurrent();
+	}
+
+	EffectTarget = AbilitySystem;
+	for (const TSubclassOf<UGameplayEffect>& Effect : Wanted)
+	{
+		if (!Effects.Contains(Effect))
+		{
+			Effects.Add(Effect, AbilitySystem->ApplyGameplayEffectToSelf(Effect.GetDefaultObject(), 1.0f, AbilitySystem->MakeEffectContext()));
+		}
 	}
 }
 
@@ -182,6 +435,7 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 	{
 		PangeaCompanionOrders::Brief(*AIController->GetCommandManager());
 		// ACF drops targets and calls followers back much closer than an order reaches.
+		const float CatchUpDistance = GetDefault<UPangeaCompanionSettings>()->CatchUpDistance;
 		AIController->SetLoseTargetDistance(CatchUpDistance);
 		AIController->SetMaxDistanceFromHome(CatchUpDistance);
 		Companion.BriefedController = AIController;
@@ -206,7 +460,7 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 		AIController->SetLeadActorBK(Leader);
 	}
 
-	if (FVector::DistSquared(Creature.GetActorLocation(), Leader->GetActorLocation()) > FMath::Square(CatchUpDistance))
+	if (FVector::DistSquared(Creature.GetActorLocation(), Leader->GetActorLocation()) > FMath::Square(GetDefault<UPangeaCompanionSettings>()->CatchUpDistance))
 	{
 		AIController->SetTarget(nullptr);
 		AIController->TeleportNearLead();
@@ -235,6 +489,11 @@ FText UPangeaCompanionCommandComponent::GetActivityText(const APDDinosaurBase* C
 		return FText::GetEmpty();
 	}
 
+	if (Creature->IsPacked())
+	{
+		return NSLOCTEXT("PangeaCompanions", "Packed", "Down. Rest at the camp");
+	}
+
 	if (Creature->IsPlayerControlled())
 	{
 		return NSLOCTEXT("PangeaCompanions", "Riding", "Riding");
@@ -249,6 +508,11 @@ FText UPangeaCompanionCommandComponent::GetActivityText(const APDDinosaurBase* C
 	if (AIController != nullptr && AIController->IsInBattle())
 	{
 		return NSLOCTEXT("PangeaCompanions", "Fighting", "Fighting");
+	}
+
+	if (Creature->GetAffection() < GetDefault<UPangeaCompanionSettings>()->ObeyAffection)
+	{
+		return NSLOCTEXT("PangeaCompanions", "Sulking", "Sulking");
 	}
 
 	if (Creature->GetCompanionOrder() == EPangeaCompanionOrder::Follow)
@@ -279,7 +543,7 @@ int32 UPangeaCompanionCommandComponent::GiveOrder(const EPangeaCompanionOrder Or
 		const bool bFree = !Creature->IsAtWork() && Cast<AACFAIController>(Creature->GetController()) != nullptr;
 		const bool bAddressed = Recipient.IsValid()
 			? Creature == Recipient
-			: FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(CommandRange);
+			: FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(GetDefault<UPangeaCompanionSettings>()->CommandRange);
 		if (bFree && bAddressed)
 		{
 			Recipients.Add(Creature);
@@ -291,6 +555,17 @@ int32 UPangeaCompanionCommandComponent::GiveOrder(const EPangeaCompanionOrder Or
 		Notify(Recipient.IsValid() ? NSLOCTEXT("PangeaCompanions", "Busy", "It cannot obey right now")
 								   : NSLOCTEXT("PangeaCompanions", "NobodyNear", "No companion is close enough to hear you"));
 		return 0;
+	}
+
+	const float ObeyAffection = GetDefault<UPangeaCompanionSettings>()->ObeyAffection;
+	const auto Refuses = [ObeyAffection](const APDDinosaurBase* Creature) { return Creature->GetAffection() < ObeyAffection; };
+	if (Order != EPangeaCompanionOrder::Follow && Recipients.RemoveAll(Refuses) > 0)
+	{
+		Notify(NSLOCTEXT("PangeaCompanions", "Refuses", "A companion refuses. Pet it or spend time with it."));
+		if (Recipients.IsEmpty())
+		{
+			return 0;
+		}
 	}
 
 	if (Order == EPangeaCompanionOrder::Attack)
@@ -320,7 +595,7 @@ int32 UPangeaCompanionCommandComponent::GiveOrder(const EPangeaCompanionOrder Or
 	for (int32 Index = 0; Index < Recipients.Num(); ++Index)
 	{
 		// Several creatures stand in a circle around the place instead of pushing each other off it.
-		const float Spacing = Recipients.Num() > 1 ? 350.0f : 0.0f;
+		const float Spacing = Recipients.Num() > 1 ? GetDefault<UPangeaCompanionSettings>()->SpacingAtPlace : 0.0f;
 		const FVector Offset = FRotator(0.0, 360.0 * Index / Recipients.Num(), 0.0).RotateVector(FVector::ForwardVector) * Spacing;
 		Recipients[Index]->SetCompanionOrder(Order, Place + Offset);
 	}
@@ -345,6 +620,7 @@ bool UPangeaCompanionCommandComponent::FindPointedPlace(FVector& OutPlace) const
 		Params.AddIgnoredActor(Creature);
 	}
 
+	const float PointingRange = GetDefault<UPangeaCompanionSettings>()->PointingRange;
 	FHitResult Hit;
 	if (!GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, ViewLocation + ViewRotation.Vector() * PointingRange, ECC_Visibility, Params))
 	{
@@ -375,13 +651,13 @@ AActor* UPangeaCompanionCommandComponent::FindPointedTarget() const
 	const FGameplayTag LeaderTeam = IACFEntityInterface::Execute_GetEntityCombatTeam(Leader);
 
 	AActor* Best = nullptr;
-	const float PointingAngle = 14.0f;
-	double BestCosine = FMath::Cos(FMath::DegreesToRadians(PointingAngle));
+	const UPangeaCompanionSettings* const Settings = GetDefault<UPangeaCompanionSettings>();
+	double BestCosine = FMath::Cos(FMath::DegreesToRadians(Settings->PointingAngle));
 	for (AACFCharacter* const Character : TActorRange<AACFCharacter>(GetWorld()))
 	{
 		const FVector ToCharacter = Character->GetActorLocation() - ViewLocation;
 		const double Cosine = ToCharacter.GetSafeNormal() | ViewDirection;
-		if (Character == Leader || !Character->IsAlive() || Cosine <= BestCosine || ToCharacter.SizeSquared() > FMath::Square(PointingRange))
+		if (Character == Leader || !Character->IsAlive() || Cosine <= BestCosine || ToCharacter.SizeSquared() > FMath::Square(Settings->PointingRange))
 		{
 			continue;
 		}
@@ -425,7 +701,7 @@ void UPangeaCompanionCommandComponent::JoinFight(AActor* const Enemy)
 		if (AIController != nullptr && !Creature->IsAtWork() && Creature->GetCompanionOrder() == EPangeaCompanionOrder::Follow
 			&& AIController->GetCommandManager()->HasCommandWithTag(PangeaCompanionOrders::GetCommandTag(EPangeaCompanionOrder::Attack))
 			&& !AIController->HasValidEnemyTarget()
-			&& FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(CommandRange))
+			&& FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(GetDefault<UPangeaCompanionSettings>()->CommandRange))
 		{
 			PangeaCompanionOrders::Execute(*AIController, EPangeaCompanionOrder::Attack);
 		}
@@ -440,7 +716,8 @@ void UPangeaCompanionCommandComponent::OpenWheel()
 {
 	if (GetCompanions().IsEmpty())
 	{
-		Notify(NSLOCTEXT("PangeaCompanions", "None", "You have no companions yet. Tame a creature first."));
+		Notify(Packed.IsEmpty() ? NSLOCTEXT("PangeaCompanions", "None", "You have no companions yet. Tame a creature first.")
+								: NSLOCTEXT("PangeaCompanions", "AllDown", "Your companions are down. Rest at the camp to revive them."));
 		return;
 	}
 

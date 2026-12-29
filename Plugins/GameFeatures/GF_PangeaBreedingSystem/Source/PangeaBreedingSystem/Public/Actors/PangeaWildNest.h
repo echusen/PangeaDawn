@@ -56,6 +56,8 @@ public:
 	virtual void OnLoaded_Implementation() override;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Scene root; place it on the ground. */

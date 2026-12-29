@@ -64,7 +64,7 @@ bool FMiningRoutineIsolationTest::RunTest(const FString& Parameters)
 	GameState->AddInstanceComponent(Teams);
 	Teams->RegisterComponent();
 	Teams->SetTeamConfigDataAsset(NewObject<UACFTeamsConfigDataAsset>(Teams));
-	UClass* ControllerClass = LoadClass<AACFAIController>(nullptr, TEXT("/Game/Yarin/BP_Pangea_MiningRoutineController.BP_Pangea_MiningRoutineController_C"));
+	UClass* ControllerClass = LoadClass<AACFAIController>(nullptr, TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningRoutineController.BP_Pangea_MiningRoutineController_C"));
 	if (!TestNotNull(TEXT("Pangea-owned ACF routine controller copy available"), ControllerClass))
 	{
 		return false;

@@ -41,8 +41,8 @@ void AMiningDiscoveryNodeActor::BeginPlay()
 
 	UE_LOG(LogPangeaMiningDiscovery, Log, TEXT("Mining discovery node BeginPlay. Node=%s"), *GetNameSafe(this));
 
-	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleInteractionBegin);
-	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ThisClass::HandleInteractionEnd);
+	InteractionSphere->OnComponentBeginOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionBegin);
+	InteractionSphere->OnComponentEndOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionEnd);
 	RefreshLocalInteractionRegistration();
 }
 

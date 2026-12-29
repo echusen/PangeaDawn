@@ -35,6 +35,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Pangea|Flee")
 	void Flee(AActor* Threat);
 
+	/**
+	 * When false, the creature stays in the world after its flight: OnFled fires, its AI starts again, and whoever made it
+	 * flee can move it. Use it for a creature the story needs again.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Flee")
+	void SetLeavesWorld(bool bNewLeavesWorld);
+
 	/** True from the moment the creature starts fleeing until it despawns. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Flee")
 	bool IsFleeing() const;
@@ -89,7 +96,7 @@ private:
 
 	void CheckAwareness();
 	void RunAway();
-	void Despawn();
+	void FinishFlight();
 
 	AACFCharacter* GetCreature() const;
 	bool IsCreatureAware() const;
@@ -102,4 +109,5 @@ private:
 	bool bAwareAtLastCheck = false;
 	bool bFleeing = false;
 	bool bFled = false;
+	bool bLeavesWorld = true;
 };

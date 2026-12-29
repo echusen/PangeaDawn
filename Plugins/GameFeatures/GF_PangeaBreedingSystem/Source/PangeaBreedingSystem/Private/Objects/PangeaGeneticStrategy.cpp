@@ -2,6 +2,8 @@
 
 #include "Objects/PangeaGeneticStrategy.h"
 
+#include "Settings/PangeaBreedingSettings.h"
+
 FGeneticTraitSet UPangeaGeneticStrategy::CombineTraits_Implementation(const FParentSnapshot& ParentA, const FParentSnapshot& ParentB) const
 {
 	FGeneticTraitSet Out;
@@ -17,12 +19,13 @@ FGeneticTraitSet UPangeaGeneticStrategy::CombineTraits_Implementation(const FPar
 		Keys.Add(Trait.Name);
 	}
 
+	const float Variation = GetDefault<UPangeaBreedingSettings>()->TraitVariation;
 	for (const FName& Key : Keys)
 	{
 		const float ParentAValue = ParentA.Traits.GetValue(Key);
 		const float ParentBValue = ParentB.Traits.GetValue(Key);
 		const float Base = (ParentAValue + ParentBValue) * 0.5f;
-		const float Mutation = FMath::FRandRange(-0.05f, 0.05f) * Base;
+		const float Mutation = FMath::FRandRange(-Variation, Variation) * Base;
 		Out.SetValue(Key, Base + Mutation);
 	}
 

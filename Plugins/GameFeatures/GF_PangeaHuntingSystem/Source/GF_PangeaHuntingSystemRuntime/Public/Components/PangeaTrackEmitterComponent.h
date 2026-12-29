@@ -6,7 +6,8 @@
 #include "PangeaTrackEmitterComponent.generated.h"
 
 class APangeaHuntClueActor;
-class UHuntSpeciesConfig;
+class UACFCharacterDataAsset;
+class UPangeaHuntingFragment;
 class UPangeaTrackEmitterComponent;
 struct FHuntSpecialClueConfig;
 
@@ -40,11 +41,11 @@ public:
 		return TrackPoints;
 	}
 
-	/** Hunting configuration of the owner's species. Can be null, in which case built-in defaults apply. */
+	/** Hunting rules of the owner's species. Can be null, in which case built-in defaults apply. */
 	UFUNCTION(BlueprintPure, Category = "Hunting")
-	const UHuntSpeciesConfig* GetHuntSpeciesConfig() const
+	const UPangeaHuntingFragment* GetHuntingRules() const
 	{
-		return HuntSpeciesConfig;
+		return HuntingRules;
 	}
 
 	/** Distance within which a hunter can see this creature's tracks, before hunter bonuses. */
@@ -100,9 +101,9 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Hunting configuration of the owner. When unset, BeginPlay takes it from the owner's creature definition. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "Hunting|Config", SaveGame)
-	TObjectPtr<UHuntSpeciesConfig> HuntSpeciesConfig = nullptr;
+	/** Hunting fragment of the owner's creature definition, or null. Every machine reads it from the replicated definition. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Hunting|Config")
+	TObjectPtr<const UPangeaHuntingFragment> HuntingRules = nullptr;
 
 	/** Track points recorded for the owner, oldest first. */
 	UPROPERTY(ReplicatedUsing = OnRep_TrackPoints, VisibleInstanceOnly, BlueprintReadOnly, Category = "Hunting|Tracks")
@@ -177,7 +178,9 @@ private:
 	static float GetDefaultRevealRadius();
 	static float GetDefaultTrackZOffset();
 
-	void ResolveConfigFromDefinition();
+	UFUNCTION()
+	void ResolveHuntingRules(UACFCharacterDataAsset* CharacterData);
+
 	void RemoveExpiredTracks(float CurrentTimeSeconds);
 	bool ShouldEmitTrack(const FVector& CurrentLocation, float CurrentSpeed) const;
 	FHuntTrackPoint BuildTrackPoint(float CurrentTimeSeconds) const;

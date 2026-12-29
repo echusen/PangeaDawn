@@ -11,6 +11,7 @@
 #include "PDDinosaurBase.generated.h"
 
 
+class IPDTameableInterface;
 class UALSLoadAndSaveComponent;
 class UPangeaCreatureDefinition;
 class UACFMountComponent;
@@ -62,6 +63,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
 	bool IsProvoked() const { return bProvoked; }
 
+	/** True while the creature is provoked or has an enemy as its target. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
+	bool IsFighting() const;
+
 	/** True when a taming component on this creature reports the Tamed state. */
 	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
 	bool IsTamed() const;
@@ -90,6 +95,25 @@ public:
 	/** True while the creature works somewhere, even when the workplace itself is not loaded right now. */
 	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
 	bool IsAtWork() const { return !Workplace.IsExplicitlyNull(); }
+
+	/**
+	 * True when a tamed creature has lost all its health. It does not die for good: after its collapse it leaves the field
+	 * and waits until it is revived at the camp. IsAlive is false meanwhile, so every system treats it as gone.
+	 */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	bool IsPacked() const { return !IsAlive() && IsTamed(); }
+
+	/** Server only. Brings a packed creature back on open ground near Place, on its feet and with HealthShare of its health. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Pangea|Companion")
+	void Unpack(FVector Place, float HealthShare = 1.0f);
+
+	/** How much the creature likes the player, from 0 to 100. A creature that cannot be tamed likes nobody. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	float GetAffection() const;
+
+	/** Server only. Adds Amount, which may be negative, to the affection. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Pangea|Companion")
+	void ChangeAffection(float Amount);
 
 	/** Increases with every change of order or workplace, so a listener knows when to carry it out again. */
 	int32 GetOrderRevision() const { return OrderRevision; }
@@ -152,9 +176,21 @@ protected:
 	TSoftClassPtr<AACFCharacter> PlayerRider;
 
 private:
+	IPDTameableInterface* GetTameable() const;
+
 	/** Wild creatures fight back when a hostile entity hurts them. */
 	UFUNCTION()
 	void HandleWildHurt(const FACFDamageEvent& DamageEvent);
+
+	/** Makes the players' interaction prompts follow the start and the end of a fight. */
+	void RefreshPromptOnTemperChange();
+
+	/** A tamed creature ran out of health. */
+	UFUNCTION()
+	void HandleDowned(AACFCharacter* Creature);
+
+	/** Takes the downed creature off the field. The actor stays, because it carries the saved state. */
+	void Pack();
 
 	void UpdateProvoked();
 	void CalmDown();
@@ -163,8 +199,10 @@ private:
 	FGameplayTag CalmTeam;
 
 	FTimerHandle ProvokedTimer;
+	FTimerHandle PackTimer;
 	float SecondsWithoutEnemy = 0.0f;
 	bool bProvoked = false;
+	bool bWasFighting = false;
 
 	UPROPERTY(SaveGame)
 	EPangeaCompanionOrder CompanionOrder = EPangeaCompanionOrder::Follow;

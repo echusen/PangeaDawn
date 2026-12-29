@@ -14,14 +14,23 @@ public class PangeaCore : ModuleRules
                 "Engine",
                 "GameplayTags",
                 "UMG",
+                "AscentCombatFramework",
+                "AscentGASRuntime",
+                "GameplayAbilities",
+                "DeveloperSettings",
+                "AscentSkillTree",
             }
         );
 
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
-                "AscentGASRuntime",
+                "ActionsSystem",
+                "AdvancedRPGSystem",
+                "AGSGraphRuntime",
                 "AscentUINavigationSystem",
+                "CharacterController",
+                "NetCore",
                 "Slate",
                 "SlateCore"
             }

@@ -1,7 +1,6 @@
 #include "Components/PangeaCharacterInitializerComponent.h"
 
 #include "Data/ACFCharacterDataAsset.h"
-#include "Definitions/PangeaACFProfileFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "GameFramework/Actor.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
@@ -10,26 +9,17 @@ DEFINE_LOG_CATEGORY_STATIC(LogPangeaCharacterProfile, Log, All);
 
 UACFCharacterDataAsset* UPangeaCharacterInitializerComponent::FindDefinitionDefault() const
 {
-	const AActor* Owner = GetOwner();
-	const IPDDefinitionProviderInterface* Provider = Cast<IPDDefinitionProviderInterface>(Owner);
-	if (!Provider) return nullptr;
+	const IPDDefinitionProviderInterface* const Provider = Cast<IPDDefinitionProviderInterface>(GetOwner());
+	if (Provider == nullptr)
+	{
+		return nullptr;
+	}
+
 	// Actor::ProcessEvent suppresses interface Execute_ dispatch while a loaded world
 	// is still initializing. This early configuration must come from the native
 	// provider (APDDinosaurBase's serialized CreatureDefinition), not a Blueprint graph.
-	const UPangeaCreatureDefinition* Definition = Provider->GetCreatureDefinition_Implementation();
-	if (!Definition) return nullptr;
-
-	const UPangeaACFProfileFragment* Selected = nullptr;
-	for (const UPangeaDefinitionFragment* Fragment : Definition->Fragments)
-	{
-		if (const UPangeaACFProfileFragment* ProfileFragment = Cast<UPangeaACFProfileFragment>(Fragment))
-		{
-			// Do not choose an arbitrary first profile when a definition is malformed.
-			if (Selected) return nullptr;
-			Selected = ProfileFragment;
-		}
-	}
-	return Selected ? Selected->CharacterProfile.Get() : nullptr;
+	UPangeaCreatureDefinition* const Definition = Provider->GetCreatureDefinition_Implementation();
+	return Definition != nullptr && Definition->HasCharacterProfile() ? Definition : nullptr;
 }
 
 UACFCharacterDataAsset* UPangeaCharacterInitializerComponent::GetEffectiveCharacterProfile() const

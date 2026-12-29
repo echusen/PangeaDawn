@@ -78,6 +78,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0"))
 	float UnlistedCreatureBonus = 0.1f;
 
+	/** A tamed creature this close to the site can be put to work. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0", Units = "cm"))
+	float CreatureAssignRange = 6000.0f;
+
 	/** Added to the bonus for each point of the creature's Strength attribute. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Mining|Creature", meta = (ClampMin = "0.0"))
 	float CreatureBonusPerStrength = 0.01f;

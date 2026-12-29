@@ -203,7 +203,7 @@ struct FMiningPIEProbe
 			}
 
 			const UMiningSiteDefinition* SourceDefinition = bTransportFixture
-				? LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/Yarin/DA_Pangea_MiningSite_HybridPrototype.DA_Pangea_MiningSite_HybridPrototype"))
+				? LoadObject<UMiningSiteDefinition>(nullptr, TEXT("/Game/_Game/MiningSystem/DA_Pangea_MiningSite_HybridPrototype.DA_Pangea_MiningSite_HybridPrototype"))
 				: Node->SiteDefinition.Get();
 			if (SourceDefinition == nullptr)
 			{
@@ -248,7 +248,7 @@ struct FMiningPIEProbe
 			}
 
 			UClass* SiteClass = bTransportFixture
-				? LoadClass<AMiningSiteActor>(nullptr, TEXT("/Game/Yarin/BP_Pangea_MiningSite_HybridPrototype.BP_Pangea_MiningSite_HybridPrototype_C"))
+				? LoadClass<AMiningSiteActor>(nullptr, TEXT("/Game/_Game/MiningSystem/BP_Pangea_MiningSite_HybridPrototype.BP_Pangea_MiningSite_HybridPrototype_C"))
 				: Node->MiningSiteActorClass.Get();
 			if (SiteClass == nullptr)
 			{
@@ -1027,9 +1027,9 @@ struct FMiningAnimationPIEProbe : FMiningPIEProbe
 			// Changing poses alone also passes with the sample AnimBP's idle/jog blend.
 			// Assert the actual spawned classes, not just transient mesh CDO edits: the
 			// role construction scripts must retain this assignment across reloads.
-			if (Anim->GetClass()->GetPathName() != TEXT("/Game/Yarin/ABP_Pangea_MiningLocomotion.ABP_Pangea_MiningLocomotion_C")
+			if (Anim->GetClass()->GetPathName() != TEXT("/Game/_Game/MiningSystem/Animations/ABP_Pangea_MiningLocomotion.ABP_Pangea_MiningLocomotion_C")
 				|| Anim->GetCurrentMoveset()->GetClass()->GetPathName()
-					!= TEXT("/Game/Yarin/ABP_Pangea_MiningUnarmedMoveset.ABP_Pangea_MiningUnarmedMoveset_C"))
+					!= TEXT("/Game/_Game/MiningSystem/Animations/ABP_Pangea_MiningUnarmedMoveset.ABP_Pangea_MiningUnarmedMoveset_C"))
 			{
 				return Fail(FString::Printf(TEXT("%s reverted to locomotion %s / moveset %s"),
 					*It->GetName(),
@@ -1043,7 +1043,7 @@ struct FMiningAnimationPIEProbe : FMiningPIEProbe
 				if (!bCruiseChecked[Role] && GroundSpeed > It->GetCharacterMovement()->MaxWalkSpeed * .95f)
 				{
 					UBlendSpace* Blend = MiningObject<UBlendSpace>(Anim->GetCurrentMoveset(), TEXT("MovementBlendspace"));
-					if (!Blend || Blend->GetPathName() != TEXT("/Game/Yarin/BS_Pangea_MiningLocomotion.BS_Pangea_MiningLocomotion"))
+					if (!Blend || Blend->GetPathName() != TEXT("/Game/_Game/MiningSystem/Animations/BS_Pangea_MiningLocomotion.BS_Pangea_MiningLocomotion"))
 					{
 						return Fail(TEXT("Active moveset is not using the Pangea walking blendspace"));
 					}
@@ -1405,6 +1405,8 @@ struct FMiningConvoyPIEProbe : FMiningPIEProbe
 					return Fail(TEXT("Draft locomotion lost its native AnimBP or acquired human presentation"));
 				}
 
+				// No camera looks at the convoy here, and an unseen creature does not move its legs.
+				Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 				const TArray<FTransform>& Pose = Mesh->GetBoneSpaceTransforms();
 				if (PreviousDraftPose.Num() == Pose.Num())
 				{

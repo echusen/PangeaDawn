@@ -126,6 +126,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "GF_PangeaSensesSystem",
+			"Enabled": true
+		},
+		{
 			"Name": "GameplayInteractions",
 			"Enabled": true
 		}

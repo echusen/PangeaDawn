@@ -10,6 +10,8 @@
 #include "Components/ACFInventoryComponent.h"
 #include "Items/ACFItem.h"
 #include "PangeaQuestNotifications.h"
+#include "Progression/PangeaProgressionLibrary.h"
+#include "Progression/PangeaStatLibrary.h"
 #include "WorldState/PangeaWorldStateSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaInspect, Log, All);
@@ -54,7 +56,8 @@ void APangeaInspectSpot::OnInteractedByPawn_Implementation(APawn* Pawn, const FS
 	Interactable->SetInteractionEnabled(false);
 
 	const APlayerController* const PlayerController = Cast<APlayerController>(Pawn->GetController());
-	const bool bFound = FoundItem != nullptr && FMath::FRand() < FindChance;
+	const float Roll = FMath::FRand();
+	const bool bFound = FoundItem != nullptr && Roll < GetFindChance(Pawn);
 	if (!bFound)
 	{
 		PangeaQuestNotifications::Show(PlayerController, NothingFoundMessage, 3.0f);
@@ -80,6 +83,11 @@ void APangeaInspectSpot::OnInteractedByPawn_Implementation(APawn* Pawn, const FS
 
 	UE_LOG(LogPangeaInspect, Log, TEXT("%s: %s found %s."), *GetName(), *Pawn->GetName(), *GetNameSafe(FoundItem));
 	PangeaQuestNotifications::Show(PlayerController, FoundMessage, 3.0f);
+	if (Roll >= FindChance)
+	{
+		PangeaQuestNotifications::Show(PlayerController, NSLOCTEXT("PangeaQuests", "LootingHelped", "You would have missed it without your looting bonus."), 3.0f);
+	}
+
 	SetLifeSpan(LingerSeconds);
 }
 
@@ -91,4 +99,9 @@ FText APangeaInspectSpot::GetInteractableName_Implementation()
 bool APangeaInspectSpot::CanBeInteracted_Implementation(APawn* Pawn)
 {
 	return !bInspected;
+}
+
+float APangeaInspectSpot::GetFindChance(const APawn* Looter) const
+{
+	return 1.0f - FMath::Pow(1.0f - FindChance, UPangeaStatLibrary::GetLootRolls(Looter));
 }

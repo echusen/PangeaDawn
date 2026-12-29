@@ -89,6 +89,13 @@ void APangeaConstructionSite::BeginPlay()
 	RefreshStages();
 }
 
+void APangeaConstructionSite::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this); // The engine keeps the timers of an actor whose map cell unloads.
+	bStarted = false; // BeginPlay resumes from the world state when the cell loads again.
+	Super::EndPlay(EndPlayReason);
+}
+
 void APangeaConstructionSite::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);

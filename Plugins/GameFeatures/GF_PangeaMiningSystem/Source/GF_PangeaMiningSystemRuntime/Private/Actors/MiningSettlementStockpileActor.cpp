@@ -70,13 +70,13 @@ void AMiningSettlementStockpileActor::BeginPlay()
 		StockpileLabel->SetVisibility(false);
 	}
 
-	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleInteractionBegin);
-	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ThisClass::HandleInteractionEnd);
+	InteractionSphere->OnComponentBeginOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionBegin);
+	InteractionSphere->OnComponentEndOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionEnd);
 	RefreshLocalInteractionRegistration();
 
 	if (StorageComponent != nullptr)
 	{
-		StorageComponent->OnInventoryChanged.AddDynamic(this, &ThisClass::UpdateStatusText);
+		StorageComponent->OnInventoryChanged.AddUniqueDynamic(this, &ThisClass::UpdateStatusText);
 	}
 
 	if (!HasAuthority() || StorageComponent == nullptr || !StorageComponent->GetInventory().IsEmpty())

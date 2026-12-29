@@ -20,7 +20,7 @@
 #include "ANSUIPlayerSubsystem.h"
 #include "Components/ACFCharacterMovementComponent.h"
 #include "Components/PangeaTrackEmitterComponent.h"
-#include "DataAssets/HuntSpeciesConfig.h"
+#include "Definitions/PangeaHuntingFragment.h"
 #include "UI/PangeaFootprintFocusWidget.h"
 
 namespace PangeaHuntingDebug
@@ -276,7 +276,7 @@ void UPangeaHunterSenseComponent::DrawNearbyTracks()
 			continue;
 		}
 
-		const UHuntSpeciesConfig* const HuntConfig = TrackEmitter->GetHuntSpeciesConfig();
+		const UPangeaHuntingFragment* const HuntConfig = TrackEmitter->GetHuntingRules();
 		const float RevealRadius = GetModifiedRevealRadius(TrackEmitter->GetRevealRadius());
 		const float RevealRadiusSq = FMath::Square(RevealRadius);
 
@@ -346,7 +346,7 @@ void UPangeaHunterSenseComponent::UpdateTrackVisuals()
 				continue;
 			}
 
-			const UHuntSpeciesConfig* const HuntConfig = TrackEmitter->GetHuntSpeciesConfig();
+			const UPangeaHuntingFragment* const HuntConfig = TrackEmitter->GetHuntingRules();
 			const float RevealRadius = GetModifiedRevealRadius(TrackEmitter->GetRevealRadius());
 			const float RevealRadiusSq = FMath::Square(RevealRadius);
 			const float VisualScale = HuntConfig != nullptr && HuntConfig->FootprintVisualScale > 0.f ? HuntConfig->FootprintVisualScale : 0.35f;
@@ -499,12 +499,12 @@ void UPangeaHunterSenseComponent::UpdateTrackVisuals()
 
 void UPangeaHunterSenseComponent::UpdateFootprintFocus(const float DeltaTime)
 {
-	const UHuntSpeciesConfig* FocusConfig = nullptr;
+	const UPangeaHuntingFragment* FocusConfig = nullptr;
 
 	if (FocusedFootprintSourceActor.IsValid())
 	{
 		FocusConfig = FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>() != nullptr
-			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntSpeciesConfig()
+			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntingRules()
 			: nullptr;
 	}
 
@@ -526,7 +526,7 @@ void UPangeaHunterSenseComponent::UpdateFootprintFocus(const float DeltaTime)
 	{
 		FocusedFootprintSourceActor = FocusTarget;
 		FocusConfig = FocusTarget->FindComponentByClass<UPangeaTrackEmitterComponent>() != nullptr
-			? FocusTarget->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntSpeciesConfig()
+			? FocusTarget->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntingRules()
 			: nullptr;
 		FootprintFocusProgress = 0.f;
 		bFocusedFootprintAlreadyIdentified = false;
@@ -602,7 +602,7 @@ AActor* UPangeaHunterSenseComponent::FindFocusedFootprintSource() const
 			continue;
 		}
 
-		const UHuntSpeciesConfig* const HuntConfig = TrackEmitter != nullptr ? TrackEmitter->GetHuntSpeciesConfig() : nullptr;
+		const UPangeaHuntingFragment* const HuntConfig = TrackEmitter != nullptr ? TrackEmitter->GetHuntingRules() : nullptr;
 		const float FocusRadius = HuntConfig != nullptr ? HuntConfig->FootprintFocusScreenRadius : FootprintFocusScreenRadius;
 		const float FocusRadiusSq = FMath::Square(FocusRadius);
 
@@ -651,7 +651,9 @@ APangeaTrackTrail* UPangeaHunterSenseComponent::FindFocusedDungHeap(const APlaye
 		APangeaTrackTrail* const TrackTrail = *TrailIterator;
 
 		// A heap whose tracks are showing was just scanned; it can be scanned again once they fade.
-		if (!TrackTrail->NeedsHeapScan() || (IsRevealingTracks() && RevealedTrackSource.Get() == TrackTrail))
+		// A skilled hunter does not need the heap, but a quest may still ask for the scan.
+		// A hidden heap belongs to a perimeter the creature has left.
+		if (TrackTrail->IsHidden() || (IsRevealingTracks() && RevealedTrackSource.Get() == TrackTrail))
 		{
 			continue;
 		}
@@ -686,7 +688,7 @@ void UPangeaHunterSenseComponent::ScanDungHeap(APangeaTrackTrail& TrackTrail)
 	const AActor* const Owner = GetOwner();
 	if (Owner != nullptr && Owner->HasAuthority())
 	{
-		TrackTrail.CompleteInspection();
+		TrackTrail.CompleteInspection(GetOwner());
 	}
 	else
 	{
@@ -712,12 +714,12 @@ void UPangeaHunterSenseComponent::ResetFootprintFocus()
 
 void UPangeaHunterSenseComponent::EnsureFootprintFocusWidget()
 {
-	const UHuntSpeciesConfig* FocusConfig = nullptr;
+	const UPangeaHuntingFragment* FocusConfig = nullptr;
 
 	if (FocusedFootprintSourceActor.IsValid())
 	{
 		FocusConfig = FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>() != nullptr
-			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntSpeciesConfig()
+			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntingRules()
 			: nullptr;
 	}
 
@@ -754,9 +756,9 @@ void UPangeaHunterSenseComponent::UpdateFootprintFocusWidget(const bool bHasTarg
 		return;
 	}
 
-	const UHuntSpeciesConfig* const Config =
+	const UPangeaHuntingFragment* const Config =
 		FocusedFootprintSourceActor.IsValid() && FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>() != nullptr
-		? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntSpeciesConfig()
+		? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntingRules()
 		: nullptr;
 	if (UCanvasPanelSlot* Slot = Cast<UCanvasPanelSlot>(FootprintFocusWidget->Slot))
 	{
@@ -779,12 +781,12 @@ void UPangeaHunterSenseComponent::ShowTracksIdentifiedMessage()
 		return;
 	}
 
-	const UHuntSpeciesConfig* FocusConfig = nullptr;
+	const UPangeaHuntingFragment* FocusConfig = nullptr;
 
 	if (FocusedFootprintSourceActor.IsValid())
 	{
 		FocusConfig = FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>() != nullptr
-			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntSpeciesConfig()
+			? FocusedFootprintSourceActor->FindComponentByClass<UPangeaTrackEmitterComponent>()->GetHuntingRules()
 			: nullptr;
 	}
 
@@ -984,7 +986,7 @@ void UPangeaHunterSenseComponent::ServerCompleteDungHeapScan_Implementation(APan
 		return;
 	}
 
-	TrackTrail->CompleteInspection();
+	TrackTrail->CompleteInspection(GetOwner());
 }
 
 void UPangeaHunterSenseComponent::PrintDebugMessage(const FString& Message, const FColor& Color, const bool bLogAlso) const

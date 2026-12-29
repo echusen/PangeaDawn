@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "NiagaraFunctionLibrary.h"
+#include "TimerManager.h"
 
 #include "AMSMapMarkerComponent.h"
 #include "ANSUIPlayerSubsystem.h"
@@ -20,6 +21,9 @@
 #include "DataAssets/PangeaHarvestableDefinition.h"
 #include "Items/ACFItem.h"
 #include "Progression/PangeaProgressionLibrary.h"
+#include "Progression/PangeaStatLibrary.h"
+#include "Senses/PangeaNoiseLibrary.h"
+#include "Settings/PangeaStealthSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaHarvest, Log, All);
 
@@ -115,6 +119,7 @@ bool APangeaHarvestable::RegisterHit(APawn* Harvester)
 	++HitsTaken;
 	// The server does not receive OnRep, so run it by hand to share the feedback and shutdown path with clients.
 	OnRep_HitsTaken();
+	UPangeaNoiseLibrary::MakeNoise(this, Harvester, GetActorLocation(), GetDefault<UPangeaStealthSettings>()->ChopNoise);
 	UE_LOG(LogPangeaHarvest, Log, TEXT("%s hit by %s, %d swings left."), *GetName(), *GetNameSafe(Harvester), GetSwingsRemaining());
 
 	if (!IsHarvested())
@@ -165,6 +170,12 @@ bool APangeaHarvestable::CanBeInteracted_Implementation(APawn* Pawn)
 {
 	// A press during a swing must not count: ACF would land it as an extra hit without a montage.
 	return Definition != nullptr && !IsHarvested() && HasRequiredTool(Pawn) && !PangeaHarvestableHelpers::IsSwinging(Pawn, *Interactable);
+}
+
+void APangeaHarvestable::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this); // The engine keeps the timers of an actor whose map cell unloads.
+	Super::EndPlay(EndPlayReason);
 }
 
 void APangeaHarvestable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -243,13 +254,24 @@ void APangeaHarvestable::GrantYield(APawn& Harvester) const
 		return;
 	}
 
-	const int32 Count = Definition->RollYieldCount();
+	const int32 FirstRoll = Definition->RollYieldCount();
+	int32 Count = FirstRoll;
+	// Whole rolls for sure, and the rest is the chance of one more.
+	for (float Rolls = UPangeaStatLibrary::GetLootRolls(&Harvester) - 1.0f; Rolls > 0.0f && FMath::FRand() < Rolls; Rolls -= 1.0f)
+	{
+		Count = FMath::Max(Count, Definition->RollYieldCount());
+	}
+
 	if (Count > 0)
 	{
 		Inventory->AddItemToInventoryByClass(Definition->YieldItem, Count, false);
 	}
 
 	ShowMessage(Harvester, Definition->YieldMessage);
+	if (Count > FirstRoll)
+	{
+		ShowMessage(Harvester, FText::Format(NSLOCTEXT("PangeaHarvest", "LootingHelped", "Your looting bonus found {0} more."), FText::AsNumber(Count - FirstRoll)));
+	}
 }
 
 UACFInventoryComponent* APangeaHarvestable::FindInventory(const APawn* Pawn)

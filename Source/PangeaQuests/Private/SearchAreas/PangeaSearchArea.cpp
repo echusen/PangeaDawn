@@ -100,7 +100,7 @@ void APangeaSearchArea::BeginPlay()
 {
 	Super::BeginPlay();
 
-	SearchVolume->OnComponentBeginOverlap.AddDynamic(this, &APangeaSearchArea::HandleBeginOverlap);
+	SearchVolume->OnComponentBeginOverlap.AddUniqueDynamic(this, &APangeaSearchArea::HandleBeginOverlap);
 
 	if (UPangeaSearchAreaSubsystem* const Subsystem = UWorld::GetSubsystem<UPangeaSearchAreaSubsystem>(GetWorld()))
 	{

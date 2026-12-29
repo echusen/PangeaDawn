@@ -48,6 +48,23 @@ APangeaWildNest::APangeaWildNest()
 	Interactable->SetupAttachment(Root);
 }
 
+void APangeaWildNest::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Empty at this point only when its map cell loads again.
+	if (HasAuthority() && !bHasEgg)
+	{
+		StartRespawnTimer();
+	}
+}
+
+void APangeaWildNest::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this); // The engine keeps the timers of an actor whose map cell unloads.
+	Super::EndPlay(EndPlayReason);
+}
+
 bool APangeaWildNest::StealEgg(APawn* Thief)
 {
 	if (!HasAuthority() || !bHasEgg || !IsValid(Thief))

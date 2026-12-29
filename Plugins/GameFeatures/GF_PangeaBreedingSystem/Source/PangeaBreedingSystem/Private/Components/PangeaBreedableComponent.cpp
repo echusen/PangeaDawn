@@ -4,8 +4,11 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -14,12 +17,17 @@
 #include "Actors/ACFCharacter.h"
 #include "ARSFunctionLibrary.h"
 #include "ARSTypes.h"
+#include "Characters/PDDinosaurBase.h"
 #include "Components/PangeaBreedingFarmComponent.h"
 #include "Data/ACFCharacterInitializerComponent.h"
 #include "Definitions/PangeaBreedingFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
+#include "Definitions/PangeaGrowthFragment.h"
 #include "Interfaces/PDCreatureIdentityInterface.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Interfaces/PDTameableInterface.h"
+#include "Progression/PangeaProgressionLibrary.h"
+#include "Progression/PangeaStatLibrary.h"
 
 UPangeaBreedableComponent::UPangeaBreedableComponent()
 {
@@ -112,6 +120,7 @@ void UPangeaBreedableComponent::BeginPlay()
 	}
 
 	ApplyInheritedAppearance();
+	StartGrowing();
 }
 
 ECreatureGender UPangeaBreedableComponent::AssignGenderFromDefinition(const bool bForceReassign)
@@ -428,20 +437,24 @@ void UPangeaBreedableComponent::ApplyInheritedStatProfile()
 	Modifier.GEModifierType = EGEType::ESetByCallerFromConfig;
 	Modifier.GameplayEffectModifier = Effect;
 
+	AppliedStatShare = GetStatShare(GetGrowthFragment(), GetGrowth());
+
 	for (const FPangeaInheritedStatValue& Value : InheritedStatProfile.Values)
 	{
+		const float Amount = Value.Value * AppliedStatShare;
+
 		switch (Value.StatType)
 		{
 			case EPangeaInheritedStatType::Statistic:
-				Modifier.StatisticsMod.Add(FStatisticsModifier(Value.StatTag, EModifierType::EAdditive, Value.Value, 0.f));
+				Modifier.StatisticsMod.Add(FStatisticsModifier(Value.StatTag, EModifierType::EAdditive, Amount, 0.f));
 				break;
 
 			case EPangeaInheritedStatType::PrimaryAttribute:
-				Modifier.PrimaryAttributesMod.Add(FAttributeModifier(Value.StatTag, EModifierType::EAdditive, Value.Value));
+				Modifier.PrimaryAttributesMod.Add(FAttributeModifier(Value.StatTag, EModifierType::EAdditive, Amount));
 				break;
 
 			case EPangeaInheritedStatType::Attribute:
-				Modifier.AttributesMod.Add(FAttributeModifier(Value.StatTag, EModifierType::EAdditive, Value.Value));
+				Modifier.AttributesMod.Add(FAttributeModifier(Value.StatTag, EModifierType::EAdditive, Amount));
 				break;
 		}
 	}
@@ -522,6 +535,7 @@ void UPangeaBreedableComponent::OnComponentLoaded()
 	}
 
 	ApplyInheritedAppearance();
+	StartGrowing();
 	GetOwner()->ForceNetUpdate();
 }
 
@@ -540,6 +554,7 @@ void UPangeaBreedableComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	{
 		GetWorld()->GetTimerManager().ClearTimer(FertilityCooldownTimerHandle);
 		GetWorld()->GetTimerManager().ClearTimer(FertilityTickTimerHandle);
+		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
 	}
 
 	if (InheritedStatsEffectHandle.IsValid())
@@ -837,4 +852,225 @@ UAbilitySystemComponent* UPangeaBreedableComponent::GetOwnerAbilitySystemCompone
 ECreatureGender UPangeaBreedableComponent::GetRandomGender()
 {
 	return FMath::RandBool() ? ECreatureGender::Male : ECreatureGender::Female;
+}
+
+// ------------------------------------------------------------
+// ------------------------- GROWTH ---------------------------
+// ------------------------------------------------------------
+
+const UPangeaGrowthFragment* UPangeaBreedableComponent::GetGrowthFragment() const
+{
+	const UPangeaCreatureDefinition* const Definition = GetCreatureDefinition();
+	return Definition != nullptr ? Definition->GetFragment<UPangeaGrowthFragment>() : nullptr;
+}
+
+float UPangeaBreedableComponent::GetGrowth() const
+{
+	const UPangeaGrowthFragment* const Fragment = GetGrowthFragment();
+	return Fragment != nullptr ? FMath::Clamp(GrownSeconds / Fragment->SecondsToGrowUp, 0.0f, 1.0f) : 1.0f;
+}
+
+float UPangeaBreedableComponent::GetStatShare(const UPangeaGrowthFragment* const Fragment, const float Growth)
+{
+	return Fragment != nullptr ? FMath::Lerp(Fragment->BirthStatShare, 1.0f, FMath::Clamp(Growth, 0.0f, 1.0f)) : 1.0f;
+}
+
+void UPangeaBreedableComponent::StartGrowing()
+{
+	if (GetGrowthFragment() == nullptr || GetWorld() == nullptr || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	const float StepSeconds = 2.0f;
+	GetWorld()->GetTimerManager().SetTimer(GrowthTimer, this, &UPangeaBreedableComponent::HandleGrowthTimer, StepSeconds, true);
+	ApplyGrowth();
+}
+
+void UPangeaBreedableComponent::HandleGrowthTimer()
+{
+	const float KeeperScale = UPangeaStatLibrary::GetBreedingTimeScale(UGameplayStatics::GetPlayerPawn(this, 0));
+	Grow(GetWorld()->GetTimerManager().GetTimerRate(GrowthTimer) / KeeperScale);
+}
+
+void UPangeaBreedableComponent::Grow(const float Seconds)
+{
+	const UPangeaGrowthFragment* const Fragment = GetGrowthFragment();
+	const AACFCharacter* const Creature = Cast<AACFCharacter>(GetOwner());
+	if (Fragment == nullptr || Creature == nullptr || !Creature->HasAuthority() || !Creature->IsAlive())
+	{
+		return;
+	}
+
+	GrownSeconds += FMath::Max(0.0f, Seconds);
+	ApplyGrowth();
+
+	if (GetGrowth() >= 1.0f)
+	{
+		BecomeAdult(*Fragment);
+	}
+}
+
+void UPangeaBreedableComponent::ApplyGrowth()
+{
+	const UPangeaGrowthFragment* const Fragment = GetGrowthFragment();
+
+	// Always computed from the growth itself: a loaded creature already has the size it was saved with.
+	const UCapsuleComponent* const Capsule = GetOwner()->FindComponentByClass<UCapsuleComponent>();
+	const float HeightBefore = Capsule != nullptr ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f;
+	GetOwner()->SetActorScale3D(FVector(FMath::Lerp(1.0f, Fragment->SizeWhenGrown, GetGrowth())));
+	if (Capsule != nullptr)
+	{
+		// The scale works from the middle of the body; keep the feet on the ground.
+		GetOwner()->AddActorWorldOffset(FVector(0.0, 0.0, Capsule->GetScaledCapsuleHalfHeight() - HeightBefore));
+	}
+
+	const float StatStep = 0.05f;
+	if (!InheritedStatProfile.IsEmpty() && GetStatShare(Fragment, GetGrowth()) - AppliedStatShare >= StatStep)
+	{
+		ApplyInheritedStatProfile();
+	}
+}
+
+UPangeaBreedableComponent* UPangeaBreedableComponent::SpawnCreature(
+	UWorld& World, UPangeaCreatureDefinition& Definition, const FTransform& Transform, AActor* const Owner)
+{
+	UClass* const CreatureClass = Definition.CreatureClass.LoadSynchronous();
+	if (CreatureClass == nullptr)
+	{
+		return nullptr;
+	}
+
+	FActorSpawnParameters Params;
+	Params.Owner = Owner;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	Params.bDeferConstruction = true;
+	AActor* const Creature = World.SpawnActor<AActor>(CreatureClass, Transform.GetLocation(), Transform.Rotator(), Params);
+	if (Creature == nullptr)
+	{
+		return nullptr;
+	}
+
+	IPDDefinitionProviderInterface* const Provider = Cast<IPDDefinitionProviderInterface>(Creature);
+	if (Provider != nullptr && !Provider->SetCreatureDefinition_Implementation(&Definition)
+		&& Provider->GetCreatureDefinition_Implementation() != &Definition)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Birth rejected: %s cannot accept definition %s before initialization."), *GetNameSafe(Creature), *Definition.GetName());
+		Creature->Destroy();
+
+		return nullptr;
+	}
+
+	Creature->FinishSpawning(FTransform(Transform.GetRotation(), Transform.GetLocation()));
+	if (!IsValid(Creature) || Creature->IsActorBeingDestroyed())
+	{
+		return nullptr;
+	}
+
+	UPangeaBreedableComponent* const Breedable = Creature->FindComponentByClass<UPangeaBreedableComponent>();
+	if (Breedable == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Birth rejected: %s has no breedable component to retain inherited state."), *GetNameSafe(Creature));
+		Creature->Destroy();
+	}
+
+	return Breedable;
+}
+
+void UPangeaBreedableComponent::BecomeAdult(const UPangeaGrowthFragment& Fragment)
+{
+	AACFCharacter* const Hatchling = Cast<AACFCharacter>(GetOwner());
+	UClass* const AdultClass = Fragment.AdultDefinition != nullptr ? Fragment.AdultDefinition->CreatureClass.LoadSynchronous() : nullptr;
+	const ACharacter* const AdultDefaults = AdultClass != nullptr ? Cast<ACharacter>(AdultClass->GetDefaultObject()) : nullptr;
+	if (AdultDefaults == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("%s cannot grow up: its growth fragment has no usable adult definition."), *GetNameSafe(Hatchling));
+		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
+		return;
+	}
+
+	// Same feet, taller body. The hatchling must not push the adult aside.
+	const float Rise = AdultDefaults->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - Hatchling->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FTransform Transform(Hatchling->GetActorRotation(), Hatchling->GetActorLocation() + FVector(0.0, 0.0, Rise));
+	Hatchling->SetActorEnableCollision(false);
+	UPangeaBreedableComponent* const Adult = SpawnCreature(*GetWorld(), *Fragment.AdultDefinition, Transform, Hatchling->GetOwner());
+	if (Adult == nullptr)
+	{
+		// The timer tries again.
+		Hatchling->SetActorEnableCollision(true);
+		return;
+	}
+
+	Adult->SetBirthState(GeneticTraits, Gender, InheritedAppearance, ParentAId, ParentBId);
+	Adult->RaiseStatsTo(InheritedStatProfile, Fragment.AdultStatsEffect);
+	Adult->EaseToFullSize();
+
+	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
+	APawn* const Keeper = Player != nullptr ? Player->GetPawn() : nullptr;
+	APDDinosaurBase* const AdultCreature = Cast<APDDinosaurBase>(Adult->GetOwner());
+	if (Fragment.bTameWhenGrown && AdultCreature != nullptr)
+	{
+		if (IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(AdultCreature->FindComponentByInterface(UPDTameableInterface::StaticClass())))
+		{
+			Tameable->BecomeTame(Keeper);
+
+			// It stays where it grew up until it is called.
+			AdultCreature->SetCompanionOrder(EPangeaCompanionOrder::Stay);
+		}
+	}
+
+	if (Keeper != nullptr)
+	{
+		const float MessageSeconds = 5.0f;
+		UPangeaProgressionLibrary::ShowNotification(Keeper,
+			FText::Format(NSLOCTEXT("PangeaBreeding", "GrownUp", "Your {0} is fully grown"), AdultCreature != nullptr ? AdultCreature->GetCharacterName() : FText::GetEmpty()),
+			MessageSeconds);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("%s grew up into %s"), *GetNameSafe(Hatchling), *GetNameSafe(Adult->GetOwner()));
+	Hatchling->Destroy();
+}
+
+void UPangeaBreedableComponent::RaiseStatsTo(const FPangeaInheritedStatProfile& Totals, const TSubclassOf<UGameplayEffect> ApplicationEffect)
+{
+	// Without its own effect the profile would fall back to the one that replaces the stats, with the bonus as the total.
+	if (!ApplicationEffect)
+	{
+		return;
+	}
+
+	FPangeaInheritedStatProfile Bonus = Totals;
+	for (FPangeaInheritedStatValue& Value : Bonus.Values)
+	{
+		Value.Value = FMath::Max(0.0f, Value.Value - GetInheritedSourceValue(Value.StatType, Value.StatTag));
+	}
+	SetInheritedStatProfile(Bonus, true, ApplicationEffect);
+}
+
+void UPangeaBreedableComponent::EaseToFullSize()
+{
+	USkeletalMeshComponent* const Mesh = GetOwner()->FindComponentByClass<USkeletalMeshComponent>();
+	if (Mesh == nullptr)
+	{
+		return;
+	}
+
+	const float StepSeconds = 1.0f / 60.0f;
+	if (!GrowthTimer.IsValid())
+	{
+		FullMeshScale = Mesh->GetRelativeScale3D();
+		GetWorld()->GetTimerManager().SetTimer(GrowthTimer, this, &UPangeaBreedableComponent::EaseToFullSize, StepSeconds, true);
+	}
+
+	// Close to the hatchling's last size. A small overshoot makes the last growth spurt visible.
+	const float StartSize = 0.78f;
+	const float EaseSeconds = 1.5f;
+	SizeEase = FMath::Min(1.0f, SizeEase + StepSeconds / EaseSeconds);
+	const float Overshoot = 0.08f * FMath::Sin(SizeEase * UE_PI);
+	Mesh->SetRelativeScale3D(FullMeshScale * (FMath::InterpEaseOut(StartSize, 1.0f, SizeEase, 2.0f) + Overshoot));
+
+	if (SizeEase >= 1.0f)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
+	}
 }

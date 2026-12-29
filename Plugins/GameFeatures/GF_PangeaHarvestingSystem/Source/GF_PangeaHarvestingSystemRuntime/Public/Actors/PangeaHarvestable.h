@@ -63,6 +63,7 @@ public:
 	virtual bool CanBeInteracted_Implementation(APawn* Pawn) override;
 
 protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Plays the hit sound and effect. Runs on the server and every client for each hit. */

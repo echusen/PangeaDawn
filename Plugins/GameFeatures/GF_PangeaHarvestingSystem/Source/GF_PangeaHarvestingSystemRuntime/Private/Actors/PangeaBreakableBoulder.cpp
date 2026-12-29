@@ -12,6 +12,8 @@
 #include "TimerManager.h"
 
 #include "Progression/PangeaProgressionLibrary.h"
+#include "Senses/PangeaNoiseLibrary.h"
+#include "Settings/PangeaStealthSettings.h"
 #include "Types/PangeaChargeDamageType.h"
 
 APangeaBreakableBoulder::APangeaBreakableBoulder()
@@ -37,12 +39,13 @@ float APangeaBreakableBoulder::TakeDamage(
 	bSmashed = true;
 	OnRep_Smashed(); // The server does not receive OnRep.
 
+	UPangeaNoiseLibrary::MakeNoise(this, DamageCauser, GetActorLocation(), GetDefault<UPangeaStealthSettings>()->SmashNoise);
+
 	FTimerHandle RubbleTimer;
 	const float SettleSeconds = 0.8f;
 	GetWorldTimerManager().SetTimer(RubbleTimer, this, &APangeaBreakableBoulder::LeaveRubble, SettleSeconds, false);
 
 	// Its spawner puts up a new boulder some time after this one is gone.
-	const float GoneAfterSeconds = 8.0f;
 	SetLifeSpan(GoneAfterSeconds);
 	return DamageAmount;
 }
@@ -116,7 +119,6 @@ void APangeaBreakableBoulder::ThrowPieces()
 	// From a little behind and below the middle, so the pieces burst apart as well as fly forwards and up.
 	const float Radius = Mesh->Bounds.SphereRadius;
 	const FVector Origin = Mesh->Bounds.Origin - FVector(BlowDirection) * Radius * 0.25 - FVector(0.0, 0.0, Radius * 0.35);
-	const float ThrowSpeed = 900.0f;
 	PiecesComponent->AddRadialImpulse(Origin, Radius * 3.0f, ThrowSpeed, RIF_Linear, true);
 }
 

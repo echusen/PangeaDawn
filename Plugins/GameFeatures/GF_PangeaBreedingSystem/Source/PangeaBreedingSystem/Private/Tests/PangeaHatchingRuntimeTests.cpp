@@ -11,9 +11,12 @@
 #include "Components/PangeaBreedableComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/ACFCharacterInitializerComponent.h"
+#include "Definitions/PangeaGrowthFragment.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Interfaces/PDTameableInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Objects/PangeaGeneticStrategy.h"
@@ -220,15 +223,20 @@ bool FPangeaHatchVisualSmokeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Child mesh keeps authored scale"), Mesh != nullptr && Mesh->GetRelativeScale3D().Equals(FVector(0.3)));
 	TestTrue(TEXT("Child capsule, not adult capsule"), FMath::IsNearlyEqual(Character->GetCapsuleComponent()->GetUnscaledCapsuleRadius(), 37.084999f, 0.001f));
 	const UACFStatisticsSet* Stats = GetDefault<UACFStatisticsSet>();
-	TestEqual(TEXT("Inherited health is a target, not base plus parent health"), ASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 30.f);
-	TestEqual(TEXT("Inherited equilibrium is a target"), ASC->GetNumericAttribute(Stats->MaxEquilibriumAttribute()), 30.f);
+
+	// A newborn that will grow has only a share of what it inherited.
+	const UPangeaGrowthFragment* const Growth = ChildDefinition->GetFragment<UPangeaGrowthFragment>();
+	const float NewbornStat = 30.f * UPangeaBreedableComponent::GetStatShare(Growth, 0.f);
+	const float Wounded = 0.4f * NewbornStat;
+	TestEqual(TEXT("Inherited health is a target, not base plus parent health"), ASC->GetNumericAttribute(Stats->MaxHealthAttribute()), NewbornStat);
+	TestEqual(TEXT("Inherited equilibrium is a target"), ASC->GetNumericAttribute(Stats->MaxEquilibriumAttribute()), NewbornStat);
 	const int32 EffectCount = ASC->GetActiveEffects(FGameplayEffectQuery()).Num();
 	TestEqual(TEXT("Exactly one inherited effect plus dependencies and regen"), EffectCount, 3);
 	Breedable->ApplyInheritedStatProfile();
 	Breedable->ApplyInheritedStatProfile();
 	TestEqual(TEXT("Repeated inheritance does not stack"), ASC->GetActiveEffects(FGameplayEffectQuery()).Num(), EffectCount);
-	TestEqual(TEXT("Repeated inheritance preserves target"), ASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 30.f);
-	ASC->SetNumericAttributeBase(Stats->HealthAttribute(), 13.f);
+	TestEqual(TEXT("Repeated inheritance preserves target"), ASC->GetNumericAttribute(Stats->MaxHealthAttribute()), NewbornStat);
+	ASC->SetNumericAttributeBase(Stats->HealthAttribute(), Wounded);
 	Breedable->SetFertile_Implementation(false);
 	Breedable->StartFertilityCooldown(4.5f);
 	const FALSActorData Record = UALSFunctionLibrary::SerializeActor(Child);
@@ -262,14 +270,14 @@ bool FPangeaHatchVisualSmokeTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("Freshly spawned child starts with distinct identity"), RestoredBreedable->GetCreatureId() != ChildId);
-	TestNotEqual(TEXT("Direct child uses its own baseline before inherited save"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 30.f);
+	TestNotEqual(TEXT("Direct child uses its own baseline before inherited save"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), NewbornStat);
 
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
 		UALSFunctionLibrary::FullDeserializeActor(Restored, Record, false);
-		TestEqual(TEXT("Saved inherited target restored independently"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), 30.f);
+		TestEqual(TEXT("Saved inherited target restored independently"), RestoredASC->GetNumericAttribute(Stats->MaxHealthAttribute()), NewbornStat);
 		TestTrue(TEXT("Saved damage is not ratio-scaled against baseline during restore"),
-			FMath::IsNearlyEqual(RestoredASC->GetNumericAttribute(Stats->HealthAttribute()), 13.f));
+			FMath::IsNearlyEqual(RestoredASC->GetNumericAttribute(Stats->HealthAttribute()), Wounded));
 		TestEqual(TEXT("Restore does not duplicate inherited effects"), RestoredASC->GetActiveEffects(FGameplayEffectQuery()).Num(), EffectCount);
 		TestTrue(TEXT("Actor identity survives full ALS restore"), RestoredBreedable->GetCreatureId() == ChildId);
 		TestTrue(TEXT("Lineage survives full ALS restore"),
@@ -291,6 +299,35 @@ bool FPangeaHatchVisualSmokeTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("Saved color parameter exists after refresh"), RestoredMaterial->GetVectorParameterValue(Parameter.Key, Actual));
 				TestTrue(TEXT("Saved appearance survives ACF profile refresh"), Actual.Equals(InheritedColor));
 			}
+		}
+	}
+
+	// Growing up: bigger and stronger on the way, a tame adult in the end.
+	if (TestNotNull(TEXT("The child grows"), Growth) && TestNotNull(TEXT("It has an adult form"), Growth->AdultDefinition.Get()))
+	{
+		Breedable->Grow(0.5f * Growth->SecondsToGrowUp);
+		TestTrue(TEXT("Half grown is bigger than a newborn"), Child->GetActorScale3D().X > 1.0 && Child->GetActorScale3D().X < Growth->SizeWhenGrown);
+		TestTrue(TEXT("Half grown is stronger than a newborn"), ASC->GetNumericAttribute(Stats->MaxHealthAttribute()) > NewbornStat);
+
+		Breedable->Grow(Growth->SecondsToGrowUp);
+		TestTrue(TEXT("The grown hatchling makes room for the adult"), Child->IsActorBeingDestroyed());
+
+		AActor* Adult = nullptr;
+		for (AActor* const Candidate : TActorRange<AActor>(World, Growth->AdultDefinition->CreatureClass.LoadSynchronous()))
+		{
+			const UPangeaBreedableComponent* const Grown = Candidate->FindComponentByClass<UPangeaBreedableComponent>();
+			if (Grown != nullptr && Grown->ParentAId == ParentA.CreatureId)
+			{
+				Adult = Candidate;
+			}
+		}
+		if (TestNotNull(TEXT("The adult knows its parents"), Adult))
+		{
+			const IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(Adult->FindComponentByInterface(UPDTameableInterface::StaticClass()));
+			TestTrue(TEXT("The adult is tame"), Tameable != nullptr && Tameable->GetTameState() == ETameState::Tamed);
+			TestTrue(TEXT("The adult keeps the traits"),
+				Adult->FindComponentByClass<UPangeaBreedableComponent>()->GeneticTraits.GetValue(TEXT("Weight")) == CachedTrait);
+			Adult->Destroy();
 		}
 	}
 

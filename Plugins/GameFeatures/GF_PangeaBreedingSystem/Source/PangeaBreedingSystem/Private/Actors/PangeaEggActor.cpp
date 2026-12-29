@@ -5,9 +5,12 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Objects/PangeaGeneticStrategy.h"
+#include "Progression/PangeaStatLibrary.h"
+#include "Settings/PangeaBreedingSettings.h"
 #include "TimerManager.h"
 
 APangeaEggActor::APangeaEggActor()
@@ -78,7 +81,8 @@ void APangeaEggActor::InitializeEgg(
 		ChildGender = OffspringDefinition->DefaultGender;
 	}
 
-	TotalIncubationTime = FMath::Max(Fragment->Incubation.IncubationSeconds, 0.1f);
+	const float KeeperScale = UPangeaStatLibrary::GetBreedingTimeScale(UGameplayStatics::GetPlayerPawn(this, 0));
+	TotalIncubationTime = FMath::Max(Fragment->Incubation.IncubationSeconds * KeeperScale, 0.1f);
 	IncubationRemaining = TotalIncubationTime;
 	EggStateVersion = 1;
 	EggState = EPangeaEggState::Incubating;
@@ -181,52 +185,16 @@ AActor* APangeaEggActor::Hatch()
 	}
 
 	TGuardValue<bool> HatchGuard(bHatchInProgress, true);
-	UClass* const HatchClass = OffspringDefinition->CreatureClass.LoadSynchronous();
-	if (HatchClass == nullptr)
-	{
-		return nullptr;
-	}
 
-	FActorSpawnParameters Params;
-	Params.Owner = GetOwner();
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	Params.bDeferConstruction = true;
-	AActor* const NewCreature = GetWorld()->SpawnActor<AActor>(HatchClass, GetActorLocation(), GetActorRotation(), Params);
-	if (NewCreature == nullptr)
-	{
-		return nullptr;
-	}
-
-	IPDDefinitionProviderInterface* const Provider = Cast<IPDDefinitionProviderInterface>(NewCreature);
-	if (Provider != nullptr && !Provider->SetCreatureDefinition_Implementation(OffspringDefinition)
-		&& Provider->GetCreatureDefinition_Implementation() != OffspringDefinition)
-	{
-		UE_LOG(LogTemp,
-			Error,
-			TEXT("Hatch rejected: %s cannot accept offspring definition %s before initialization."),
-			*GetNameSafe(NewCreature),
-			*GetNameSafe(OffspringDefinition));
-		NewCreature->Destroy();
-
-		return nullptr;
-	}
-
-	// Egg presentation scale must never override the hatchling's authored scale.
-	NewCreature->FinishSpawning(FTransform(GetActorRotation(), GetActorLocation()));
-	if (!IsValid(NewCreature) || NewCreature->IsActorBeingDestroyed())
-	{
-		return nullptr;
-	}
-
-	UPangeaBreedableComponent* const Breedable = NewCreature->FindComponentByClass<UPangeaBreedableComponent>();
+	// Only position and rotation: the egg's presentation scale must never override the hatchling's authored scale.
+	UPangeaBreedableComponent* const Breedable =
+		UPangeaBreedableComponent::SpawnCreature(*GetWorld(), *OffspringDefinition, FTransform(GetActorRotation(), GetActorLocation()), GetOwner());
 	if (Breedable == nullptr)
 	{
-		UE_LOG(LogTemp, Error, TEXT("Hatch rejected: %s has no breedable component to retain inherited state."), *GetNameSafe(NewCreature));
-		NewCreature->Destroy();
-
 		return nullptr;
 	}
 
+	AActor* const NewCreature = Breedable->GetOwner();
 	Breedable->SetBirthState(ChildTraits, ChildGender, ChildAppearance, ParentA.CreatureId, ParentB.CreatureId);
 	Breedable->SetInheritedStatProfile(ChildStatProfile, true, ChildStatsApplicationEffect);
 
@@ -321,13 +289,14 @@ FLinearColor APangeaEggActor::MixParentColors(const FLinearColor& ColorA, const 
 	const float MutationChance = BreedingFragment != nullptr ? BreedingFragment->VisualMutationChance : 0.15f;
 	const float MutationIntensityMax = BreedingFragment != nullptr ? BreedingFragment->VisualMutationIntensity : 0.08f;
 
-	const float InheritBias = FMath::FRandRange(0.3f, 0.7f);
+	const UPangeaBreedingSettings* const Settings = GetDefault<UPangeaBreedingSettings>();
+	const float InheritBias = FMath::FRandRange(Settings->SmallestInheritance, Settings->LargestInheritance);
 	const float CurvedBlend = FMath::Pow(InheritBias, ParentBiasPower);
 	FLinearColor Mixed = FMath::Lerp(ColorA, ColorB, CurvedBlend);
 
 	if (FMath::FRand() < MutationChance)
 	{
-		const float MutationIntensity = FMath::FRandRange(0.02f, MutationIntensityMax);
+		const float MutationIntensity = FMath::FRandRange(Settings->SmallestColorMutation, MutationIntensityMax);
 		const FLinearColor NeutralGray(0.5f, 0.5f, 0.5f, 1.0f);
 		const FLinearColor Mutation = Mixed + (FLinearColor::MakeRandomColor() - NeutralGray) * MutationIntensity;
 		Mixed = FLinearColor::LerpUsingHSV(Mutation, Mixed, 0.7f).GetClamped();
@@ -344,7 +313,8 @@ float APangeaEggActor::MixParentScalars(float ValueA, float ValueB) const
 	const float MutationChance = BreedingFragment != nullptr ? BreedingFragment->VisualMutationChance : 0.15f;
 	const float MutationIntensityMax = BreedingFragment != nullptr ? BreedingFragment->VisualMutationIntensity : 0.08f;
 
-	const float InheritBias = FMath::FRandRange(0.3f, 0.7f);
+	const UPangeaBreedingSettings* const Settings = GetDefault<UPangeaBreedingSettings>();
+	const float InheritBias = FMath::FRandRange(Settings->SmallestInheritance, Settings->LargestInheritance);
 	const float CurvedBlend = FMath::Pow(InheritBias, ParentBiasPower);
 	float Mixed = FMath::Lerp(ValueA, ValueB, CurvedBlend);
 

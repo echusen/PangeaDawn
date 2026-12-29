@@ -29,6 +29,7 @@ public class GF_PangeaHarvestingSystemRuntime : ModuleRules
 				"AscentQuestSystem",
 				"AscentUINavigationSystem",
 				"Chaos",
+				"DeveloperSettings",
 				"EnhancedInput",
 				"GameplayAbilities",
 				"GameplayTags",

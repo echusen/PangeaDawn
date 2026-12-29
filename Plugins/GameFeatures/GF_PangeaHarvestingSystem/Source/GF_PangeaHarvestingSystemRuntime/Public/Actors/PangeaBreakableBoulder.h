@@ -60,6 +60,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Boulder", meta = (ClampMin = "1.0", Units = "s"))
 	float RubbleSeconds = 300.0f;
 
+	/** Seconds until the broken boulder and its pieces are removed. The spawner starts counting then. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Boulder", meta = (ClampMin = "1.0", Units = "s"))
+	float GoneAfterSeconds = 8.0f;
+
+	/** Speed the pieces fly with. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Boulder", meta = (ClampMin = "0.0", Units = "cm/s"))
+	float ThrowSpeed = 900.0f;
+
 	/** Shown to a player who comes close, so they learn how to break it. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Boulder")
 	FText HintMessage = NSLOCTEXT("PangeaHarvest", "BoulderHint", "Too big for a pickaxe. A charging Triceratops could smash it.");

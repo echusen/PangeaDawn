@@ -36,6 +36,14 @@
 		{
 			"Name": "AscentCombatFramework",
 			"Enabled": true
+		},
+		{
+			"Name": "GF_PangeaSensesSystem",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
 		}
 	]
 }

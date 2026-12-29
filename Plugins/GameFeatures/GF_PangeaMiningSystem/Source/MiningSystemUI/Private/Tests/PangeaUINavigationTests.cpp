@@ -55,7 +55,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FPangeaUIRegistryTest::RunTest(const FString& Parameters)
 {
 	const UANSUIWidgetRegistryDataAsset* const Registry =
-		LoadObject<UANSUIWidgetRegistryDataAsset>(nullptr, TEXT("/Game/Yarin/DA_PangeaWidgetRegistry.DA_PangeaWidgetRegistry"));
+		LoadObject<UANSUIWidgetRegistryDataAsset>(nullptr, TEXT("/Game/_Game/UI/DA_PangeaWidgetRegistry.DA_PangeaWidgetRegistry"));
 	if (!TestNotNull(TEXT("Pangea widget registry"), Registry))
 	{
 		return false;

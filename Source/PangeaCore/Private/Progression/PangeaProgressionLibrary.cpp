@@ -1,5 +1,7 @@
 #include "Progression/PangeaProgressionLibrary.h"
 
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -49,4 +51,16 @@ void UPangeaProgressionLibrary::ShowNotification(const AActor* Recipient, const 
 	{
 		UI->BroadcastNotification(Message, Duration);
 	}
+}
+
+int32 UPangeaProgressionLibrary::GetBonus(const AActor* Character, const FGameplayAttribute Attribute)
+{
+	const UAbilitySystemComponent* const AbilitySystem =
+		UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(const_cast<AActor*>(Character));
+	if (AbilitySystem == nullptr || !AbilitySystem->HasAttributeSetForAttribute(Attribute))
+	{
+		return 0;
+	}
+
+	return FMath::Max(0, FMath::FloorToInt32(AbilitySystem->GetNumericAttribute(Attribute)));
 }

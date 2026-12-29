@@ -10,8 +10,12 @@
 #include "ACFGASStatisticsComponent.h"
 #include "Actors/ACFCharacter.h"
 #include "Components/PangeaHunterSenseComponent.h"
-#include "DataAssets/PangeaCreatureLogData.h"
+#include "Definitions/PangeaCreatureDefinition.h"
+#include "Definitions/PangeaCreatureLogFragment.h"
+#include "Interfaces/PDDefinitionProviderInterface.h"
 #include "Progression/PangeaProgressionLibrary.h"
+#include "Settings/PangeaHuntingSettings.h"
+#include "Skill/PangeaTrackingLibrary.h"
 #include "UI/PangeaFootprintFocusWidget.h"
 #include "Widgets/AUTTextBlock.h"
 #include "WorldState/PangeaWorldStateSubsystem.h"
@@ -46,7 +50,7 @@ void UPangeaCreatureLogComponent::TickComponent(float DeltaTime, ELevelTick Tick
 
 	const APawn* const Pawn = GetOwner<APawn>();
 	APlayerController* const PlayerController = Pawn != nullptr ? Pawn->GetController<APlayerController>() : nullptr;
-	if (LogData == nullptr || PlayerController == nullptr || !PlayerController->IsLocalController())
+	if (Species.IsEmpty() || PlayerController == nullptr || !PlayerController->IsLocalController())
 	{
 		return;
 	}
@@ -99,8 +103,8 @@ AActor* UPangeaCreatureLogComponent::FindWatchedCreature(const APlayerController
 		}
 
 		FVector2D ScreenPosition;
-		const FPangeaCreatureLogEntry* const Entry = LogData->FindEntry(*Creature);
-		if (Entry == nullptr || IsIdentified(*Entry) != bIdentified || !PlayerController.ProjectWorldLocationToScreen(Creature->GetActorLocation(), ScreenPosition, true))
+		const UPangeaCreatureDefinition* const Entry = FindEntry(Creature);
+		if (Entry == nullptr || IsIdentified(Entry) != bIdentified || !PlayerController.ProjectWorldLocationToScreen(Creature->GetActorLocation(), ScreenPosition, true))
 		{
 			continue;
 		}
@@ -164,9 +168,9 @@ void UPangeaCreatureLogComponent::UpdateStats(APlayerController& PlayerControlle
 
 FText UPangeaCreatureLogComponent::GetCreatureStatsText(const AActor* Creature) const
 {
-	const FPangeaCreatureLogEntry* const Entry = LogData != nullptr && IsValid(Creature) ? LogData->FindEntry(*Creature) : nullptr;
+	const UPangeaCreatureDefinition* const Entry = FindEntry(Creature);
 	const UACFGASStatisticsComponent* const Statistics =
-		Entry != nullptr && IsIdentified(*Entry) ? Creature->FindComponentByClass<UACFGASStatisticsComponent>() : nullptr;
+		Entry != nullptr && IsIdentified(Entry) ? Creature->FindComponentByClass<UACFGASStatisticsComponent>() : nullptr;
 	if (Statistics == nullptr)
 	{
 		return FText::GetEmpty();
@@ -177,7 +181,7 @@ FText UPangeaCreatureLogComponent::GetCreatureStatsText(const AActor* Creature) 
 	const FGameplayTag EnduranceTag = FGameplayTag::RequestGameplayTag(TEXT("RPG.PrimaryAttributes.Endurance"));
 
 	return FText::Format(NSLOCTEXT("PangeaCreatureLog", "Stats", "{0}\nLevel {5}\nHealth {1} / {2}\nStrength {3}\nEndurance {4}"),
-		Entry->Name,
+		Entry->ChatacterName,
 		FMath::RoundToInt(Statistics->GetCurrentValueForStatitstic(HealthTag)),
 		FMath::RoundToInt(Statistics->GetMaxValueForStatitstic(HealthTag)),
 		FMath::RoundToInt(Statistics->GetCurrentPrimaryAttributeValue(StrengthTag)),
@@ -187,25 +191,48 @@ FText UPangeaCreatureLogComponent::GetCreatureStatsText(const AActor* Creature) 
 
 bool UPangeaCreatureLogComponent::IdentifyCreature(const AActor* Creature)
 {
-	const FPangeaCreatureLogEntry* const Entry = LogData != nullptr && IsValid(Creature) ? LogData->FindEntry(*Creature) : nullptr;
+	const UPangeaCreatureDefinition* const Entry = FindEntry(Creature);
+	const UPangeaCreatureLogFragment* const Text = Entry != nullptr ? Entry->GetFragment<UPangeaCreatureLogFragment>() : nullptr;
 	UPangeaWorldStateSubsystem* const WorldState = UPangeaWorldStateSubsystem::Get(this);
-	if (!GetOwner()->HasAuthority() || WorldState == nullptr || Entry == nullptr || !Entry->IdentifiedFlag.IsValid() || IsIdentified(*Entry))
+	if (!GetOwner()->HasAuthority() || WorldState == nullptr || Text == nullptr || !Text->IdentifiedFlag.IsValid() || IsIdentified(Entry))
 	{
 		return false;
 	}
 
-	WorldState->SetValue(Entry->IdentifiedFlag, 1);
+	WorldState->SetValue(Text->IdentifiedFlag, 1);
 	UPangeaProgressionLibrary::AwardExperience(
-		GetOwner(), Entry->Experience, FText::Format(NSLOCTEXT("PangeaCreatureLog", "Identified", "{0} identified"), Entry->Name));
-	OnCreatureIdentified.Broadcast(Entry->Name);
+		GetOwner(), Text->Experience, FText::Format(NSLOCTEXT("PangeaCreatureLog", "Identified", "{0} identified"), Entry->ChatacterName));
+	UPangeaTrackingLibrary::PracticeTracking(GetOwner(), GetDefault<UPangeaHuntingSettings>()->LogEntryDeeds);
+	OnCreatureIdentified.Broadcast(Entry->ChatacterName);
 
 	return true;
 }
 
-bool UPangeaCreatureLogComponent::IsIdentified(const FPangeaCreatureLogEntry& Entry) const
+bool UPangeaCreatureLogComponent::IsIdentified(const UPangeaCreatureDefinition* Definition) const
 {
+	const UPangeaCreatureLogFragment* const Text = Definition != nullptr ? Definition->GetFragment<UPangeaCreatureLogFragment>() : nullptr;
 	const UPangeaWorldStateSubsystem* const WorldState = UPangeaWorldStateSubsystem::Get(this);
-	return WorldState != nullptr && WorldState->IsSet(Entry.IdentifiedFlag);
+	return Text != nullptr && WorldState != nullptr && WorldState->IsSet(Text->IdentifiedFlag);
+}
+
+const UPangeaCreatureDefinition* UPangeaCreatureLogComponent::FindEntry(const AActor* Creature) const
+{
+	if (!IsValid(Creature) || !Creature->GetClass()->ImplementsInterface(UPDDefinitionProviderInterface::StaticClass()))
+	{
+		return nullptr;
+	}
+
+	const UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(Creature);
+	if (Definition == nullptr)
+	{
+		return nullptr;
+	}
+
+	// The young have a definition of their own but share the species.
+	const TObjectPtr<UPangeaCreatureDefinition>* const Entry = Species.FindByPredicate(
+		[Definition](const UPangeaCreatureDefinition* const Candidate) { return Candidate != nullptr && Candidate->SpeciesId == Definition->SpeciesId; });
+
+	return Entry != nullptr ? Entry->Get() : nullptr;
 }
 
 void UPangeaCreatureLogComponent::Server_IdentifyCreature_Implementation(AActor* Creature)

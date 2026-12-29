@@ -125,7 +125,7 @@ struct FMiningMultiplayerProbe
 	explicit FMiningMultiplayerProbe(FAutomationTestBase& InTest, bool bInProjectPlayers = false)
 		: Test(InTest)
 		, Settings(DuplicateObject<ULevelEditorPlaySettings>(GetDefault<ULevelEditorPlaySettings>(), GetTransientPackage()))
-		, TeamConfig(LoadObject<UACFTeamsConfigDataAsset>(nullptr, TEXT("/Game/_Game/DA_PangeaTeamConfig.DA_PangeaTeamConfig")))
+		, TeamConfig(LoadObject<UACFTeamsConfigDataAsset>(nullptr, TEXT("/Game/_Game/Core/DA_PangeaTeamConfig.DA_PangeaTeamConfig")))
 	{
 		bProjectPlayers = bInProjectPlayers;
 		Settings->SetPlayNetMode(PIE_ListenServer);
@@ -678,13 +678,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FMiningMultiplayerPIEAcceptanceTest::RunTest(const FString& Parameters)
 {
 	// Fail before launching PIE instead of allowing GetReplicatedProperty to fatal
-	// on known scene-wide replication-contract regressions (including hunting).
-	const UClass* EmitterClass = LoadClass<UActorComponent>(nullptr, TEXT("/Script/GF_PangeaHuntingSystemRuntime.PangeaTrackEmitterComponent"));
-	const FProperty* HuntConfig = EmitterClass ? FindFProperty<FProperty>(EmitterClass, TEXT("HuntSpeciesConfig")) : nullptr;
+	// on known scene-wide replication-contract regressions.
 	const FProperty* Established = FindFProperty<FProperty>(AMiningDiscoveryNodeActor::StaticClass(), TEXT("EstablishedSite"));
 
-	if (!TestTrue(TEXT("Rebuilt hunting config is tagged for replication before network PIE"), HuntConfig && HuntConfig->HasAnyPropertyFlags(CPF_Net))
-		|| !TestTrue(
+	if (!TestTrue(
 			TEXT("Rebuilt discovery reference is tagged for replication before network PIE"), Established && Established->HasAnyPropertyFlags(CPF_Net)))
 	{
 		return false;

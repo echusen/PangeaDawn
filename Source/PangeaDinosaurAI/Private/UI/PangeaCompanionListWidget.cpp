@@ -15,6 +15,7 @@
 #include "ACFGASStatisticsComponent.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/PangeaCompanionCommandComponent.h"
+#include "Definitions/PangeaCreatureDefinition.h"
 
 void UPangeaCompanionListWidget::NativeOnInitialized()
 {
@@ -57,7 +58,12 @@ void UPangeaCompanionListWidget::Refresh()
 	const APlayerController* const Player = GetOwningPlayer();
 	const UPangeaCompanionCommandComponent* const Commander =
 		Player != nullptr ? Player->FindComponentByClass<UPangeaCompanionCommandComponent>() : nullptr;
-	const TArray<APDDinosaurBase*> Creatures = Commander != nullptr ? Commander->GetCompanions() : TArray<APDDinosaurBase*>();
+	TArray<APDDinosaurBase*> Creatures;
+	if (Commander != nullptr)
+	{
+		Creatures = Commander->GetCompanions();
+		Creatures.Append(Commander->GetPackedCompanions());
+	}
 
 	// Opacity instead of visibility: a hidden widget stops ticking and could never show itself again.
 	SetRenderOpacity(Creatures.IsEmpty() ? 0.0f : 1.0f);
@@ -90,7 +96,9 @@ void UPangeaCompanionListWidget::AddRow()
 
 	UHorizontalBox* const Line = WidgetTree->ConstructWidget<UHorizontalBox>();
 	Line->AddChildToHorizontalBox(Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	Line->AddChildToHorizontalBox(Activity)->SetVerticalAlignment(VAlign_Center);
+	UHorizontalBoxSlot* const ActivitySlot = Line->AddChildToHorizontalBox(Activity);
+	ActivitySlot->SetVerticalAlignment(VAlign_Center);
+	ActivitySlot->SetPadding(FMargin(12.0f, 0.0f, 0.0f, 0.0f));
 
 	UProgressBar* const Health = WidgetTree->ConstructWidget<UProgressBar>();
 	USizeBox* const HealthSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -127,7 +135,13 @@ void UPangeaCompanionListWidget::UpdateRow(
 	Row.Name->SetText(FText::Format(NSLOCTEXT("PangeaCompanions", "NameAndLevel", "{0}  Lv {1}"),
 		Creature.GetCharacterName(),
 		FText::AsNumber(Creature.GetLevelingComponent()->GetCurrentLevel())));
-	Row.Activity->SetText(Commander.GetActivityText(&Creature));
+
+	const UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(&Creature);
+	const bool bHelps = Definition != nullptr && !Definition->CompanionEffectText.IsEmpty() && Commander.IsHelping(&Creature);
+	Row.Activity->SetText(bHelps ? FText::Format(NSLOCTEXT("PangeaCompanions", "ActivityAndBonus", "{0}, {1}"),
+									   Commander.GetActivityText(&Creature),
+									   Definition->CompanionEffectText)
+								 : Commander.GetActivityText(&Creature));
 
 	const float LowHealth = 0.3f;
 	Row.Health->SetPercent(HealthShare);

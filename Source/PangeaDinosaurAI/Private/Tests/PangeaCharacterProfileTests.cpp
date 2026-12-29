@@ -2,7 +2,6 @@
 #include "Components/PangeaCharacterInitializerComponent.h"
 #include "Components/PangeaGASStatisticsComponent.h"
 #include "Data/ACFCharacterDataAsset.h"
-#include "Definitions/PangeaACFProfileFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
@@ -22,16 +21,13 @@ struct FProfileFixture
 	UPangeaCharacterInitializerComponent* Initializer = Dinosaur
 		? Cast<UPangeaCharacterInitializerComponent>(Dinosaur->GetInitializerComponent()) : nullptr;
 	UPangeaCreatureDefinition* Definition = NewObject<UPangeaCreatureDefinition>();
-	UACFCharacterDataAsset* DefaultProfile = NewObject<UACFCharacterDataAsset>(Definition);
 
 	FProfileFixture()
 	{
 		Definition->SpeciesId = TEXT("ProfileTest");
 		Definition->CreatureClass = APDDinosaurBase::StaticClass();
-		DefaultProfile->MeshComponents.Reset();
-		UPangeaACFProfileFragment* Fragment = NewObject<UPangeaACFProfileFragment>(Definition);
-		Fragment->CharacterProfile = DefaultProfile;
-		Definition->Fragments.Add(Fragment);
+		Definition->Team = FGameplayTag::RequestGameplayTag(TEXT("Teams.Dinosaurs"));
+		Definition->MeshComponents.Reset();
 		if (Dinosaur)
 			if (FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(Dinosaur->GetClass(), TEXT("CreatureDefinition")))
 				Property->SetObjectPropertyValue_InContainer(Dinosaur, Definition);
@@ -62,7 +58,7 @@ bool FPangeaProfileSelectionTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Statistics retain the save-record lookup name"), Statistics->GetFName(), FName(TEXT("Statistic Component")));
 	FProfileFixture Fixture;
 	if (!TestNotNull(TEXT("Fixture initializer"), Fixture.Initializer)) return false;
-	TestTrue(TEXT("Definition supplies the default"), Fixture.Initializer->GetEffectiveCharacterProfile() == Fixture.DefaultProfile);
+	TestTrue(TEXT("Definition supplies the default"), Fixture.Initializer->GetEffectiveCharacterProfile() == Fixture.Definition);
 	TestTrue(TEXT("Default provenance"), Fixture.Initializer->GetCharacterProfileSource() == EPangeaCharacterProfileSource::DefinitionDefault);
 	TestNull(TEXT("Queries do not write the auto-init slot"), Fixture.Initializer->GetAutoInitDataAsset());
 	TestNull(TEXT("Queries do not initialize or mutate applied profile"), Fixture.Initializer->GetCharacterDataAsset());
@@ -75,6 +71,11 @@ bool FPangeaProfileSelectionTest::RunTest(const FString& Parameters)
 	UACFCharacterDataAsset* Applied = NewObject<UACFCharacterDataAsset>(Fixture.Definition);
 	if (!TestTrue(TEXT("Configure applied/spawner input"), Fixture.SetInitializerInput(TEXT("CharacterDataAsset"), Applied))) return false;
 	TestTrue(TEXT("Applied override beats both auto-init and definition"), Fixture.Initializer->GetEffectiveCharacterProfile() == Applied);
+	TestTrue(TEXT("A plain ACF profile leaves the creature definition alone"), Fixture.Dinosaur->GetCreatureDefinition_Implementation() == Fixture.Definition);
+
+	UPangeaCreatureDefinition* Spawned = NewObject<UPangeaCreatureDefinition>(Fixture.Definition);
+	if (!TestTrue(TEXT("Configure a definition from a spawner"), Fixture.SetInitializerInput(TEXT("CharacterDataAsset"), Spawned))) return false;
+	TestTrue(TEXT("A definition applied by a spawner becomes the creature definition"), Fixture.Dinosaur->GetCreatureDefinition_Implementation() == Spawned);
 	return !HasAnyErrors();
 }
 
@@ -87,32 +88,30 @@ bool FPangeaProfileLifecycleTest::RunTest(const FString& Parameters)
 	// Dispatch the public component lifecycle through UActorComponent. No BeginPlay,
 	// stat initialization or ability grant is requested by the adapter itself.
 	static_cast<UActorComponent*>(Fixture.Initializer)->InitializeComponent();
-	TestTrue(TEXT("Default is supplied before ACF appearance initialization"), Fixture.Initializer->GetAutoInitDataAsset() == Fixture.DefaultProfile);
-	TestTrue(TEXT("ACF InitializeComponent sees the selected profile"), Fixture.Initializer->GetCharacterDataAsset() == Fixture.DefaultProfile);
+	TestTrue(TEXT("Default is supplied before ACF appearance initialization"), Fixture.Initializer->GetAutoInitDataAsset() == Fixture.Definition);
+	TestTrue(TEXT("ACF InitializeComponent sees the selected profile"), Fixture.Initializer->GetCharacterDataAsset() == Fixture.Definition);
 	TestTrue(TEXT("Selecting the default does not masquerade as an explicit override"), Fixture.Initializer->GetCharacterProfileSource() == EPangeaCharacterProfileSource::DefinitionDefault);
 	TestFalse(TEXT("Appearance preparation alone is not gameplay readiness"), Fixture.Initializer->IsCharacterProfileInitialized());
 	// Tests only observation of ACF's completion signal; not a full GAS/save round trip.
-	Fixture.Initializer->OnInitializationCompleted.Broadcast(Fixture.DefaultProfile);
+	Fixture.Initializer->OnInitializationCompleted.Broadcast(Fixture.Definition);
 	TestTrue(TEXT("Adapter observes the existing completion signal"), Fixture.Initializer->IsCharacterProfileInitialized());
-	TestTrue(TEXT("Repeated read-only queries preserve the selection"), Fixture.Initializer->GetEffectiveCharacterProfile() == Fixture.DefaultProfile);
+	TestTrue(TEXT("Repeated read-only queries preserve the selection"), Fixture.Initializer->GetEffectiveCharacterProfile() == Fixture.Definition);
 	return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaProfileAmbiguityTest, "Pangea.ACF.Profile.RejectsAmbiguousDefaults",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaProfileUnconfiguredTest, "Pangea.ACF.Profile.DefinitionWithoutTeamIsUnconfigured",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FPangeaProfileAmbiguityTest::RunTest(const FString& Parameters)
+bool FPangeaProfileUnconfiguredTest::RunTest(const FString& Parameters)
 {
 	FProfileFixture Fixture;
 	if (!TestNotNull(TEXT("Fixture initializer"), Fixture.Initializer)) return false;
-	Fixture.Definition->Fragments.Add(NewObject<UPangeaACFProfileFragment>(Fixture.Definition));
-	TestNull(TEXT("Multiple profile fragments never choose an arbitrary default"), Fixture.Initializer->GetEffectiveCharacterProfile());
-	TestTrue(TEXT("Ambiguous source is unconfigured"), Fixture.Initializer->GetCharacterProfileSource() == EPangeaCharacterProfileSource::Unconfigured);
-	Fixture.Definition->Fragments.Reset();
-	TestNull(TEXT("Unmigrated definitions remain unconfigured"), Fixture.Initializer->GetEffectiveCharacterProfile());
+	Fixture.Definition->Team = FGameplayTag();
+	TestNull(TEXT("A definition without a team is not applied as ACF profile"), Fixture.Initializer->GetEffectiveCharacterProfile());
+	TestTrue(TEXT("Its source is unconfigured"), Fixture.Initializer->GetCharacterProfileSource() == EPangeaCharacterProfileSource::Unconfigured);
 	return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaProfileValidationTest, "Pangea.ACF.Profile.ValidatesDefinitionsAndProfileReferences",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaProfileValidationTest, "Pangea.ACF.Profile.ValidatesDefinitions",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FPangeaProfileValidationTest::RunTest(const FString& Parameters)
 {
@@ -122,29 +121,19 @@ bool FPangeaProfileValidationTest::RunTest(const FString& Parameters)
 	Definition->SpeciesId = TEXT("ValidationTest");
 	Definition->CreatureClass = APDDinosaurBase::StaticClass();
 	FDataValidationContext LegacyContext;
-	TestTrue(TEXT("Legacy definitions do not require an ACF fragment"), Definition->IsDataValid(LegacyContext) == EDataValidationResult::Valid);
+	TestTrue(TEXT("A definition may only identify the species"), Definition->IsDataValid(LegacyContext) == EDataValidationResult::Valid);
 
-	UPangeaACFProfileFragment* Fragment = NewObject<UPangeaACFProfileFragment>(Definition);
-	Definition->Fragments.Add(Fragment);
-	FDataValidationContext MissingProfileContext;
-	TestTrue(TEXT("Present but unassigned profile fragment is invalid"), Definition->IsDataValid(MissingProfileContext) == EDataValidationResult::Invalid);
-	Fragment->CharacterProfile = NewObject<UACFCharacterDataAsset>(Definition);
-	FDataValidationContext MissingTeamContext;
-	TestTrue(TEXT("Profile requires an explicit valid team"), Definition->IsDataValid(MissingTeamContext) == EDataValidationResult::Invalid);
-	Fragment->CharacterProfile->Team = FGameplayTag::RequestGameplayTag(TEXT("Teams.Dinosaurs"));
+	Definition->Team = FGameplayTag::RequestGameplayTag(TEXT("Teams.Dinosaurs"));
 	FDataValidationContext ValidContext;
-	TestTrue(TEXT("Profile can intentionally use the shared Blueprint's StartingEffects"), Definition->IsDataValid(ValidContext) == EDataValidationResult::Valid);
-	Fragment->CharacterProfile->CapsuleRadius = 0.f;
+	TestTrue(TEXT("Attributes can come from the Blueprint's StartingEffects"), Definition->IsDataValid(ValidContext) == EDataValidationResult::Valid);
+	Definition->CapsuleRadius = 0.f;
 	FDataValidationContext InvalidCapsuleContext;
 	TestTrue(TEXT("Zero-radius capsule is invalid"), Definition->IsDataValid(InvalidCapsuleContext) == EDataValidationResult::Invalid);
-	Fragment->CharacterProfile->CapsuleRadius = 34.f;
-	Fragment->CharacterProfile->CharacterRow.RowName = TEXT("MissingTable");
+	Definition->CapsuleRadius = 34.f;
+	Definition->CharacterRow.RowName = TEXT("MissingTable");
 	FDataValidationContext BrokenRowContext;
 	TestTrue(TEXT("Dangling row name is invalid"), Definition->IsDataValid(BrokenRowContext) == EDataValidationResult::Invalid);
-	Fragment->CharacterProfile->CharacterRow.RowName = NAME_None;
-	Definition->Fragments.Add(NewObject<UPangeaACFProfileFragment>(Definition));
-	FDataValidationContext DuplicateContext;
-	TestTrue(TEXT("Duplicate profile fragments are invalid"), Definition->IsDataValid(DuplicateContext) == EDataValidationResult::Invalid);
+	Definition->CharacterRow.RowName = NAME_None;
 	Definition->Fragments.Reset();
 	Definition->Fragments.Add(nullptr);
 	FDataValidationContext NullContext;

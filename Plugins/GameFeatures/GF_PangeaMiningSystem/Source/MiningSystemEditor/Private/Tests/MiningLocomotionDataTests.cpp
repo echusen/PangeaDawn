@@ -8,7 +8,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMiningLocomotionDataTest, "Pangea.ACF.Mining.WalkBlendspaceCoverage", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FMiningLocomotionDataTest::RunTest(const FString& Parameters)
 {
-	UBlendSpace* const Blend = LoadObject<UBlendSpace>(nullptr, TEXT("/Game/Yarin/BS_Pangea_MiningLocomotion.BS_Pangea_MiningLocomotion"));
+	UBlendSpace* const Blend = LoadObject<UBlendSpace>(nullptr, TEXT("/Game/_Game/MiningSystem/Animations/BS_Pangea_MiningLocomotion.BS_Pangea_MiningLocomotion"));
 	if (!TestNotNull(TEXT("Project-owned mining locomotion"), Blend))
 	{
 		return false;

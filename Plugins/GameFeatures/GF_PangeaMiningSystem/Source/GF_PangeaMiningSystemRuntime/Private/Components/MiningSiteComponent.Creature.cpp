@@ -34,13 +34,12 @@ TArray<APDDinosaurBase*> UMiningSiteComponent::GetAssignableCreatures() const
 {
 	TArray<APDDinosaurBase*> Result;
 	const AActor* const Owner = GetOwner();
-	if (Owner == nullptr || GetWorld() == nullptr)
+	if (Owner == nullptr || GetWorld() == nullptr || SiteDefinition == nullptr)
 	{
 		return Result;
 	}
 
-	// Near enough to walk to the site.
-	const double Range = 6000.0;
+	const double Range = SiteDefinition->CreatureAssignRange;
 	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
 	{
 		if (Creature->IsTamed() && Creature->IsAlive() && !Creature->IsPlayerControlled() && !Creature->IsAtWork()

@@ -8,19 +8,16 @@
 #include "Actors/PangeaHuntClueActor.h"
 #include "ARSFunctionLibrary.h"
 #include "Components/ACFCharacterMovementComponent.h"
-#include "DataAssets/HuntSpeciesConfig.h"
+#include "Data/ACFCharacterInitializerComponent.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Definitions/PangeaHuntingFragment.h"
 #include "Interfaces/PDDefinitionProviderInterface.h"
 #include "Progression/PangeaProgressionLibrary.h"
+#include "Settings/PangeaHuntingSettings.h"
+#include "Skill/PangeaTrackingLibrary.h"
 
 namespace PangeaHuntingDefaults
 {
-static constexpr float MinDistanceBetweenTracks = 150.f;
-static constexpr float MinSpeedToLeaveTracks = 50.f;
-static constexpr float TrackLifetime = 120.f;
-static constexpr int32 MaxTrackPoints = 32;
-static constexpr float RevealRadius = 2500.f;
 static constexpr float TrackZOffset = 5.f;
 } // namespace PangeaHuntingDefaults
 
@@ -39,11 +36,13 @@ void UPangeaTrackEmitterComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	ResolveConfigFromDefinition();
+	ResolveHuntingRules(nullptr);
 
-	if (HuntSpeciesConfig != nullptr)
+	// ACF gives a client its definition later, and an ACF spawner can replace it after the creature was spawned.
+	UACFCharacterInitializerComponent* const Initializer = GetOwner() != nullptr ? GetOwner()->FindComponentByClass<UACFCharacterInitializerComponent>() : nullptr;
+	if (Initializer != nullptr)
 	{
-		bEnableDebugMessages = HuntSpeciesConfig->bEnableDebugMessages;
+		Initializer->OnInitializationCompleted.AddUniqueDynamic(this, &UPangeaTrackEmitterComponent::ResolveHuntingRules);
 	}
 
 	LastTrackLocation = GetOwner() != nullptr ? GetOwner()->GetActorLocation() : FVector::ZeroVector;
@@ -55,7 +54,7 @@ void UPangeaTrackEmitterComponent::BeginPlay()
 
 	PrintDebugMessage(FString::Printf(TEXT("Track emitter ready on %s. Config=%s"),
 						  *GetNameSafe(GetOwner()),
-						  HuntSpeciesConfig != nullptr ? *GetNameSafe(HuntSpeciesConfig) : TEXT("FallbackDefaults")),
+						  HuntingRules != nullptr ? *GetNameSafe(HuntingRules) : TEXT("FallbackDefaults")),
 		FColor::Yellow,
 		true);
 
@@ -81,7 +80,7 @@ void UPangeaTrackEmitterComponent::TickComponent(float DeltaTime, ELevelTick Tic
 		return;
 	}
 
-	if (HuntSpeciesConfig != nullptr && !HuntSpeciesConfig->bLeavesTracks)
+	if (HuntingRules != nullptr && !HuntingRules->bLeavesTracks)
 	{
 		return;
 	}
@@ -113,7 +112,7 @@ void UPangeaTrackEmitterComponent::TickComponent(float DeltaTime, ELevelTick Tic
 		LastSpecialClueTime = CurrentTimeSeconds;
 	}
 
-	const int32 MaxTrackPoints = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MaxTrackPoints : GetDefaultMaxTrackPoints();
+	const int32 MaxTrackPoints = HuntingRules != nullptr ? HuntingRules->MaxTrackPoints : GetDefaultMaxTrackPoints();
 	if (TrackPoints.Num() > MaxTrackPoints)
 	{
 		const int32 ExcessTrackCount = TrackPoints.Num() - MaxTrackPoints;
@@ -143,7 +142,6 @@ void UPangeaTrackEmitterComponent::GetLifetimeReplicatedProps(TArray<FLifetimePr
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(UPangeaTrackEmitterComponent, HuntSpeciesConfig);
 	DOREPLIFETIME(UPangeaTrackEmitterComponent, TrackPoints);
 	DOREPLIFETIME(UPangeaTrackEmitterComponent, bTrackSetIdentified);
 	DOREPLIFETIME(UPangeaTrackEmitterComponent, bFootprintsIdentified);
@@ -156,7 +154,7 @@ void UPangeaTrackEmitterComponent::GetLifetimeReplicatedProps(TArray<FLifetimePr
 
 float UPangeaTrackEmitterComponent::GetRevealRadius() const
 {
-	return HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->RevealRadius : GetDefaultRevealRadius();
+	return HuntingRules != nullptr ? HuntingRules->RevealRadius : GetDefaultRevealRadius();
 }
 
 bool UPangeaTrackEmitterComponent::IsClueTypeIdentified(const EHuntClueType ClueType) const
@@ -241,8 +239,9 @@ void UPangeaTrackEmitterComponent::MarkClueTypeIdentified(const EHuntClueType Cl
 
 	bTrackSetIdentified = bFootprintsIdentified || bBloodIdentified || bBrokenFoliageIdentified || bEatenFoodIdentified || bDroppingsIdentified;
 
-	const int32 TrackingExperience = 15;
-	UPangeaProgressionLibrary::AwardExperience(Identifier, TrackingExperience, NSLOCTEXT("PangeaHunting", "Tracking", "Tracking"));
+	UPangeaProgressionLibrary::AwardExperience(
+		Identifier, GetDefault<UPangeaHuntingSettings>()->IdentifyExperience, NSLOCTEXT("PangeaHunting", "Tracking", "Tracking"));
+	UPangeaTrackingLibrary::PracticeTracking(Identifier);
 
 	if (bPrimaryChanged)
 	{
@@ -298,27 +297,27 @@ bool UPangeaTrackEmitterComponent::IsHiddenUntilRevealed() const
 
 float UPangeaTrackEmitterComponent::GetDefaultMinDistanceBetweenTracks()
 {
-	return PangeaHuntingDefaults::MinDistanceBetweenTracks;
+	return GetDefault<UPangeaHuntingSettings>()->TrackDistance;
 }
 
 float UPangeaTrackEmitterComponent::GetDefaultMinSpeedToLeaveTracks()
 {
-	return PangeaHuntingDefaults::MinSpeedToLeaveTracks;
+	return GetDefault<UPangeaHuntingSettings>()->TrackSpeed;
 }
 
 float UPangeaTrackEmitterComponent::GetDefaultTrackLifetime()
 {
-	return PangeaHuntingDefaults::TrackLifetime;
+	return GetDefault<UPangeaHuntingSettings>()->TrackSeconds;
 }
 
 int32 UPangeaTrackEmitterComponent::GetDefaultMaxTrackPoints()
 {
-	return PangeaHuntingDefaults::MaxTrackPoints;
+	return GetDefault<UPangeaHuntingSettings>()->MaxTracks;
 }
 
 float UPangeaTrackEmitterComponent::GetDefaultRevealRadius()
 {
-	return PangeaHuntingDefaults::RevealRadius;
+	return GetDefault<UPangeaHuntingSettings>()->TrackRevealRange;
 }
 
 float UPangeaTrackEmitterComponent::GetDefaultTrackZOffset()
@@ -366,28 +365,19 @@ void UPangeaTrackEmitterComponent::OnRep_TrackIdentificationState()
 	}
 }
 
-void UPangeaTrackEmitterComponent::ResolveConfigFromDefinition()
+void UPangeaTrackEmitterComponent::ResolveHuntingRules(UACFCharacterDataAsset* CharacterData)
 {
-	if (HuntSpeciesConfig != nullptr)
-	{
-		return;
-	}
-
-	AActor* const Owner = GetOwner();
+	const AActor* const Owner = GetOwner();
 	if (Owner == nullptr || !Owner->GetClass()->ImplementsInterface(UPDDefinitionProviderInterface::StaticClass()))
 	{
 		return;
 	}
 
-	UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(Owner);
-	if (Definition == nullptr)
+	const UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(Owner);
+	HuntingRules = Definition != nullptr ? Definition->GetFragment<UPangeaHuntingFragment>() : nullptr;
+	if (HuntingRules != nullptr)
 	{
-		return;
-	}
-
-	if (const UPangeaHuntingFragment* HuntingFragment = Definition->GetFragment<UPangeaHuntingFragment>())
-	{
-		HuntSpeciesConfig = HuntingFragment->HuntSpeciesConfig;
+		bEnableDebugMessages = HuntingRules->bEnableDebugMessages;
 	}
 }
 
@@ -404,8 +394,8 @@ void UPangeaTrackEmitterComponent::RemoveExpiredTracks(const float CurrentTimeSe
 
 bool UPangeaTrackEmitterComponent::ShouldEmitTrack(const FVector& CurrentLocation, const float CurrentSpeed) const
 {
-	const float MinSpeedToLeaveTracks = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MinSpeedToLeaveTracks : GetDefaultMinSpeedToLeaveTracks();
-	const float MinDistanceBetweenTracks = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MinDistanceBetweenTracks : GetDefaultMinDistanceBetweenTracks();
+	const float MinSpeedToLeaveTracks = HuntingRules != nullptr ? HuntingRules->MinSpeedToLeaveTracks : GetDefaultMinSpeedToLeaveTracks();
+	const float MinDistanceBetweenTracks = HuntingRules != nullptr ? HuntingRules->MinDistanceBetweenTracks : GetDefaultMinDistanceBetweenTracks();
 
 	if (CurrentSpeed < MinSpeedToLeaveTracks)
 	{
@@ -425,7 +415,7 @@ FHuntTrackPoint UPangeaTrackEmitterComponent::BuildTrackPoint(const float Curren
 		return TrackPoint;
 	}
 
-	const float TrackZOffset = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->TrackZOffset : GetDefaultTrackZOffset();
+	const float TrackZOffset = HuntingRules != nullptr ? HuntingRules->TrackZOffset : GetDefaultTrackZOffset();
 	const FVector OwnerLocation = Owner->GetActorLocation();
 	const FVector OwnerForward = Owner->GetActorForwardVector();
 
@@ -464,7 +454,7 @@ FHuntTrackPoint UPangeaTrackEmitterComponent::BuildTrackPoint(const float Curren
 				}
 
 				const FVector ProjectedRight = FVector::VectorPlaneProject(Owner->GetActorRightVector(), GroundNormal).GetSafeNormal();
-				const float FootOffset = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->FootLateralOffset : 28.f;
+				const float FootOffset = HuntingRules != nullptr ? HuntingRules->FootLateralOffset : 28.f;
 				const FVector FootLateralOffset = ProjectedRight * (bNextTrackIsLeft ? -FootOffset : FootOffset);
 				TrackPoint.Location = GroundInfo.GroundHitResult.ImpactPoint + FootLateralOffset + (GroundNormal * TrackZOffset);
 				TrackPoint.Rotation = FRotationMatrix::MakeFromXZ(ProjectedForward, GroundNormal).Rotator();
@@ -493,7 +483,7 @@ FHuntTrackPoint UPangeaTrackEmitterComponent::BuildTrackPoint(const float Curren
 				}
 
 				const FVector ProjectedRight = FVector::VectorPlaneProject(Owner->GetActorRightVector(), GroundNormal).GetSafeNormal();
-				const float FootOffset = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->FootLateralOffset : 28.f;
+				const float FootOffset = HuntingRules != nullptr ? HuntingRules->FootLateralOffset : 28.f;
 				const FVector FootLateralOffset = ProjectedRight * (bNextTrackIsLeft ? -FootOffset : FootOffset);
 				TrackPoint.Location = GroundHit.ImpactPoint + FootLateralOffset + (GroundNormal * TrackZOffset);
 				TrackPoint.Rotation = FRotationMatrix::MakeFromXZ(ProjectedForward, GroundNormal).Rotator();
@@ -506,9 +496,9 @@ FHuntTrackPoint UPangeaTrackEmitterComponent::BuildTrackPoint(const float Curren
 
 EHuntClueType UPangeaTrackEmitterComponent::DetermineClueType(const float CurrentTimeSeconds) const
 {
-	const float MinSpecialClueInterval = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MinSpecialClueInterval : 4.0f;
-	const float MaxSpecialClueInterval = HuntSpeciesConfig != nullptr && HuntSpeciesConfig->bUseRandomSpecialClueInterval
-		? FMath::Max(MinSpecialClueInterval, HuntSpeciesConfig->MaxSpecialClueInterval)
+	const float MinSpecialClueInterval = HuntingRules != nullptr ? HuntingRules->MinSpecialClueInterval : 4.0f;
+	const float MaxSpecialClueInterval = HuntingRules != nullptr && HuntingRules->bUseRandomSpecialClueInterval
+		? FMath::Max(MinSpecialClueInterval, HuntingRules->MaxSpecialClueInterval)
 		: MinSpecialClueInterval;
 	const float RequiredSpecialClueInterval =
 		MaxSpecialClueInterval > MinSpecialClueInterval ? FMath::FRandRange(MinSpecialClueInterval, MaxSpecialClueInterval) : MinSpecialClueInterval;
@@ -522,16 +512,16 @@ EHuntClueType UPangeaTrackEmitterComponent::DetermineClueType(const float Curren
 	const UACFGASStatisticsComponent* const StatisticsComponent =
 		GetOwner() != nullptr ? GetOwner()->FindComponentByClass<UACFGASStatisticsComponent>() : nullptr;
 
-	if (StatisticsComponent != nullptr && HuntSpeciesConfig != nullptr && HuntSpeciesConfig->bSpawnBloodClues)
+	if (StatisticsComponent != nullptr && HuntingRules != nullptr && HuntingRules->bSpawnBloodClues)
 	{
 		const float NormalizedHealth = StatisticsComponent->GetNormalizedValueForStatitstic(UARSFunctionLibrary::GetHealthTag());
-		if (NormalizedHealth > 0.f && NormalizedHealth <= HuntSpeciesConfig->BloodHealthThreshold)
+		if (NormalizedHealth > 0.f && NormalizedHealth <= HuntingRules->BloodHealthThreshold)
 		{
 			return EHuntClueType::Blood;
 		}
 	}
 
-	if (MovementComponent != nullptr && HuntSpeciesConfig != nullptr && HuntSpeciesConfig->bSpawnBrokenFoliageClues && MovementComponent->IsSprinting())
+	if (MovementComponent != nullptr && HuntingRules != nullptr && HuntingRules->bSpawnBrokenFoliageClues && MovementComponent->IsSprinting())
 	{
 		return EHuntClueType::BrokenFoliage;
 	}
@@ -579,8 +569,8 @@ void UPangeaTrackEmitterComponent::SpawnSpecialClueActor(const FHuntTrackPoint& 
 		return;
 	}
 
-	TSubclassOf<APangeaHuntClueActor> ClueActorClass = HuntSpeciesConfig != nullptr && HuntSpeciesConfig->SpecialClueActorClass
-		? HuntSpeciesConfig->SpecialClueActorClass
+	TSubclassOf<APangeaHuntClueActor> ClueActorClass = HuntingRules != nullptr && HuntingRules->SpecialClueActorClass
+		? HuntingRules->SpecialClueActorClass
 		: TSubclassOf<APangeaHuntClueActor>(APangeaHuntClueActor::StaticClass());
 
 	FActorSpawnParameters SpawnParameters;
@@ -593,17 +583,17 @@ void UPangeaTrackEmitterComponent::SpawnSpecialClueActor(const FHuntTrackPoint& 
 		SpawnedClues.RemoveAll([](const TWeakObjectPtr<APangeaHuntClueActor>& Clue) { return !Clue.IsValid(); });
 		SpawnedClues.Add(ClueActor);
 
-		if (TrackPoint.ClueType == EHuntClueType::Blood && HuntSpeciesConfig != nullptr)
+		if (TrackPoint.ClueType == EHuntClueType::Blood && HuntingRules != nullptr)
 		{
-			ClueActor->SetBloodDecalMaterial(HuntSpeciesConfig->BloodDecalMaterial.Get());
-			ClueActor->SetBloodDecalSize(HuntSpeciesConfig->BloodDecalSize);
-			ClueActor->SetInteractionRadius(HuntSpeciesConfig->BloodInteractionRadius);
+			ClueActor->SetBloodDecalMaterial(HuntingRules->BloodDecalMaterial.Get());
+			ClueActor->SetBloodDecalSize(HuntingRules->BloodDecalSize);
+			ClueActor->SetInteractionRadius(HuntingRules->BloodInteractionRadius);
 		}
-		else if (TrackPoint.ClueType == EHuntClueType::BrokenFoliage && HuntSpeciesConfig != nullptr)
+		else if (TrackPoint.ClueType == EHuntClueType::BrokenFoliage && HuntingRules != nullptr)
 		{
-			ClueActor->SetBrokenFoliageDecalMaterial(HuntSpeciesConfig->BrokenFoliageDecalMaterial.Get());
-			ClueActor->SetBrokenFoliageDecalSize(HuntSpeciesConfig->BrokenFoliageDecalSize);
-			ClueActor->SetInteractionRadius(HuntSpeciesConfig->BrokenFoliageInteractionRadius);
+			ClueActor->SetBrokenFoliageDecalMaterial(HuntingRules->BrokenFoliageDecalMaterial.Get());
+			ClueActor->SetBrokenFoliageDecalSize(HuntingRules->BrokenFoliageDecalSize);
+			ClueActor->SetInteractionRadius(HuntingRules->BrokenFoliageInteractionRadius);
 		}
 		else if (const FHuntSpecialClueConfig* SpecialClueConfig = FindAdditionalClueConfig(TrackPoint.ClueType))
 		{
@@ -616,18 +606,18 @@ void UPangeaTrackEmitterComponent::SpawnSpecialClueActor(const FHuntTrackPoint& 
 
 const FHuntSpecialClueConfig* UPangeaTrackEmitterComponent::FindAdditionalClueConfig(const EHuntClueType ClueType) const
 {
-	if (HuntSpeciesConfig == nullptr)
+	if (HuntingRules == nullptr)
 	{
 		return nullptr;
 	}
 
-	return HuntSpeciesConfig->AdditionalSpecialClues.FindByPredicate(
+	return HuntingRules->AdditionalSpecialClues.FindByPredicate(
 		[ClueType](const FHuntSpecialClueConfig& ClueConfig) { return ClueConfig.ClueType == ClueType; });
 }
 
 float UPangeaTrackEmitterComponent::GetTrackLifetimeForClueType(const EHuntClueType ClueType) const
 {
-	if (HuntSpeciesConfig == nullptr)
+	if (HuntingRules == nullptr)
 	{
 		return GetDefaultTrackLifetime();
 	}
@@ -635,29 +625,29 @@ float UPangeaTrackEmitterComponent::GetTrackLifetimeForClueType(const EHuntClueT
 	switch (ClueType)
 	{
 		case EHuntClueType::Blood:
-			return HuntSpeciesConfig->BloodClueLifetime;
+			return HuntingRules->BloodClueLifetime;
 		case EHuntClueType::BrokenFoliage:
-			return HuntSpeciesConfig->BrokenFoliageClueLifetime;
+			return HuntingRules->BrokenFoliageClueLifetime;
 		case EHuntClueType::Footprint:
-			return HuntSpeciesConfig->TrackLifetime;
+			return HuntingRules->TrackLifetime;
 		default:
 			if (const FHuntSpecialClueConfig* ClueConfig = FindAdditionalClueConfig(ClueType))
 			{
 				return ClueConfig->Lifetime;
 			}
 
-			return HuntSpeciesConfig->TrackLifetime;
+			return HuntingRules->TrackLifetime;
 	}
 }
 
 EHuntClueType UPangeaTrackEmitterComponent::DetermineAdditionalClueType(const float CurrentTimeSeconds) const
 {
-	if (HuntSpeciesConfig == nullptr)
+	if (HuntingRules == nullptr)
 	{
 		return EHuntClueType::Footprint;
 	}
 
-	for (const FHuntSpecialClueConfig& ClueConfig : HuntSpeciesConfig->AdditionalSpecialClues)
+	for (const FHuntSpecialClueConfig& ClueConfig : HuntingRules->AdditionalSpecialClues)
 	{
 		if (!ClueConfig.bEnabled || ClueConfig.ClueType == EHuntClueType::Footprint || ClueConfig.ClueType == EHuntClueType::Blood
 			|| ClueConfig.ClueType == EHuntClueType::BrokenFoliage)
@@ -735,8 +725,8 @@ void UPangeaTrackEmitterComponent::DebugWhyTrackWasSkipped(const FVector& Curren
 
 	LastSkipDebugTime = CurrentTimeSeconds;
 
-	const float MinSpeedToLeaveTracks = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MinSpeedToLeaveTracks : GetDefaultMinSpeedToLeaveTracks();
-	const float MinDistanceBetweenTracks = HuntSpeciesConfig != nullptr ? HuntSpeciesConfig->MinDistanceBetweenTracks : GetDefaultMinDistanceBetweenTracks();
+	const float MinSpeedToLeaveTracks = HuntingRules != nullptr ? HuntingRules->MinSpeedToLeaveTracks : GetDefaultMinSpeedToLeaveTracks();
+	const float MinDistanceBetweenTracks = HuntingRules != nullptr ? HuntingRules->MinDistanceBetweenTracks : GetDefaultMinDistanceBetweenTracks();
 	const float DistanceSinceLastTrack = FVector::Dist2D(CurrentLocation, LastTrackLocation);
 
 	if (CurrentSpeed < MinSpeedToLeaveTracks)

@@ -144,8 +144,15 @@ void UPangeaQuestFocusComponent::UpdateFocus()
 		}
 	}
 
+	// A quest can end in one of several follow-ups (Taco or Meddylos). They are chained in the map, and the first one that runs counts.
+	FGameplayTag FollowUp = FollowUpQuests.FindRef(ProgressedQuest);
+	for (int32 Step = 0; Step < FollowUpQuests.Num() && FollowUp.IsValid() && !InProgressQuests.Contains(FollowUp); ++Step)
+	{
+		FollowUp = FollowUpQuests.FindRef(FollowUp);
+	}
+
 	const FGameplayTag TrackedQuest = QuestManager->GetCurrentlyTrackedQuestTag();
-	const FGameplayTag Focus = ChooseFocus(ProgressedQuest, FollowUpQuests.FindRef(ProgressedQuest), TrackedQuest, FocusHistory, InProgressQuests);
+	const FGameplayTag Focus = ChooseFocus(ProgressedQuest, FollowUp, TrackedQuest, FocusHistory, InProgressQuests);
 	if (!Focus.IsValid() || Focus == TrackedQuest)
 	{
 		return;

@@ -17,7 +17,7 @@ bool FMiningStationAnimationDataTest::RunTest(const FString& Parameters)
 
 	for (const TCHAR* Name : { TEXT("AS_Pangea_MiningStrike"), TEXT("AS_Pangea_MinerRetrieve"), TEXT("AS_Pangea_MinerDeposit") })
 	{
-		const FString Path = FString::Printf(TEXT("/Game/Yarin/%s.%s"), Name, Name);
+		const FString Path = FString::Printf(TEXT("/Game/_Game/MiningSystem/Animations/%s.%s"), Name, Name);
 		UAnimSequence* const Sequence = LoadObject<UAnimSequence>(nullptr, *Path);
 		if (!TestNotNull(Name, Sequence))
 		{
@@ -38,7 +38,7 @@ bool FMiningStationAnimationDataTest::RunTest(const FString& Parameters)
 	}
 
 	UMiningPresentationAgentComponent* const Agent = NewObject<UMiningPresentationAgentComponent>();
-	const UAnimSequence* const Strike = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Yarin/AS_Pangea_MiningStrike.AS_Pangea_MiningStrike"));
+	const UAnimSequence* const Strike = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/_Game/MiningSystem/Animations/AS_Pangea_MiningStrike.AS_Pangea_MiningStrike"));
 	if (TestNotNull(TEXT("Mining strike"), Strike))
 	{
 		TestNearlyEqual(TEXT("Duty waits for the full mining strike"),

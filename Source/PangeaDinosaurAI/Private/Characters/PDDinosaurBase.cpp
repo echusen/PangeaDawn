@@ -6,7 +6,9 @@
 #include "ACFGASStatisticsComponent.h"
 #include "ACFAIController.h"
 #include "Actors/ACFCharacter.h"
+#include "Components/ACFInteractionComponent.h"
 #include "Components/ACFQuadrupedMovementComponent.h"
+#include "Components/ACFRagdollComponent.h"
 #include "Components/ACFThreatManagerComponent.h"
 #include "ACMCollisionManagerComponent.h"
 #include "ACFVaultComponent.h"
@@ -23,12 +25,69 @@
 #include "Components/GameFrameworkComponentManager.h"
 #include "Components/PangeaCharacterInitializerComponent.h"
 #include "Components/PangeaGASStatisticsComponent.h"
+#include "Components/PangeaCompanionCommandComponent.h"
+#include "Settings/PangeaCompanionSettings.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "Navigation/CrowdFollowingComponent.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NavigationSystem.h"
 #include "UObject/UnrealType.h"
 #include "Net/UnrealNetwork.h"
 
+
+namespace PangeaDinosaurBase
+{
+/** Puts the creature on open ground near Place, where its body fits. Falls back to Place itself. */
+static void PlaceNear(APDDinosaurBase& Creature, const FVector& Place)
+{
+	const float Radius = GetDefault<UPangeaCompanionSettings>()->ReturnDistance;
+	const int32 MaxAttempts = 40;
+	const FVector ToCenter = FVector::UpVector * Creature.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	// The navmesh has closed pockets, for example inside stakes and tents. From a pocket no far point can be reached.
+	const float WayOutRadius = 3000.0f;
+	const float WayOutDistance = 1000.0f;
+
+	UNavigationSystemV1* const Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(Creature.GetWorld());
+	ANavigationData* const NavData = Navigation != nullptr ? Navigation->GetNavDataForProps(Creature.GetNavAgentPropertiesRef(), Place) : nullptr;
+	for (int32 Attempt = 0; NavData != nullptr && Attempt < MaxAttempts; ++Attempt)
+	{
+		FNavLocation Spot;
+		FNavLocation WayOut;
+		if (Navigation->GetRandomPointInNavigableRadius(Place, Radius, Spot, NavData)
+			&& Navigation->GetRandomReachablePointInRadius(Spot.Location, WayOutRadius, WayOut, NavData)
+			&& FVector::DistSquared2D(Spot.Location, WayOut.Location) > FMath::Square(WayOutDistance)
+			&& Creature.TeleportTo(Spot.Location + ToCenter, (Place - Spot.Location).GetSafeNormal2D().Rotation()))
+		{
+			return;
+		}
+	}
+
+	Creature.SetActorLocation(Place + ToCenter, false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+// ACF starts an attack only with the target in front, and a creature turns only while it walks. One that stops beside its
+// target would wait forever, so it steps toward the target until it faces it.
+static void StepTowardTarget(AACFCharacter& Creature)
+{
+	const AACFAIController* const AIController = Cast<AACFAIController>(Creature.GetController());
+	const AActor* const Target = AIController != nullptr ? AIController->GetTarget() : nullptr;
+	if (Target == nullptr || !Creature.IsAlive() || AIController->GetMoveStatus() != EPathFollowingStatus::Idle
+		|| Creature.GetActionsComponent()->IsPerformingAction())
+	{
+		return;
+	}
+
+	// ACF counts 60 degrees to each side as the front.
+	const float Facing = 0.7f;
+	if (Creature.GetDotProductTo(Target) < Facing)
+	{
+		const float SmallSteps = 0.4f;
+		Creature.AddMovementInput((Target->GetActorLocation() - Creature.GetActorLocation()).GetSafeNormal2D(), SmallSteps);
+	}
+}
+} // namespace PangeaDinosaurBase
 
 APDDinosaurBase::APDDinosaurBase(const FObjectInitializer& ObjectInitializer)
 	: Super(
@@ -43,6 +102,9 @@ APDDinosaurBase::APDDinosaurBase(const FObjectInitializer& ObjectInitializer)
 	ALSLoadAndSaveComponent = CreateDefaultSubobject<UALSLoadAndSaveComponent>(TEXT("ALS Load And Save Component"));
 
 	ProvokedTeam = FGameplayTag::RequestGameplayTag(TEXT("Teams.Enemies"), false);
+
+	// A loaded save spawns hatched creatures again. One that stood close to another would otherwise be lost.
+	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
 	ConfigureCombatCollision();
 	SetCanBeDamaged(true);
@@ -74,6 +136,7 @@ void APDDinosaurBase::BeginPlay()
 	if (HasAuthority())
 	{
 		OnDamageReceived.AddUniqueDynamic(this, &APDDinosaurBase::HandleWildHurt);
+		OnDeath.AddUniqueDynamic(this, &APDDinosaurBase::HandleDowned);
 	}
 	
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
@@ -84,7 +147,9 @@ void APDDinosaurBase::BeginPlay()
 void APDDinosaurBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(ProvokedTimer);
+	GetWorldTimerManager().ClearTimer(PackTimer);
 	OnDamageReceived.RemoveDynamic(this, &APDDinosaurBase::HandleWildHurt);
+	OnDeath.RemoveDynamic(this, &APDDinosaurBase::HandleDowned);
 	UGameFrameworkComponentManager::RemoveGameFrameworkComponentReceiver(this);
 	Super::EndPlay(EndPlayReason);
 }
@@ -93,8 +158,13 @@ void APDDinosaurBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 bool APDDinosaurBase::IsTamed() const
 {
-	const IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(FindComponentByInterface(UPDTameableInterface::StaticClass()));
+	const IPDTameableInterface* const Tameable = GetTameable();
 	return Tameable != nullptr && Tameable->GetTameState() == ETameState::Tamed;
+}
+
+IPDTameableInterface* APDDinosaurBase::GetTameable() const
+{
+	return Cast<IPDTameableInterface>(FindComponentByInterface(UPDTameableInterface::StaticClass()));
 }
 
 void APDDinosaurBase::HandleWildHurt(const FACFDamageEvent& DamageEvent)
@@ -135,8 +205,7 @@ void APDDinosaurBase::Provoke(AActor* Offender)
 	}
 
 	SecondsWithoutEnemy = 0.0f;
-	const float ProvokedThreat = 100.0f;
-	AIController->GetThreatManager()->AddThreat(Offender, ProvokedThreat);
+	AIController->GetThreatManager()->AddThreat(Offender, GetDefault<UPangeaCompanionSettings>()->ProvokedThreat);
 	if (!AIController->HasValidEnemyTarget())
 	{
 		AIController->SetTarget(Offender);
@@ -209,6 +278,98 @@ void APDDinosaurBase::SetWorkplace(AActor* NewWorkplace, const FVector WorkSpot)
 	++OrderRevision;
 }
 
+void APDDinosaurBase::HandleDowned(AACFCharacter* Creature)
+{
+	if (!IsPacked())
+	{
+		return;
+	}
+
+	SetLifeSpan(0.0f); // ACF removes the dead after a few seconds.
+	SetCompanionOrder(EPangeaCompanionOrder::Follow);
+
+	const UPangeaCompanionSettings* const Settings = GetDefault<UPangeaCompanionSettings>();
+	ChangeAffection(-Settings->DownedAffection);
+	if (UPangeaGASStatisticsComponent* const Statistics = FindComponentByClass<UPangeaGASStatisticsComponent>())
+	{
+		Statistics->LoseExperience(Settings->ExperienceLoss);
+	}
+
+	GetWorldTimerManager().SetTimer(PackTimer, this, &APDDinosaurBase::Pack, Settings->CollapseSeconds);
+}
+
+float APDDinosaurBase::GetAffection() const
+{
+	const IPDTameableInterface* const Tameable = GetTameable();
+	return Tameable != nullptr ? Tameable->GetAffection() : 0.0f;
+}
+
+void APDDinosaurBase::ChangeAffection(const float Amount)
+{
+	IPDTameableInterface* const Tameable = GetTameable();
+	if (Tameable != nullptr && HasAuthority())
+	{
+		Tameable->ChangeAffection(Amount);
+	}
+}
+
+void APDDinosaurBase::Pack()
+{
+	GetWorldTimerManager().ClearTimer(PackTimer);
+	if (!IsPacked())
+	{
+		return;
+	}
+
+	SetLifeSpan(0.0f);
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+
+	// The end of the ragdoll sets the creature walking a moment later. Without collision it would fall out of the world.
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetComponentTickEnabled(false);
+	GetRagdollComponent()->RecoverFromRagdoll();
+
+	// ACF ends the ragdoll 0.2 seconds later and leaves the mesh where the body fell, so a revived creature stands in the ground.
+	const float AfterRagdollSeconds = 0.21f;
+	GetWorldTimerManager().SetTimer(PackTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		GetMesh()->AttachToComponent(GetCapsuleComponent(), FAttachmentTransformRules::KeepRelativeTransform);
+		GetMesh()->SetRelativeLocationAndRotation(GetBaseTranslationOffset(), GetBaseRotationOffset());
+	}), AfterRagdollSeconds, false);
+
+	// ACF's AI does not leave its death state, so the creature gets a new controller when it returns.
+	if (AAIController* const AIController = Cast<AAIController>(GetController()))
+	{
+		AIController->UnPossess();
+		AIController->Destroy();
+	}
+}
+
+void APDDinosaurBase::Unpack(const FVector Place, const float HealthShare)
+{
+	if (!HasAuthority() || !IsPacked())
+	{
+		return;
+	}
+
+	Pack(); // It may still lie where it fell.
+	const float SmallestShare = 0.01f; // Without any health it would stay packed.
+	ReviveCharacter(FMath::Clamp(HealthShare, SmallestShare, 1.0f));
+
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); // ACF lets others walk through the dead.
+	GetCharacterMovement()->SetComponentTickEnabled(true);
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); // The ragdoll gives it back only a moment later.
+	SetActorEnableCollision(true);
+	PangeaDinosaurBase::PlaceNear(*this, Place); // Needs the collision, to see whether the body fits.
+	SetActorHiddenInGame(false);
+
+	if (GetController() == nullptr)
+	{
+		SpawnDefaultController();
+	}
+}
+
 #pragma endregion
 
 void APDDinosaurBase::NotifyControllerChanged()
@@ -234,6 +395,12 @@ void APDDinosaurBase::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	ChangeVelocityState();
+	RefreshPromptOnTemperChange();
+
+	if (IsFighting())
+	{
+		PangeaDinosaurBase::StepTowardTarget(*this);
+	}
 }
 
 #pragma region Save System
@@ -262,16 +429,76 @@ TArray<UActorComponent*> APDDinosaurBase::GetComponentsToSave_Implementation() c
 
 bool APDDinosaurBase::CanBeInteracted_Implementation(class APawn* Pawn)
 {
-	UActorComponent* TamingComponent = FindComponentByInterface(UPDTameableInterface::StaticClass());
-	if (!TamingComponent) return false;
-	
-	IPDTameableInterface* Tameable = Cast<IPDTameableInterface>(TamingComponent);
-	
-	return !MountComponent->IsMounted() && !IsAtWork() && Tameable->CanBeTamed();
+	if (IsPacked())
+	{
+		return !IsHidden() && !GetDefault<UPangeaCompanionSettings>()->ReviveItem.IsNull();
+	}
+
+	const IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(FindComponentByInterface(UPDTameableInterface::StaticClass()));
+	if (Tameable == nullptr || !IsAlive() || !Tameable->CanBeTamed() || MountComponent->IsMounted() || IsAtWork())
+	{
+		return false;
+	}
+
+	if (Tameable->GetTameState() == ETameState::Tamed)
+	{
+		return true;
+	}
+
+	// Nobody tames a creature that is out to hurt them, or one in the middle of a fight.
+	const bool bEnemy = Pawn != nullptr && Pawn->Implements<UACFEntityInterface>()
+		&& UACFFunctionLibrary::AreEnemyTeams(this, IACFEntityInterface::Execute_GetEntityCombatTeam(this), IACFEntityInterface::Execute_GetEntityCombatTeam(Pawn));
+
+	return Tameable->GetTameState() != ETameState::Hostile && !bEnemy && !IsFighting();
+}
+
+bool APDDinosaurBase::IsFighting() const
+{
+	AACFAIController* const AIController = Cast<AACFAIController>(GetController());
+	return bProvoked || (AIController != nullptr && AIController->HasValidEnemyTarget());
+}
+
+void APDDinosaurBase::RefreshPromptOnTemperChange()
+{
+	// ACF looks for the best interactable only when something enters or leaves the player's range.
+	const bool bFighting = IsFighting();
+	if (bFighting == bWasFighting)
+	{
+		return;
+	}
+
+	bWasFighting = bFighting;
+	for (FConstPlayerControllerIterator Iterator = GetWorld()->GetPlayerControllerIterator(); Iterator; ++Iterator)
+	{
+		const APawn* const PlayerPawn = Iterator->IsValid() ? (*Iterator)->GetPawn() : nullptr;
+		if (UACFInteractionComponent* const Interaction = PlayerPawn != nullptr ? PlayerPawn->FindComponentByClass<UACFInteractionComponent>() : nullptr)
+		{
+			Interaction->RefreshInteractions();
+		}
+	}
 }
 
 void APDDinosaurBase::OnInteractedByPawn_Implementation(APawn* Pawn, const FString& interactionType)
 {
+	if (IsPacked())
+	{
+		const AController* const Player = Pawn != nullptr ? Pawn->GetController() : nullptr;
+		UPangeaCompanionCommandComponent* const Companions = Player != nullptr ? Player->FindComponentByClass<UPangeaCompanionCommandComponent>() : nullptr;
+		if (Companions != nullptr)
+		{
+			// Reviving changes what the player can interact with, and ACF is still busy with this interaction.
+			GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Commands = TWeakObjectPtr<UPangeaCompanionCommandComponent>(Companions)]()
+			{
+				if (Commands.IsValid())
+				{
+					Commands->ReviveWithItem(this);
+				}
+			}));
+		}
+
+		return;
+	}
+
 	UActorComponent* TamingComponent = FindComponentByInterface(UPDTameableInterface::StaticClass());
     
 	if (!TamingComponent)
@@ -308,12 +535,17 @@ void APDDinosaurBase::OnInteractedByPawn_Implementation(APawn* Pawn, const FStri
 	}
 	else if (Tameable->GetTamedRole() == ETamedRole::Companion)
 	{
-		UE_LOG(LogEngine, Display, TEXT("You Pet Dino!"));
+		Tameable->Pet(Pawn);
 	}
 }
 
 FText APDDinosaurBase::GetInteractableName_Implementation()
 {
+	if (IsPacked())
+	{
+		return NSLOCTEXT("PangeaCompanions", "Revive", "Revive");
+	}
+
 	UActorComponent* TamingComponent = FindComponentByInterface(UPDTameableInterface::StaticClass());
 	if (!TamingComponent) return FText::FromString("Interact");
 	
@@ -335,6 +567,17 @@ FText APDDinosaurBase::GetInteractableName_Implementation()
 
 UPangeaCreatureDefinition* APDDinosaurBase::GetCreatureDefinition_Implementation() const
 {
+	// An ACF spawner can give the creature another definition than its class has. Doros are Korros with their own definition.
+	// Only plain getters here: the initializer itself asks for the definition while it selects a profile.
+	if (UACFCharacterInitializerComponent* const Initializer = GetInitializerComponent())
+	{
+		UACFCharacterDataAsset* const Profile = Initializer->GetCharacterDataAsset() ? Initializer->GetCharacterDataAsset() : Initializer->GetAutoInitDataAsset();
+		if (UPangeaCreatureDefinition* const Definition = Cast<UPangeaCreatureDefinition>(Profile))
+		{
+			return Definition;
+		}
+	}
+
 	return CreatureDefinition;
 }
 
@@ -381,11 +624,18 @@ void APDDinosaurBase::Brake(float Value)
 
 void APDDinosaurBase::OnLoaded_Implementation()
 {
-	Super::OnLoaded_Implementation();
+	// ACF destroys every character that was saved dead. A packed companion comes back at the camp instead.
+	const bool bPacked = IsPacked();
+	if (!bPacked)
+	{
+		Super::OnLoaded_Implementation();
+	}
+
 	if (IsActorBeingDestroyed())
 	{
 		return;
 	}
+
 	if (HasAuthority())
 	{
 		if (!CreatureId.IsValid()) CreatureId = FGuid::NewGuid(); // Legacy records have no historical identity to restore.
@@ -397,6 +647,12 @@ void APDDinosaurBase::OnLoaded_Implementation()
 		IPDTameableInterface* Tameable = Cast<IPDTameableInterface>(TamingComponent);
 		
 		Tameable->HandleLoadedActor();
+	}
+
+	// Last, because restoring the tame state may give the creature a controller.
+	if (bPacked)
+	{
+		Pack();
 	}
 }
 
@@ -449,7 +705,7 @@ void APDDinosaurBase::EnsureDefaultCombatStatRow(bool bReinitializeIfAssigned)
 
 	CharacterRow->DataTable = DefaultAttributesTable;
 	CharacterRow->RowName = TEXT("MMEnemy");
-	UE_LOG(LogTemp, Warning, TEXT("%s is using the legacy FullSample/MMEnemy stat fallback. Configure an ACF Character Profile to migrate it."), *GetNameSafe(this));
+	UE_LOG(LogTemp, Warning, TEXT("%s is using the legacy FullSample/MMEnemy stat fallback. Fill in the ACF part of its creature definition."), *GetNameSafe(this));
 
 	if (bReinitializeIfAssigned)
 	{

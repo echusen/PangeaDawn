@@ -11,7 +11,6 @@
 #include "Components/PangeaCharacterInitializerComponent.h"
 #include "Components/PangeaGASStatisticsComponent.h"
 #include "Data/ACFCharacterDataAsset.h"
-#include "Definitions/PangeaACFProfileFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -38,9 +37,7 @@ bool FPangeaAdultBalanceDataTest::RunTest(const FString& Parameters)
 {
 	const UPangeaCreatureDefinition* Definition = LoadObject<UPangeaCreatureDefinition>(nullptr, AdultDefinitionPath);
 	if (!TestNotNull(TEXT("Adult definition"), Definition)) return false;
-	const UPangeaACFProfileFragment* Fragment = Definition->GetFragment<UPangeaACFProfileFragment>();
-	if (!TestNotNull(TEXT("Adult profile fragment"), Fragment) || !TestNotNull(TEXT("Adult ACF profile"), Fragment->CharacterProfile.Get())) return false;
-	const FDataTableRowHandle& Handle = Fragment->CharacterProfile->CharacterRow;
+	const FDataTableRowHandle& Handle = Definition->CharacterRow;
 	TestEqual(TEXT("Species row"), Handle.RowName, FName(TEXT("Triceratops_Adult")));
 	if (!TestNotNull(TEXT("Explicit primary-attribute table"), Handle.DataTable.Get())) return false;
 	const FACFAttributeInits* Row = Handle.DataTable->FindRow<FACFAttributeInits>(Handle.RowName, TEXT("AdultBalanceDataContract"));

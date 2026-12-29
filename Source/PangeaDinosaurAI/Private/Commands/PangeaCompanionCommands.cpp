@@ -9,6 +9,7 @@
 #include "Components/ACFCharacterMovementComponent.h"
 #include "Components/ACFThreatManagerComponent.h"
 #include "Components/PangeaCompanionCommandComponent.h"
+#include "Settings/PangeaCompanionSettings.h"
 
 namespace PangeaCompanionCommandHelpers
 {
@@ -99,8 +100,7 @@ bool UPangeaAttackCommand::Apply(AACFAIController& Controller, const UPangeaComp
 	}
 
 	// More than any single hit adds, so the ordered target stays the first choice.
-	const float OrderedThreat = 1000.0f;
-	Controller.GetThreatManager()->AddThreat(Target, OrderedThreat);
+	Controller.GetThreatManager()->AddThreat(Target, GetDefault<UPangeaCompanionSettings>()->OrderedThreat);
 	Controller.SetTarget(Target);
 	return true;
 }

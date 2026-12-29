@@ -7,7 +7,7 @@
 
 class UPanelWidget;
 class UTextBlock;
-struct FPangeaCreatureLogEntry;
+class UPangeaCreatureDefinition;
 
 /** One species in the creature log. A species that is not identified yet shows no name and a hint instead of facts. */
 UCLASS(Abstract)
@@ -17,7 +17,7 @@ class GF_PANGEAHUNTINGSYSTEMRUNTIME_API UPangeaCreatureLogEntryWidget : public U
 
 public:
 	/** Fills the text blocks from Entry. */
-	void InitFromEntry(const FPangeaCreatureLogEntry& Entry, bool bIdentified);
+	void InitFromDefinition(const UPangeaCreatureDefinition& Definition, bool bIdentified);
 
 protected:
 	/** Shows the species name, or "Unknown creature". */

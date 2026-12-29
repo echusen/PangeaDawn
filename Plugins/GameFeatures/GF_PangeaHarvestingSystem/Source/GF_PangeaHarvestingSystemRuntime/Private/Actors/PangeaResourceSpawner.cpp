@@ -79,7 +79,7 @@ void APangeaResourceSpawner::SpawnNode()
 	APangeaHarvestable* const Node = GetWorld()->SpawnActor<APangeaHarvestable>(NodeClass, Location, Rotation, Params);
 	if (Node != nullptr)
 	{
-		Node->OnDestroyed.AddDynamic(this, &APangeaResourceSpawner::HandleNodeDestroyed);
+		Node->OnDestroyed.AddUniqueDynamic(this, &APangeaResourceSpawner::HandleNodeDestroyed);
 		Nodes.Add(Node);
 	}
 }

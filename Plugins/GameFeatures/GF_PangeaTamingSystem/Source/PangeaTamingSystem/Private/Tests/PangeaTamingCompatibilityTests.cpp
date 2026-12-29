@@ -1,9 +1,10 @@
 #include "Components/ACFInventoryComponent.h"
 #include "Components/PangeaTamingComponent.h"
-#include "DataAssets/TameSpeciesConfig.h"
+#include "Definitions/PangeaTamingFragment.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
+#include "Minigame/PangeaStruggleRound.h"
 #include "Minigame/PangeaTamingRound.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -15,9 +16,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FPangeaTamingSafetyTest::RunTest(const FString& Parameters)
 {
 	UPangeaTamingComponent* const Taming = NewObject<UPangeaTamingComponent>();
-	Taming->TameSpeciesConfig = NewObject<UTameSpeciesConfig>(Taming);
-	Taming->TameSpeciesConfig->bCanBeMount = true;
-	Taming->TameSpeciesConfig->bCanBeCompanion = false;
+	UPangeaTamingFragment* const Rules = NewObject<UPangeaTamingFragment>(Taming);
+	Taming->TamingRules = Rules;
+	Rules->bCanBeMount = true;
+	Rules->bCanBeCompanion = false;
 	Taming->StartTameAttempt(nullptr);
 	TestFalse(TEXT("A missing instigator is never cached"), Taming->CachedInstigator.IsValid());
 	Taming->OnTameResolved(true, ETamedRole::Mount);
@@ -65,10 +67,11 @@ bool FPangeaTamingInventoryTest::RunTest(const FString& Parameters)
 
 	UPangeaTamingComponent* const Taming = NewObject<UPangeaTamingComponent>(Creature);
 	Creature->AddInstanceComponent(Taming);
-	Taming->TameSpeciesConfig = NewObject<UTameSpeciesConfig>(Taming);
-	Taming->TameSpeciesConfig->RequiredTamingItem = UACFItem::StaticClass();
-	Taming->TameSpeciesConfig->RequiredItemCount = 2;
-	Taming->TameSpeciesConfig->bCanBeCompanion = false;
+	UPangeaTamingFragment* const Rules = NewObject<UPangeaTamingFragment>(Taming);
+	Taming->TamingRules = Rules;
+	Rules->RequiredTamingItem = UACFItem::StaticClass();
+	Rules->RequiredItemCount = 2;
+	Rules->bCanBeCompanion = false;
 	Taming->CachedInstigator = Tamer;
 	Taming->OnTameResolved(true, ETamedRole::Mount);
 	TestEqual(TEXT("Successful tame consumes GUID-identified inventory entries"), Inventory->GetTotalCountOfItemsByClass(UACFItem::StaticClass()), 1);
@@ -111,11 +114,12 @@ bool FPangeaTamingFeedingTest::RunTest(const FString& Parameters)
 
 	UPangeaTamingComponent* const Taming = NewObject<UPangeaTamingComponent>(Creature);
 	Creature->AddInstanceComponent(Taming);
-	Taming->TameSpeciesConfig = NewObject<UTameSpeciesConfig>(Taming);
-	Taming->TameSpeciesConfig->RequiredTamingItem = UACFItem::StaticClass();
-	Taming->TameSpeciesConfig->bCanBeCompanion = false;
-	Taming->TameSpeciesConfig->FeedingsToTame = 2;
-	Taming->TameSpeciesConfig->FeedingInterval = 0.0f;
+	UPangeaTamingFragment* const Rules = NewObject<UPangeaTamingFragment>(Taming);
+	Taming->TamingRules = Rules;
+	Rules->RequiredTamingItem = UACFItem::StaticClass();
+	Rules->bCanBeCompanion = false;
+	Rules->FeedingsToTame = 2;
+	Rules->FeedingInterval = 0.0f;
 
 	Taming->StartTameAttempt(Tamer);
 	TestEqual(TEXT("A standing tamer cannot feed"), Inventory->GetTotalCountOfItemsByClass(UACFItem::StaticClass()), 3);
@@ -175,6 +179,48 @@ bool FPangeaTamingRoundTest::RunTest(const FString& Parameters)
 	Lost.Press(0.0f);
 	Lost.Press(0.0f);
 	TestTrue(TEXT("One mistake too many loses the round"), Lost.IsLost());
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPangeaStruggleRoundTest, "Pangea.ACF.Taming.StruggleRound", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPangeaStruggleRoundTest::RunTest(const FString& Parameters)
+{
+	const float Rest = 0.6f;
+	FPangeaStruggleRound Round;
+	Round.PullsNeeded = 3;
+	Round.MissesAllowed = 1;
+	Round.SecondsPerPull = 1.0f;
+
+	TestFalse(TEXT("A key during the rest does nothing"), Round.Press(EPangeaStruggleKey::Left));
+	TestEqual(TEXT("It costs nothing either"), Round.GetGrip(), 1.0f);
+
+	Round.Advance(Rest, 0.0f);
+	TestTrue(TEXT("The creature pulls after a rest"), Round.IsPulling());
+	const EPangeaStruggleKey FirstKey = Round.GetKey();
+	TestTrue(TEXT("The shown key holds"), Round.Press(FirstKey));
+
+	Round.Advance(Rest, 0.0f);
+	TestTrue(TEXT("The next pull asks for another key"), Round.GetKey() != FirstKey);
+	TestTrue(TEXT("Waiting too long is a miss"), Round.Advance(1.1f, 0.0f));
+	TestEqual(TEXT("A miss costs grip"), Round.GetGrip(), 0.5f);
+	TestFalse(TEXT("One miss is forgiven"), Round.IsLost());
+
+	FPangeaStruggleRound Lost = Round;
+	Lost.Advance(Rest, 0.5f);
+	const EPangeaStruggleKey WrongKey = Lost.GetKey() == EPangeaStruggleKey::Left ? EPangeaStruggleKey::Right : EPangeaStruggleKey::Left;
+	TestFalse(TEXT("A wrong key does not hold"), Lost.Press(WrongKey));
+	TestTrue(TEXT("One miss too many loses the grip"), Lost.IsLost());
+
+	for (const float NextKey : { 0.99f, 1.0f })
+	{
+		Round.Advance(Rest, NextKey);
+		TestTrue(TEXT("Every random value picks a key"), Round.GetKey() < EPangeaStruggleKey::Count);
+		Round.Press(Round.GetKey());
+	}
+	TestTrue(TEXT("Enough answers win"), Round.IsWon());
 
 	return true;
 }

@@ -11,9 +11,11 @@
 #include "PangeaTamingComponent.generated.h"
 
 class AAIController;
+class APangeaTamingStruggle;
+class UACFCharacterDataAsset;
 class UGameplayAbility;
 class UGameplayEffect;
-class UTameSpeciesConfig;
+class UPangeaTamingFragment;
 class UTamingWidget;
 class UUserWidget;
 
@@ -26,7 +28,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FTameRoleSelected, ETamedRole, Role)
 /**
  * Makes its owner tameable. Owns the wild / hostile / tamed state and the tamed role of a creature,
  * checks the tamer's item and stat prerequisites, runs the taming minigame and applies the
- * resulting gameplay tags, team, AI controller, abilities and effects from a UTameSpeciesConfig.
+ * resulting gameplay tags, team, AI controller, abilities and effects from the UPangeaTamingFragment
+ * of its creature definition.
  */
 UCLASS(Blueprintable, ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class PANGEATAMINGSYSTEM_API UPangeaTamingComponent : public UActorComponent, public IPDTameableInterface
@@ -38,13 +41,9 @@ public:
 
 	// --- Species data ---
 
-	/** Taming rules for this creature. When unset it is resolved at BeginPlay from the owner's creature definition, then from OwnerClassConfigMap. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Config", SaveGame)
-	TObjectPtr<UTameSpeciesConfig> TameSpeciesConfig = nullptr;
-
-	// Optional per-owner-class overrides, useful when this component is injected into many dinosaur subclasses.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Config")
-	TMap<TSoftClassPtr<AActor>, TObjectPtr<UTameSpeciesConfig>> OwnerClassConfigMap;
+	/** Taming fragment of the owner's creature definition. Null when the creature cannot be tamed. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Config")
+	TObjectPtr<const UPangeaTamingFragment> TamingRules = nullptr;
 
 	// --- Runtime state ---
 
@@ -68,7 +67,7 @@ public:
 
 	/**
 	 * Checks the prerequisites for Instigator and tells it what is missing. When they pass, starts a feeding round or
-	 * triggers the configured tame action, depending on the species config.
+	 * triggers the configured tame action, depending on the taming rules.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	virtual void StartTameAttempt(AActor* Instigator) override;
@@ -106,9 +105,35 @@ public:
 		return TamedState;
 	}
 
-	/** True when a species config is set and it allows at least one tamed role. */
+	/** Tames the creature for Tamer without an attempt, food or reward. For a creature that grew up with its owner. */
+	UFUNCTION(BlueprintCallable, Category = "Taming")
+	virtual void BecomeTame(AActor* Tamer) override;
+
+	/** True when the creature has taming rules and it allows at least one tamed role. */
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	virtual bool CanBeTamed() const override;
+
+	virtual FPangeaTameAttemptEnded& OnTameAttemptEnded() override
+	{
+		return TameAttemptEnded;
+	}
+
+	/** How much the tamed creature likes its owner, from 0 to 100. */
+	UFUNCTION(BlueprintPure, Category = "Taming|Affection")
+	virtual float GetAffection() const override;
+
+	/** Server only. Adds Amount, which may be negative, to the affection. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Taming|Affection")
+	virtual void ChangeAffection(float Amount) override;
+
+	/** Server only. Petter strokes the tamed creature. Counts again only after a pause. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Taming|Affection")
+	virtual void Pet(APawn* Petter) override;
+
+	virtual bool KnowsFood() const override
+	{
+		return FeedingsDone > 0;
+	}
 
 	// --- Minigame ---
 
@@ -161,8 +186,25 @@ private:
 	UFUNCTION()
 	void HandleLevelUp(int32 NewLevel);
 
-	void ResolveConfigFromDefinition();
-	void ResolveConfigFromOwnerClass();
+	/** Starts the scene in which the tamer holds a small creature. Tells the tamer when there is no room for it. */
+	void StartStruggle(AActor* Instigator);
+
+	/** Opens the minigame once the tamer has a hold. */
+	void HandleStruggleHeld();
+
+	void HandleStruggleFinished(bool bSuccess);
+
+	/** Mistakes one round forgives, including the tamer's bonus with large creatures. */
+	int32 GetMistakesAllowed() const;
+
+	/** Opens the taming page for the player controlling the cached instigator. Returns null when that is not possible. */
+	UTamingWidget* OpenMinigamePage();
+
+	/** ACF gave the owner its definition, or another one than before. */
+	UFUNCTION()
+	void HandleCharacterInitialized(UACFCharacterDataAsset* CharacterData);
+
+	void ResolveTamingRules();
 	void InitializeStartupTameState();
 
 	// --- Checks ---
@@ -179,6 +221,7 @@ private:
 	void SetHoldingStill(bool bHoldStill) const;
 
 	// --- Transitions ---
+	void EnterTamedState(ETamedRole DesiredRole);
 	void TransitionToTamedState(ETamedRole DesiredRole);
 	void TransitionToFailedState(AActor* Instigator);
 	void StartTameCooldown(AActor* Instigator);
@@ -191,7 +234,18 @@ private:
 	UPROPERTY(SaveGame)
 	int32 FeedingsDone = 0;
 
+	/** Affection from 0 to 100. Negative until it changes for the first time, also in older saves. */
+	UPROPERTY(SaveGame)
+	float Affection = -1.0f;
+
 	double NextFeedingTime = 0.0;
+	double NextPettingTime = 0.0;
+
+	FPangeaTameAttemptEnded TameAttemptEnded;
+
+	/** Scene of the struggle in progress. */
+	UPROPERTY(Transient)
+	TObjectPtr<APangeaTamingStruggle> ActiveStruggle;
 
 	// --- Tags & State ---
 	void ClearStateTags();

@@ -13,6 +13,8 @@
 #include "Game/ACFDamageType.h"
 #include "Game/ACFFunctionLibrary.h"
 #include "Interfaces/ACFEntityInterface.h"
+#include "Senses/PangeaNoiseLibrary.h"
+#include "Settings/PangeaStealthSettings.h"
 #include "Types/PangeaChargeDamageType.h"
 
 UPangeaChargeAbility::UPangeaChargeAbility()
@@ -80,7 +82,6 @@ void UPangeaChargeAbility::Step()
 	// The rider steers a little: the charge bends towards the view, but never turns on the spot.
 	if (const APlayerController* const Player = GetRidingPlayer())
 	{
-		const float TurnSpeed = 45.0f;
 		const FRotator Wanted(0.0, Player->GetControlRotation().Yaw, 0.0);
 		Direction = FMath::RInterpConstantTo(Direction.Rotation(), Wanted, DeltaSeconds, TurnSpeed).Vector();
 	}
@@ -114,8 +115,7 @@ void UPangeaChargeAbility::BeginRecovery()
 
 void UPangeaChargeAbility::StepRecovery(const double Now)
 {
-	const float RecoverFor = 0.35f;
-	const float Remaining = 1.0f - (Now - RecoverySeconds) / RecoverFor;
+	const float Remaining = 1.0f - (Now - RecoverySeconds) / RecoverSeconds;
 	if (Remaining <= 0.0f)
 	{
 		ExitAction(false);
@@ -131,7 +131,6 @@ void UPangeaChargeAbility::StepRecovery(const double Now)
 bool UPangeaChargeAbility::HitWhatIsAhead()
 {
 	const UCapsuleComponent* const Capsule = CharacterOwner->GetCapsuleComponent();
-	const float Reach = 130.0f;
 	// Above the ground, so slopes and small stones do not count as walls.
 	const float Radius = Capsule->GetScaledCapsuleRadius() * 0.8f;
 	const FVector Start = CharacterOwner->GetActorLocation() + FVector(0.0, 0.0, Radius * 0.5);
@@ -172,8 +171,7 @@ bool UPangeaChargeAbility::HitWhatIsAhead()
 		if (!IsValid(Other) || !Component->IsQueryCollisionEnabled())
 		{
 			// It gave way. The slam ends the charge, so the rider sees the pieces fly instead of running past them.
-			const float SpeedKept = 0.25f;
-			Speed *= SpeedKept;
+			Speed *= SpeedKeptAfterSmash;
 			CharacterOwner->GetCharacterMovement()->Velocity = Direction * Speed;
 			PlayImpact(Hit.ImpactPoint);
 			return false;
@@ -209,8 +207,7 @@ void UPangeaChargeAbility::HitCharacter(AACFCharacter& Victim, const FHitResult&
 
 	const float Share = Speed / ChargeSpeed;
 	UGameplayStatics::ApplyPointDamage(&Victim, Damage * Share, Direction, Hit, CharacterOwner->GetController(), CharacterOwner, CreatureDamageType);
-	const float Lift = 0.35f;
-	Victim.LaunchCharacter((Direction + FVector::UpVector * Lift) * KnockbackSpeed * Share, true, true);
+	Victim.LaunchCharacter((Direction + FVector::UpVector * KnockbackLift) * KnockbackSpeed * Share, true, true);
 	PlayImpact(Hit.ImpactPoint);
 }
 
@@ -220,6 +217,8 @@ void UPangeaChargeAbility::PlayImpact(const FVector& Location)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ImpactSound, Location);
 	}
+
+	UPangeaNoiseLibrary::MakeNoise(CharacterOwner, CharacterOwner, Location, GetDefault<UPangeaStealthSettings>()->ChargeNoise);
 
 	APlayerController* const Player = GetRidingPlayer();
 	if (Player == nullptr)

@@ -40,6 +40,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.1", Units = "s"))
 	float MaxSeconds = 2.2f;
 
+	/** How fast the rider can bend the charge towards the view. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0", Units = "deg/s"))
+	float TurnSpeed = 45.0f;
+
+	/** Seconds to brake to a normal run after the charge. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.01", Units = "s"))
+	float RecoverSeconds = 0.35f;
+
+	/** How far in front of its body the creature hits something. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0", Units = "cm"))
+	float Reach = 130.0f;
+
+	/** Share of the speed that is left after something gave way. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float SpeedKeptAfterSmash = 0.25f;
+
 	/** Damage to an enemy at full speed; a slower charge hurts less. */
 	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0"))
 	float Damage = 60.0f;
@@ -51,6 +67,10 @@ protected:
 	/** Speed a target is thrown with. */
 	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0", Units = "cm/s"))
 	float KnockbackSpeed = 750.0f;
+
+	/** How much a target flies up while it is thrown. 0 throws it flat, 1 throws it at 45 degrees. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge", meta = (ClampMin = "0.0"))
+	float KnockbackLift = 0.35f;
 
 	/** How much wider the camera gets at full speed. */
 	UPROPERTY(EditDefaultsOnly, Category = "Pangea|Charge|Feedback", meta = (ClampMin = "0.0", ClampMax = "60.0", Units = "deg"))

@@ -125,15 +125,15 @@ void AMiningSiteActor::BeginPlay()
 
 	if (MiningSiteComponent != nullptr)
 	{
-		MiningSiteComponent->OnSiteLevelChanged.AddDynamic(this, &ThisClass::HandleSiteLevelChanged);
-		MiningSiteComponent->OnStorageChanged.AddDynamic(this, &ThisClass::UpdateStatusText);
-		MiningSiteComponent->OnShipmentResolved.AddDynamic(this, &ThisClass::HandleShipmentResolved);
-		MiningSiteComponent->OnMiningDayEnded.AddDynamic(this, &ThisClass::HandleMiningDayEnded);
-		MiningSiteComponent->OnWorkforceChanged.AddDynamic(this, &ThisClass::HandleWorkforceChanged);
+		MiningSiteComponent->OnSiteLevelChanged.AddUniqueDynamic(this, &ThisClass::HandleSiteLevelChanged);
+		MiningSiteComponent->OnStorageChanged.AddUniqueDynamic(this, &ThisClass::UpdateStatusText);
+		MiningSiteComponent->OnShipmentResolved.AddUniqueDynamic(this, &ThisClass::HandleShipmentResolved);
+		MiningSiteComponent->OnMiningDayEnded.AddUniqueDynamic(this, &ThisClass::HandleMiningDayEnded);
+		MiningSiteComponent->OnWorkforceChanged.AddUniqueDynamic(this, &ThisClass::HandleWorkforceChanged);
 	}
 
-	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleInteractionBegin);
-	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ThisClass::HandleInteractionEnd);
+	InteractionSphere->OnComponentBeginOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionBegin);
+	InteractionSphere->OnComponentEndOverlap.AddUniqueDynamic(this, &ThisClass::HandleInteractionEnd);
 	RefreshLocalInteractionRegistration();
 
 	UE_LOG(LogPangeaMiningSiteActor,
@@ -573,8 +573,8 @@ void AMiningSiteActor::RefreshSiteChest()
 			SpawnedSiteChestInteractionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 			SpawnedSiteChestInteractionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 			SpawnedSiteChestInteractionSphere->RegisterComponent();
-			SpawnedSiteChestInteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleSiteChestInteractionBegin);
-			SpawnedSiteChestInteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ThisClass::HandleSiteChestInteractionEnd);
+			SpawnedSiteChestInteractionSphere->OnComponentBeginOverlap.AddUniqueDynamic(this, &ThisClass::HandleSiteChestInteractionBegin);
+			SpawnedSiteChestInteractionSphere->OnComponentEndOverlap.AddUniqueDynamic(this, &ThisClass::HandleSiteChestInteractionEnd);
 		}
 
 		UE_LOG(LogPangeaMiningSiteActor,

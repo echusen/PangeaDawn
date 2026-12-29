@@ -42,6 +42,12 @@ void APangeaDangerZone::BeginPlay()
 	}
 }
 
+void APangeaDangerZone::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this); // The engine keeps the timers of an actor whose map cell unloads.
+	Super::EndPlay(EndPlayReason);
+}
+
 bool APangeaDangerZone::IsSafeFor(const APawn* Pawn) const
 {
 	return Pawn != nullptr && SafeMounts.ContainsByPredicate([Pawn](const TSubclassOf<APawn>& Mount) { return Mount != nullptr && Pawn->IsA(Mount); });

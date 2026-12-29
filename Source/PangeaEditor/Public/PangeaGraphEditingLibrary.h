@@ -28,6 +28,16 @@ class PANGEAEDITOR_API UPangeaGraphEditingLibrary : public UBlueprintFunctionLib
 
 public:
 	/**
+	 * Adds a node to a graph asset, for example a skill to a skill tree, and rebuilds the runtime graph.
+	 * @param Graph      The graph asset to edit. A new asset gets its editor graph here.
+	 * @param NodeClass  Class of the node to add. It must fit the graph.
+	 * @param Position   Place in the graph editor. Y points down.
+	 * @return GUID of the new node, or an invalid GUID when nothing was added.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Graph Editing")
+	static FGuid AddGraphNode(UAGSGraph* Graph, TSubclassOf<UAGSGraphNode> NodeClass, FVector2D Position);
+
+	/**
 	 * Adds a transition from one node to another and rebuilds the runtime graph.
 	 * @param Graph       The dialogue or quest asset to edit.
 	 * @param FromNodeId  GUID of the node the transition starts from.

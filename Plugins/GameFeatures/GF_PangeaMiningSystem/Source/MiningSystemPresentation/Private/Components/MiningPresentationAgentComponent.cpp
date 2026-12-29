@@ -14,9 +14,9 @@ UMiningPresentationAgentComponent::UMiningPresentationAgentComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
-	WorkerWorkLoopAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/Yarin/AS_Pangea_MiningStrike.AS_Pangea_MiningStrike")));
-	RetrievalAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/Yarin/AS_Pangea_MinerRetrieve.AS_Pangea_MinerRetrieve")));
-	DepositAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/Yarin/AS_Pangea_MinerDeposit.AS_Pangea_MinerDeposit")));
+	WorkerWorkLoopAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/_Game/MiningSystem/Animations/AS_Pangea_MiningStrike.AS_Pangea_MiningStrike")));
+	RetrievalAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/_Game/MiningSystem/Animations/AS_Pangea_MinerRetrieve.AS_Pangea_MinerRetrieve")));
+	DepositAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/_Game/MiningSystem/Animations/AS_Pangea_MinerDeposit.AS_Pangea_MinerDeposit")));
 	GuardHoldLoopAnimation =
 		TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/FullSample/Animations/Locomotion/Unarmed/MM_Unarmed_Idle_Ready.MM_Unarmed_Idle_Ready")));
 	CourierInteractionLoopAnimation =

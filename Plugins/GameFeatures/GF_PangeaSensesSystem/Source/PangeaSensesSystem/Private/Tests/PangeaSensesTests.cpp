@@ -1,0 +1,149 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Logic/PangeaSenseMath.h"
+#include "Settings/PangeaSensesSettings.h"
+
+namespace PangeaSensesTests
+{
+	const EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	void Sense(FPangeaBelief& Belief, const EPangeaSense Sense, const float Confidence)
+	{
+		Belief.SenseConfidence[static_cast<int32>(Sense)] = Confidence;
+		Belief.SecondsSinceSense[static_cast<int32>(Sense)] = 0.0f;
+	}
+} // namespace PangeaSensesTests
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesSightTest, "Pangea.Senses.Sight", PangeaSensesTests::Flags)
+bool FPangeaSensesSightTest::RunTest(const FString& Parameters)
+{
+	const auto Rate = [](const TFunctionRef<void(FPangeaSightInput&)> Change)
+	{
+		FPangeaSightInput Input;
+		Input.Distance = 1200.0f;
+		Change(Input);
+		return PangeaSenseMath::GetSightRate(Input);
+	};
+
+	const float Standing = Rate([](FPangeaSightInput&) {});
+	TestTrue(TEXT("A standing person in plain view is noticed"), Standing > 0.0f);
+	TestTrue(TEXT("Closer is faster"), Rate([](FPangeaSightInput& Input) { Input.Distance = 300.0f; }) > Standing);
+	TestTrue(TEXT("Running is faster"), Rate([](FPangeaSightInput& Input) { Input.Speed = 600.0f; }) > Standing);
+	TestTrue(TEXT("Darkness helps"), Rate([](FPangeaSightInput& Input) { Input.Light = 0.3f; }) < Standing);
+	TestTrue(TEXT("The corner of the eye is slower"), Rate([](FPangeaSightInput& Input) { Input.Angle = 80.0f; }) < Standing);
+	const float HeadOnly = Rate([](FPangeaSightInput& Input) { Input.VisibleShare = 0.2f; });
+	TestTrue(TEXT("Cover helps, but a visible head is found in the end"), HeadOnly > 0.0f && HeadOnly < Standing);
+	const float Crouched = Rate([](FPangeaSightInput& Input) { Input.bCrouched = true; });
+	TestTrue(TEXT("Crouching helps"), Crouched > 0.0f && Crouched < Standing);
+	TestEqual(TEXT("Lying down hides at this distance"), Rate([](FPangeaSightInput& Input) { Input.bProne = true; }), 0.0f);
+	TestEqual(TEXT("Nobody sees through walls"), Rate([](FPangeaSightInput& Input) { Input.VisibleShare = 0.0f; }), 0.0f);
+	TestEqual(TEXT("Nobody sees behind their back"), Rate([](FPangeaSightInput& Input) { Input.Angle = 170.0f; }), 0.0f);
+	TestEqual(TEXT("Nobody sees beyond their sight"), Rate([](FPangeaSightInput& Input) { Input.Distance = 3000.0f; }), 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesNoseAndEarsTest, "Pangea.Senses.HearingAndSmell", PangeaSensesTests::Flags)
+bool FPangeaSensesNoseAndEarsTest::RunTest(const FString& Parameters)
+{
+	using namespace PangeaSenseMath;
+	TestTrue(TEXT("Running is louder than walking"), GetStepNoise(600.0f, false, false) > GetStepNoise(200.0f, false, false));
+	TestTrue(TEXT("Sneaking is quieter than walking"), GetStepNoise(200.0f, true, false) < GetStepNoise(200.0f, false, false));
+	TestEqual(TEXT("Standing still is silent"), GetStepNoise(0.0f, false, false), 0.0f);
+	TestEqual(TEXT("Crawling is silent"), GetStepNoise(100.0f, true, true), 0.0f);
+	TestEqual(TEXT("Too far to hear"), GetHearingRate(900.0f, 800.0f), 0.0f);
+	TestEqual(TEXT("No noise, no division by zero"), GetHearingRate(0.0f, 0.0f), 0.0f);
+
+	const float Fresh = GetPuffStrength(1.0f, 1.0f);
+	TestTrue(TEXT("Scent thins out"), GetPuffStrength(1.0f, 10.0f) < Fresh);
+	TestEqual(TEXT("Old scent is gone"), GetPuffStrength(1.0f, GetDefault<UPangeaSensesSettings>()->ScentSeconds + 1.0f), 0.0f);
+	TestTrue(TEXT("A puff grows"), GetPuffRadius(10.0f) > GetPuffRadius(0.0f));
+	TestTrue(TEXT("The middle smells strongest"), GetScentInPuff(1.0f, 300.0f, 0.0f) > GetScentInPuff(1.0f, 300.0f, 200.0f));
+	TestEqual(TEXT("Outside there is nothing, so upwind is safe"), GetScentInPuff(1.0f, 300.0f, 301.0f), 0.0f);
+	TestTrue(TEXT("A good nose is faster"), GetSmellRate(0.3f, 2.0f) > GetSmellRate(0.3f, 1.0f));
+	TestEqual(TEXT("No nose"), GetSmellRate(1.0f, 0.0f), 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesBeliefTest, "Pangea.Senses.Beliefs", PangeaSensesTests::Flags)
+bool FPangeaSensesBeliefTest::RunTest(const FString& Parameters)
+{
+	using namespace PangeaSenseMath;
+	using enum EPangeaBeliefState;
+	const FPangeaThresholds Limits;
+
+	FPangeaBelief InView;
+	TestTrue(TEXT("A belief without any sign is dropped"), InView.IsEmpty());
+	InView.SecondsInView = 0.1f;
+	TestFalse(TEXT("Someone in view is kept until the creature recognizes them"), InView.IsEmpty());
+	for (const EPangeaSense Sense : { EPangeaSense::Hearing, EPangeaSense::Told, EPangeaSense::Pain })
+	{
+		FPangeaBelief Fresh;
+		PangeaSensesTests::Sense(Fresh, Sense, 0.5f);
+		TestFalse(TEXT("A sign that arrived between two steps is kept"), Fresh.IsEmpty());
+	}
+
+	FPangeaBelief Belief;
+	TestFalse(TEXT("A new belief rests on nothing"), Belief.IsSensed());
+	PangeaSensesTests::Sense(Belief, EPangeaSense::Hearing, GetSenseLimit(EPangeaSense::Hearing));
+	PangeaSensesTests::Sense(Belief, EPangeaSense::Smell, GetSenseLimit(EPangeaSense::Smell));
+	PangeaSensesTests::Sense(Belief, EPangeaSense::Vibration, GetSenseLimit(EPangeaSense::Vibration));
+	TestTrue(TEXT("Senses that agree add up"), Fuse(Belief) > GetSenseLimit(EPangeaSense::Hearing));
+	TestTrue(TEXT("Without eyes or touch nobody is found for sure"), Fuse(Belief) < Limits.Track);
+
+	TestEqual(TEXT("A faint sign"), GetNextState(Unaware, 0.3f, true, Limits), Suspected);
+	TestEqual(TEXT("A clear sign"), GetNextState(Suspected, 0.6f, true, Limits), Detected);
+	TestEqual(TEXT("Certainty"), GetNextState(Detected, 1.0f, true, Limits), Tracked);
+	TestEqual(TEXT("Certainty stays while something is sensed"), GetNextState(Tracked, 0.6f, true, Limits), Tracked);
+	TestEqual(TEXT("Broken contact"), GetNextState(Tracked, 1.0f, false, Limits), Lost);
+	TestEqual(TEXT("A faint sign does not end the search"), GetNextState(Lost, 0.3f, true, Limits), Lost);
+	TestEqual(TEXT("The search ends"), GetNextState(Lost, 0.0f, false, Limits), Remembered);
+	TestEqual(TEXT("A suspicion fades"), GetNextState(Suspected, 0.1f, false, Limits), Unaware);
+	TestEqual(TEXT("Found again"), GetNextState(Remembered, 1.0f, true, Limits), Tracked);
+
+	FPangeaBelief Scent;
+	Scent.StrongestSense = EPangeaSense::Smell;
+	Scent.Target = GetMutableDefault<AActor>();
+	PangeaSensesTests::Sense(Scent, EPangeaSense::Smell, GetSenseLimit(EPangeaSense::Smell));
+	for (const EPangeaBeliefState State : { Suspected, Detected })
+	{
+		Scent.State = State;
+		TestTrue(TEXT("A faint sound on top of a scent changes nothing"), Scent.IsOnlySmelled());
+		TestTrue(TEXT("A scent keeps a suspicion alive"), Scent.HasContact());
+	}
+
+	for (const EPangeaBeliefState State : { Tracked, Lost })
+	{
+		Scent.State = State;
+		TestFalse(TEXT("A scent that is left in the air is no contact"), Scent.HasContact());
+	}
+
+	PangeaSensesTests::Sense(Scent, EPangeaSense::Hearing, 0.3f);
+	TestTrue(TEXT("A sound is"), Scent.HasContact());
+
+	// The creature lost a target it had seen clearly; then a companion calls and something rustles.
+	FPangeaBelief Gone;
+	Gone.SenseConfidence[static_cast<int32>(EPangeaSense::Sight)] = GetLostConfidence(1.0f, Limits);
+	TestTrue(TEXT("It keeps searching"), Fuse(Gone) >= Limits.Suspect);
+	PangeaSensesTests::Sense(Gone, EPangeaSense::Told, 0.8f);
+	PangeaSensesTests::Sense(Gone, EPangeaSense::Hearing, 0.3f);
+	PangeaSensesTests::Sense(Gone, EPangeaSense::Smell, 0.4f);
+	TestNotEqual(TEXT("Hearsay does not find anybody"), GetNextState(Lost, Fuse(Gone), true, Limits), Tracked);
+
+	const float Timid = 800.0f;
+	TestEqual(TEXT("Far away nobody scares it"), GetUneaseRate(Timid, Timid, 1.0f), 0.0f);
+	TestTrue(TEXT("Strong nerves buy time"), GetUneaseRate(400.0f, Timid, 4.0f) < GetUneaseRate(400.0f, Timid, 1.0f));
+	TestEqual(TEXT("Right in front of it the nerve goes faster"), GetUneaseRate(0.0f, Timid, GetDefault<UPangeaSensesSettings>()->UneaseUpClose), 1.0f);
+
+	Belief.Relation = EPangeaRelation::Enemy;
+	Belief.Confidence = 1.0f;
+	const float Calm = GetThreat(Belief, 0.0f, 0.0f);
+	TestTrue(TEXT("Whoever hurt it is more dangerous"), GetThreat(Belief, 0.5f, 0.0f) > Calm);
+	TestTrue(TEXT("So is whoever comes running"), GetThreat(Belief, 0.0f, 600.0f) > Calm);
+	Belief.Relation = EPangeaRelation::Friend;
+	TestEqual(TEXT("Friends are no threat"), GetThreat(Belief, 1.0f, 600.0f), 0.0f);
+	return true;
+}
+
+#endif

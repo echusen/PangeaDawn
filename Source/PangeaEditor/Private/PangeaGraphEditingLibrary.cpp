@@ -4,6 +4,7 @@
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraph/EdGraphPin.h"
 #include "EdGraph/EdGraphSchema.h"
+#include "Kismet2/BlueprintEditorUtils.h"
 #include "ScopedTransaction.h"
 #include "UObject/UnrealType.h"
 
@@ -16,6 +17,53 @@
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaGraphEditing, Log, All);
 
 #define LOCTEXT_NAMESPACE "PangeaGraphEditingLibrary"
+
+FGuid UPangeaGraphEditingLibrary::AddGraphNode(UAGSGraph* Graph, const TSubclassOf<UAGSGraphNode> NodeClass, const FVector2D Position)
+{
+	if (!IsValid(Graph) || NodeClass == nullptr || NodeClass->HasAnyClassFlags(CLASS_Abstract) || !NodeClass->IsChildOf(Graph->NodeType))
+	{
+		UE_LOG(LogPangeaGraphEditing, Error, TEXT("AddGraphNode: %s does not take nodes of class %s."), *GetPathNameSafe(Graph), *GetNameSafe(NodeClass));
+		return FGuid();
+	}
+
+	const FScopedTransaction Transaction(LOCTEXT("AddGraphNode", "Add Graph Node"));
+	Graph->Modify();
+
+	if (Graph->EdGraph == nullptr)
+	{
+		// The schema class is private to the vendor module, so it is found by its name.
+		UClass* const SchemaClass = FindObject<UClass>(nullptr, TEXT("/Script/AGSGraphEditor.AssetGraphSchema_AGSGraph"));
+		if (SchemaClass == nullptr)
+		{
+			UE_LOG(LogPangeaGraphEditing, Error, TEXT("AddGraphNode: the schema of the AGS graph editor is missing."));
+			return FGuid();
+		}
+
+		Graph->EdGraph = FBlueprintEditorUtils::CreateNewGraph(Graph, NAME_None, UEdGraph_AGSGraph::StaticClass(), SchemaClass);
+		Graph->EdGraph->bAllowDeletion = false;
+	}
+
+	// Same steps as the New Node action of the AGS graph editor.
+	UEdGraph& EdGraph = *Graph->EdGraph;
+	EdGraph.Modify();
+	UEdNode_AGSGraphNode* const EditorNode = NewObject<UEdNode_AGSGraphNode>(&EdGraph, NAME_None, RF_Transactional);
+	UAGSGraphNode* const Node = NewObject<UAGSGraphNode>(EditorNode, NodeClass, NAME_None, RF_Transactional);
+	EditorNode->AGSGraphNode = Node;
+	Node->Graph = Graph;
+	Node->InitializeNode();
+
+	const bool bFromUI = false;
+	const bool bSelectNewNode = false;
+	EdGraph.AddNode(EditorNode, bFromUI, bSelectNewNode);
+	EditorNode->CreateNewGuid();
+	EditorNode->PostPlacedNewNode();
+	EditorNode->AllocateDefaultPins();
+	EditorNode->NodePosX = FMath::RoundToInt32(Position.X);
+	EditorNode->NodePosY = FMath::RoundToInt32(Position.Y);
+	RebuildRuntimeGraph(*Graph, EdGraph);
+
+	return Node->GetNodeId();
+}
 
 bool UPangeaGraphEditingLibrary::ConnectGraphNodes(UAGSGraph* Graph, const FGuid& FromNodeId, const FGuid& ToNodeId)
 {

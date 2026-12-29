@@ -17,6 +17,10 @@ public:
 	/** Ignores experience while the creature is not tamed or has reached MaxTamedLevel. */
 	virtual void AddExp_Implementation(int32 Exp) override;
 
+	/** Server only. Takes away Share, from 0 to 1, of the experience gained since the last level. The level stays. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Leveling")
+	void LoseExperience(float Share);
+
 protected:
 	virtual void BeginPlay() override;
 

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "Components/ActorComponent.h"
 #include "GameplayTagContainer.h"
+#include "WorldPartition/WorldPartitionStreamingSource.h"
 
 #include "Commands/PangeaCompanionOrder.h"
 
@@ -12,14 +14,17 @@ class AACFAIController;
 class AACFCharacter;
 class APDDinosaurBase;
 class APlayerController;
+class UAbilitySystemComponent;
+class UGameplayEffect;
 struct FACFDamageEvent;
 
 /**
  * The player's side of companion control: it keeps the list of tamed creatures near the player, runs the command wheel
  * and carries out orders through ACF's AI commands. Put it on the player controller, so it keeps working while riding.
+ * Its distances and rules are in the Project Settings under Pangea > Companions.
  */
 UCLASS(ClassGroup = (Pangea), Blueprintable, meta = (BlueprintSpawnableComponent))
-class PANGEADINOSAURAI_API UPangeaCompanionCommandComponent : public UActorComponent
+class PANGEADINOSAURAI_API UPangeaCompanionCommandComponent : public UActorComponent, public IWorldPartitionStreamingSourceProvider
 {
 	GENERATED_BODY()
 
@@ -45,7 +50,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	bool GetPointedOrder(EPangeaCompanionOrder& OutOrder) const;
 
-	/** Gives Order to the chosen recipient, or to every free companion in CommandRange. Returns how many obey. */
+	/** Gives Order to the chosen recipient, or to every free companion in Command Range. One that likes the player too little only follows. Returns how many obey. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Companions")
 	int32 GiveOrder(EPangeaCompanionOrder Order);
 
@@ -63,6 +68,22 @@ public:
 	/** Living tamed creatures, in the order they were first seen. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	TArray<APDDinosaurBase*> GetCompanions() const;
+
+	/** Tamed creatures that lost all their health and wait to be revived at the camp. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
+	TArray<APDDinosaurBase*> GetPackedCompanions() const;
+
+	/** Brings every packed companion back next to the player with full health. The rest point of the camp calls it. Returns how many came. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Companions")
+	int32 RevivePackedCompanions();
+
+	/** Uses up the Revive Item of the companion settings to bring back a fallen companion where it lies. Returns false without enough of them. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Companions")
+	bool ReviveWithItem(APDDinosaurBase* Creature);
+
+	/** True while Creature is close enough and free to give the player its CompanionEffect. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
+	bool IsHelping(const APDDinosaurBase* Creature) const;
 
 	/** What Creature does right now, for example "Following". */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
@@ -84,23 +105,19 @@ public:
 		return AttackTarget.Get();
 	}
 
+	/** Keeps the surroundings of every companion loaded, however far the player walks. */
+	virtual bool GetStreamingSources(TArray<FWorldPartitionStreamingSource>& StreamingSources) const override;
+
+	virtual const UObject* GetStreamingSourceOwner() const override
+	{
+		return this;
+	}
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-
-	/** Orders to everyone reach companions this close to the player. An order to one chosen creature always reaches it. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Companions", meta = (ClampMin = "0.0", Units = "cm"))
-	float CommandRange = 8000.0f;
-
-	/** A following companion that falls this far behind appears next to the player. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Companions", meta = (ClampMin = "0.0", Units = "cm"))
-	float CatchUpDistance = 7000.0f;
-
-	/** How far away the player can point out a place or a target. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pangea|Companions", meta = (ClampMin = "0.0", Units = "cm"))
-	float PointingRange = 6000.0f;
 
 private:
 	/** The leader hit something or was hit: following companions join in. */
@@ -123,7 +140,17 @@ private:
 	};
 
 	void RefreshCompanions();
+	void RememberHome(const APDDinosaurBase& Creature);
+	void RefreshPacked();
+
+	/** Offers to revive Creature while it lies within the player's reach. A fallen body does not touch ACF's interaction sphere. */
+	void UpdateRevivePrompt(APDDinosaurBase& Creature) const;
+	void ReturnToField(APDDinosaurBase& Creature, const FVector& Place, float HealthShare) const;
 	void UpdateLeader();
+
+	/** Gives the player the effects of the companions that help right now, and takes back the others. */
+	void UpdateEffects();
+
 	void UpdateCompanion(FCompanion& Companion) const;
 	void JoinFight(AActor* Enemy);
 	void SetWheelOpen(bool bOpen);
@@ -133,11 +160,24 @@ private:
 
 	APlayerController* GetPlayer() const;
 
+	/**
+	 * Middle of the map cell that each placed companion belongs to. A creature disappears together with its cell, even
+	 * when it stands next to the player, so these cells stay loaded.
+	 */
+	UPROPERTY(SaveGame)
+	TArray<FVector> CompanionHomes;
+
 	TArray<FCompanion> Companions;
+	TArray<TWeakObjectPtr<APDDinosaurBase>> Packed;
+
+	/** Companion effects that EffectTarget has now. */
+	TMap<TSubclassOf<UGameplayEffect>, FActiveGameplayEffectHandle> Effects;
+	TWeakObjectPtr<UAbilitySystemComponent> EffectTarget;
 	TWeakObjectPtr<APDDinosaurBase> Recipient;
 	TWeakObjectPtr<AActor> AttackTarget;
 	TWeakObjectPtr<AACFCharacter> ObservedLeader;
 	FTimerHandle RefreshTimer;
+	double LastRefreshSeconds = 0.0;
 	FVector2D WheelPointer = FVector2D::ZeroVector;
 	bool bWheelOpen = false;
 };

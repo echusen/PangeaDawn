@@ -68,7 +68,7 @@ void APangeaRevivalStone::BeginPlay()
 
 	if (UPangeaWorldStateSubsystem* const WorldState = UPangeaWorldStateSubsystem::Get(this))
 	{
-		WorldState->OnValueChanged.AddDynamic(this, &APangeaRevivalStone::HandleWorldStateChanged);
+		WorldState->OnValueChanged.AddUniqueDynamic(this, &APangeaRevivalStone::HandleWorldStateChanged);
 	}
 
 	Refresh();

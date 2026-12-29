@@ -17,7 +17,8 @@ public class PangeaQuests : ModuleRules
 				"AscentCoreInterfaces",
 				"AscentQuestSystem",
 				"AscentSaveSystem",
-				"InventorySystem"
+				"InventorySystem",
+				"PangeaCore"
 			}
 		);
 

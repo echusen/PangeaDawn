@@ -36,6 +36,15 @@ void UPangeaGASStatisticsComponent::BeginPlay()
 	Super::BeginPlay();
 }
 
+void UPangeaGASStatisticsComponent::LoseExperience(const float Share)
+{
+	const int32 Loss = FMath::RoundToInt32(GetCurrentExp() * FMath::Clamp(Share, 0.0f, 1.0f));
+	if (Loss > 0 && GetTotaleExpToNextLevel() > 0)
+	{
+		Super::AddExp_Implementation(-Loss);
+	}
+}
+
 void UPangeaGASStatisticsComponent::AddExp_Implementation(const int32 Exp)
 {
 	const IPDTameableInterface* const Tameable = Cast<IPDTameableInterface>(GetOwner()->FindComponentByInterface(UPDTameableInterface::StaticClass()));

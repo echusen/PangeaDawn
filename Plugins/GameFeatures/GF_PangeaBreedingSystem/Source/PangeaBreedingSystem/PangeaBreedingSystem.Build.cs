@@ -13,6 +13,6 @@ public class PangeaBreedingSystem : ModuleRules
 			PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "AscentGASRuntime" }); // Editor-only hatching/save regression.
 		}
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "InventorySystem", "UMG", "PangeaCore", "GameplayTags", "AscentCoreInterfaces", "AscentSaveSystem" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "InputCore", "EnhancedInput", "InventorySystem", "UMG", "PangeaCore", "GameplayTags", "AscentCoreInterfaces", "AscentSaveSystem" });
 	}
 }

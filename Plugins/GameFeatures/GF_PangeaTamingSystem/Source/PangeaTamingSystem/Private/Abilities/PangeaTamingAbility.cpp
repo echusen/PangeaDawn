@@ -6,7 +6,7 @@
 
 #include "Components/ACFInteractionComponent.h"
 #include "Components/PangeaTamingComponent.h"
-#include "DataAssets/TameSpeciesConfig.h"
+#include "Definitions/PangeaTamingFragment.h"
 
 void UPangeaTamingAbility::PreActivate(const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -38,7 +38,7 @@ void UPangeaTamingAbility::OnActionStarted_Implementation()
 
 	FGameplayTagContainer TagsToAdd;
 	const UPangeaTamingComponent* const Taming = IsValid(TargetActor) ? TargetActor->FindComponentByClass<UPangeaTamingComponent>() : nullptr;
-	const FGameplayTag ProgressTag = Taming != nullptr && Taming->TameSpeciesConfig != nullptr ? Taming->TameSpeciesConfig->InProgressTag : FGameplayTag();
+	const FGameplayTag ProgressTag = Taming != nullptr && Taming->TamingRules != nullptr ? Taming->TamingRules->InProgressTag : FGameplayTag();
 	if (ProgressTag.IsValid())
 	{
 		TagsToAdd.AddTag(ProgressTag);
@@ -65,7 +65,7 @@ void UPangeaTamingAbility::OnActionEnded_Implementation()
 	}
 
 	TamingComp->StartMinigame(
-		GetAvatarActorFromActorInfo(), TargetActor, TamingComp->TameSpeciesConfig != nullptr ? TamingComp->TameSpeciesConfig->TameDuration : 5.f);
+		GetAvatarActorFromActorInfo(), TargetActor, TamingComp->TamingRules != nullptr ? TamingComp->TamingRules->TameDuration : 5.f);
 }
 
 void UPangeaTamingAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
@@ -80,9 +80,9 @@ void UPangeaTamingAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 		{
 			FGameplayTagContainer Tags;
 
-			if (Taming->TameSpeciesConfig != nullptr && Taming->TameSpeciesConfig->InProgressTag.IsValid())
+			if (Taming->TamingRules != nullptr && Taming->TamingRules->InProgressTag.IsValid())
 			{
-				Tags.AddTag(Taming->TameSpeciesConfig->InProgressTag);
+				Tags.AddTag(Taming->TamingRules->InProgressTag);
 			}
 
 			UAbilitySystemBlueprintLibrary::RemoveLooseGameplayTags(GetAvatarActorFromActorInfo(), Tags);
