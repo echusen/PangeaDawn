@@ -6,7 +6,6 @@ Last checked against the source on 2026-12-24.
 
 ## Board rules still to serve
 
-- `n_543736`, `n_767230`: if the Desperate Man's quest is done before the timber step, he has an axe and fewer timber are required. Today the count is always 4, and nothing reads `DesperateManHasAxe`.
 - N0080: timber that is delivered feeds construction progress (camp safety, morale).
 
 ## Phase 2: depth

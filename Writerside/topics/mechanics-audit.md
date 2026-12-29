@@ -171,7 +171,7 @@ Found during this work:
 
 All 17 dialogue answers were run by script on 2026-12-23. Lines were skipped, so timing and cameras of the alternative answers were not judged. Saving and loading with three active quests keeps the quests, the tracked quest, the completed steps and the items.
 
-The second answers of the side quests only refuse the quest or raise `Intimidation`. The condition **Pangea Stat** can read `Intimidation`, but no dialogue uses it yet. Nothing reads `ScaredWomanDismissed`. Nothing reads `FatherTreatment` either, so the choice between the three treatments has no consequence yet.
+Since 2026-12-29 the side quests also have Persuasion and Intimidation answers, and `ScaredWomanDismissed`, `DesperateManHasAxe` and `FatherTreatment` have effects, see [Quests](quest-system.md). Played by script: hidden and shown answers, all six new answers, the flags, the greetings, saving and loading.
 
 ### Bugs fixed
 
@@ -209,7 +209,7 @@ The second answers of the side quests only refuse the quest or raise `Intimidati
 4. Four quests start at the same moment without a notice for each.
 5. Searching for the axe is instant. ~~Chopping has no wood chips and no "1 of 3" progress.~~ Fixed 2026-12-23: `NS_Pangea_WoodChips` plays on every hit and a message shows the progress. `Content/StylisedCombatFX` is missing, so the barrel effect drew black squares and was removed from the tree.
 6. ~~The prompt stays on "Tame" after a successful tame.~~ Fixed 2026-12-23.
-7. The Desperate Man offers timber help after the palisade is finished. Nothing reads `DesperateManHasAxe`.
+7. ~~The Desperate Man's help has no effect.~~ Fixed 2026-12-29: he gives 2 timber when the shrine is finished. After the palisade is built they are only spare material.
 8. ~~Respawn does not use the discovered shrine.~~ Fixed 2026-12-23.
 9. ~~The farm's breeding zone is drawn as a red wire box.~~ Fixed 2026-12-23.
 10. The village prompt says "Upgrade Village 2".

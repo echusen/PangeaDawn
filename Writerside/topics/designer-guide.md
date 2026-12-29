@@ -43,7 +43,8 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 | Make a boulder easier to break or its pieces fly further | `BP_Pangea_*Boulder` > Pangea > Boulder |
 | Change the charge of the Triceratops | `GA_Pangea_Charge` > Pangea > Charge |
 | Change how far from a mine a creature can be assigned | The mining site definition > Mining > Creature > *Creature Assign Range* |
-| Show a dialogue answer only to a persuasive player | The answer > conditions > **Pangea Stat** |
+| Show a dialogue answer only to a persuasive player | The arrow that leads to the answer > *Activation Conditions* > **Pangea Stat**. Not on the answer itself: ACF ignores conditions there |
+| Change what a persuaded or threatened villager hands over | The answer > *Activation Actions* > `ACF_AddItemToLocalPlayer_BP`, see [Quests](quest-system.md) |
 
 ## For programmers
 

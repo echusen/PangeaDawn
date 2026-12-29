@@ -59,7 +59,7 @@ Read it with `UPangeaProgressionLibrary::GetBonus(Character, Attribute)` in C++ 
 
 ## Ask for a stat in a quest or dialogue
 
-Put the condition **Pangea Stat** (`UPangeaStatCondition`) on a dialogue answer or a quest node and choose the stat and the points it needs. Intimidation there also counts the harsh answers of the side quests (`Pangea.WorldState.Intimidation`). No dialogue uses the condition yet.
+Add the condition **Pangea Stat** (`UPangeaStatCondition`) and choose the stat and the points it needs. In a dialogue it goes on the arrow that leads to the answer, because ACF ignores conditions on the answer itself. An answer that is out of reach is not shown. Intimidation there also counts the harsh answers of the side quests (`Pangea.WorldState.Intimidation`). The three side quests use it, see [Quests](quest-system.md).
 
 ## What changes numbers today
 

@@ -37,7 +37,36 @@ A world-state value is a whole number stored under a gameplay tag below `Pangea.
 | `UPangeaWorldStateCondition` | `WorldState/PangeaWorldStateCondition.h` | Compares a value in a graph |
 | `UPangeaWorldStateSaveComponent` | `WorldState/PangeaWorldStateSaveComponent.h` | Saves the values; sits on the player controller |
 
-`ScaredWomanDismissed`, `DesperateManHasAxe` and `FatherTreatment` are written, but nothing reads them yet. `Intimidation` is counted by the condition **Pangea Stat**, which no dialogue uses yet.
+`Intimidation` is counted by the condition **Pangea Stat**.
+
+## Choices and their consequences
+
+Each of the three side quests has two extra answers. Persuasion needs 15 points (a new player has 10, the first Persuasion skill adds 5). Intimidation needs 13 (a new player has 12.8, each harsh answer adds 1).
+
+| Dialogue | Persuasion | Intimidation (+1 reputation, no quest) |
+|---|---|---|
+| `DLG_Pangea_ScaredWoman_N0081` | Feather quest and 2 fruit | She tells where the axe is; sets `ScaredWomanDismissed` |
+| `DLG_Pangea_DesperateMan_N0115` | Shrine quest and the first of the 3 headstones | 1 timber |
+| `DLG_Pangea_Daughter_N0090` | Remedy quest and 5 arrows | 10 arrows |
+
+| Choice | Later effect |
+|---|---|
+| Shrine finished (`DesperateManHasAxe`) | He gives 2 timber. If the palisade still needs timber, they count towards the 4 |
+| `ScaredWomanDismissed` | She keeps her distance after the timber is delivered (`WDLG_Pangea_Palisade_Dismissed`) |
+| `FatherTreatment` | The blacksmith greets the player differently (`DLG_Pangea_Blacksmith`): 0 neutral, 1 grateful, 2 and 3 still ill. He appears when the settlement reaches level 1 |
+
+Conditions on an answer node do nothing: `UADSDialogueResponseNode` never checks them. Put them on the arrow to the answer. On start nodes and character lines they work.
+
+### Placeholder lines
+
+These lines are not from the board and need the writer.
+
+| Asset | Lines |
+|---|---|
+| `DLG_Pangea_ScaredWoman_N0081`, `DLG_Pangea_DesperateMan_N0115`, `DLG_Pangea_Daughter_N0090` | The answers that start with `[Persuasion]` or `[Intimidation]`, and the reply to each |
+| `DLG_Pangea_Blacksmith` | All three greetings |
+| `WDLG_Pangea_Palisade_Dismissed` | The whole bark |
+| `DLG_Pangea_ScaredWoman_Feathers` | The whole dialogue |
 
 ## Objectives
 
