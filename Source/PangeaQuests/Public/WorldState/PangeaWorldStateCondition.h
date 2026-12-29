@@ -25,7 +25,8 @@ enum class EPangeaWorldStateComparison : uint8
 /**
  * Passes when a world-state value (UPangeaWorldStateSubsystem) compares true against a number.
  *
- * Use it on dialogue answers and quest nodes that depend on an earlier choice. Keys that were never written read as 0,
+ * Use it on dialogue lines and quest nodes that depend on an earlier choice. For a dialogue answer, put it on the arrow
+ * that leads to the answer: ACF ignores conditions on the answer itself. Keys that were never written read as 0,
  * so "ScaredWomanReassured AtLeast 1" fails until the flag is raised.
  */
 UCLASS(Blueprintable,

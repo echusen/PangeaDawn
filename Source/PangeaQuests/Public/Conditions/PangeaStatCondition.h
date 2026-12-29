@@ -8,8 +8,8 @@
 #include "PangeaStatCondition.generated.h"
 
 /**
- * Passes when the player has at least Minimum points in a stat. Use it on dialogue answers that need, for example,
- * Persuasion or Intimidation, and on quest nodes.
+ * Passes when the player has at least Minimum points in a stat, for example Persuasion or Intimidation. For a dialogue
+ * answer, put it on the arrow that leads to the answer: ACF ignores conditions on the answer itself.
  */
 UCLASS(Blueprintable, BlueprintType, EditInlineNew, CollapseCategories, meta = (DisplayName = "Pangea Stat", Keywords = "Attribute Persuasion Intimidation Skill Check Dialogue"))
 class PANGEAQUESTS_API UPangeaStatCondition : public UAGSCondition
