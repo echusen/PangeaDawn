@@ -1,6 +1,6 @@
 # Creature profiles: implementation and migration
 
-> Engineering record from October 2026 about the move to character profiles. Results and versions here are not current. For the current state, see [Dinosaurs and companions](dinosaur-ai.md).
+> Engineering record from October 2026 about the move to character profiles. Since 2026-12 the profile is part of the creature definition itself (`CD_*`); the `DA_Character_*` assets and `PangeaACFProfileFragment` named below no longer exist. Results and versions here are not current. For the current state, see [Dinosaurs and companions](dinosaur-ai.md).
 
 **B03 follow-up:** [breeding persistence/replication](acf-breeding-persistence.md)
 is rebuilt and native Editor regression-verified: **25 passed, 0 failed, 0 skipped**.
@@ -120,7 +120,7 @@ rather than silently substituting unrelated sample balance.
 ## Corrected-value input row and resource persistence
 
 The user chose to retain the corrected values, not restore the doubled values.
-Created `/Game/Yarin/DT_Pangea_CreatureAttributes.DT_Pangea_CreatureAttributes`
+Created `/Game/_Game/Core/Attributes/DT_Pangea_CreatureAttributes.DT_Pangea_CreatureAttributes`
 with an `ACFAttributeInits` row named `Triceratops_Adult`, and assigned that row on
 `DA_Character_Triceratops`. It explicitly initializes Strength, Endurance,
 Intelligence, Constitution and Dexterity to **0**, matching the captured inputs.
@@ -135,7 +135,7 @@ runtime outputs, including effects and ability counts.
 A real spawned-adult save round trip initially failed: damaged health 37 stayed
 at the test's mutated health 9 after load. The configured sample serialization
 table contained only the five primary attributes. It was duplicated to
-`/Game/Yarin/DT_Pangea_SerializableAttributes.DT_Pangea_SerializableAttributes`,
+`/Game/_Game/Core/Attributes/DT_Pangea_SerializableAttributes.DT_Pangea_SerializableAttributes`,
 preserving all existing keys and adding **Health, Stamina, Mana and Equilibrium**.
 `Config/DefaultPlugins.ini` now selects this project-owned table for
 `SerializableAttributes`; `AttributesByCurveRow` is unchanged. This is a global
@@ -280,7 +280,7 @@ targets current Health/Equilibrium and has empty SetByCaller tags. The parent
 snapshots, however, collect **maxima**, and the genetics rules combine those
 maxima. Treating their results as extra bonuses would inflate offspring stats.
 
-Created and compiled `/Game/Yarin/GE_Pangea_InheritedStatTargets`: Infinite,
+Created and compiled `/Game/_Game/Core/Attributes/GE_Pangea_InheritedStatTargets`: Infinite,
 Override MaxHealth and MaxEquilibrium, with SetByCaller tags
 `RPG.Statistics.Health` and `RPG.Statistics.Equilibrium`. Readback verified these
 fields. The old effect asset is untouched. Binding changed only the

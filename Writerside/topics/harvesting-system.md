@@ -26,7 +26,7 @@ Paths are relative to `Plugins/GameFeatures/GF_PangeaHarvestingSystem/Source/GF_
 
 ## Current resources
 
-Read from the assets on 2026-12-24. They are in `/Game/Yarin/Harvesting/`.
+Read from the assets on 2026-12-24. They are in `/Game/_Game/HarvestingSystem/`.
 
 | Definition | Tool | Swings | Yield | Experience |
 |---|---|---|---|---|

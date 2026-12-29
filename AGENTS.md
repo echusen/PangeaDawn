@@ -15,7 +15,10 @@
   `BP_Pangea_*`, `WBP_Pangea_*`, `DA_Pangea_*`). Keep the original unchanged.
   Parent/dependency references do not grant permission to modify vendor assets.
   New Editor assets go under `/Game/Yarin` unless
-  the user explicitly specifies another destination. Do not edit `Content/FullSample`
+  the user explicitly specifies another destination. That folder is only
+  the inbox: once an asset is in use, move it to its folder in `/Game/_Game`
+  (layout in `Docs/Index/content.md`), fix up redirectors and update hard-coded
+  paths in `Config/`, plugin `Config/Settings.ini` and C++. Do not edit `Content/FullSample`
   or `Content/AnimationLibrary` as a shortcut.
 - Preserve unrelated and pre-existing changes. A vendor file already dirty in
   git is not permission to edit or discard it. Restore only changes whose

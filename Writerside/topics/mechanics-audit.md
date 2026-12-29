@@ -30,7 +30,7 @@ Creature attacks were repaired as well. The attack montages had lost their motio
 Added on 2026-12-23:
 
 - **Quest focus.** The quest log stays on the quest line the player works on (`PangeaQuestFocusComponent`), also after loading a save.
-- **Danger zone.** A ring of miasma around three iron nodes kills a player on foot. A Triceratops or Ceratosaurus mount crosses it unharmed. The damage (120 per second) is tuned for 422 health; raise it for stronger players.
+- **Danger zone.** A ring of miasma around three iron nodes kills a player on foot. A Triceratops mount crosses it unharmed. The damage (120 per second) is tuned for 422 health; raise it for stronger players.
 - **Nest raid.** Coming close to the wild nest brings a Ceratosaurus that fights the parents. The fight is close: in one test the parents died and the raider won with 5 of 788 health, in another the raider died and one parent survived with 200 of 450. Help from the player decides it. The raid can start once more after each load, but only while a parent is alive.
 - **Revival stone.** Unlocks with the shrine quest. The player returns there after a death nearby.
 - Nests stay empty and feeding progress is kept after loading.
@@ -41,16 +41,22 @@ Added on 2026-12-24:
 - **Companion list.** The left side of the HUD shows every tamed creature nearby with level, health and what it is doing.
 - **Notifications.** Messages are cards on the left that wrap, stack and stay long enough to be read. Long texts no longer run across the screen.
 - **Companion team.** Tamed creatures were on `Teams.Heroes`, which is hostile to `Teams.Dinosaurs`, so they hunted every calm wild creature, including the one being tamed. They now have their own team, `Teams.Companions`: they fight enemies and predators and leave calm wild creatures alone until ordered to attack.
-- **Taming minigame.** Press the shown key while the marker is in the green zone. Every species uses it, with its own speed, zone, hits and mistakes (`DA_Pangea_Tame_*`). Taco, Meddylos, Korro and the Triceratops need fruit for each feeding. The Ceratosaurus still costs 20 arrows and 100 health, which looks like a placeholder.
+- **Taming minigame.** Press the shown key while the marker is in the green zone. Every species uses it, with its own speed, zone, hits and mistakes (taming block of its creature definition). Taco, Meddylos, Korro and the Triceratops need fruit for each feeding. The Ceratosaurus cannot be tamed since 2026-12-27.
 - **Mounted charge.** The middle mouse button (gamepad: right trigger) makes a ridden Triceratops charge: wider view, knocked-over enemies, hit-stop, camera shake.
 - **Boulders.** A charge smashes a boulder into Chaos pieces and leaves stone to gather. Two spawners place two boulders each and replace them after 10 minutes.
 - **Mounted weapons.** The left mouse button swings the rider's melee weapon. If it is sheathed, the first click draws it. An iron sword did 72 damage to a Ceratosaurus from the saddle.
-- **A creature in the mine.** A tamed creature can haul ore: Triceratops +50 %, Korro +40 %, Ceratosaurus +25 %, others +10 %, plus 1 % per point of strength. It does not follow or fight while it works. The mine page shows the bonus first, and the assignment is saved.
+- **A creature in the mine.** A tamed creature can haul ore: Triceratops +50 %, Korro +40 %, others +10 %, plus 1 % per point of strength. It does not follow or fight while it works. The mine page shows the bonus first, and the assignment is saved.
 - **Resources.** Stone, branches, fruit and now iron come from spawners; the three hand-placed iron nodes are gone.
 
 Open: nothing in the project brings back a tamed creature that dies. The nest raider killed a level 3 Triceratops in about 20 seconds.
 
-Not built: prone (no animations), a mission-log filter.
+Added on 2026-12-27:
+
+- **Struggle taming.** Meddylos is grabbed from a crouch and fights back. The creature pulls in one of four directions and the player answers with the key shown on the screen. Six right answers win, then the hero feeds it. Three mistakes, and it throws the hero off and runs. The scene uses six camera shots, five Kimodo clips and the creature's own animations.
+- **Growing up.** A hatchling starts with 35 percent of its inherited stats, grows for ten minutes of play time, and becomes a tame adult that can be ridden.
+- **Noticing.** Enemies no longer see the player at once. A ring over the enemy fills while it notices the player, faster when the player is close, upright or running. It turns red when the fight starts.
+- **Prone.** Z lies down and gets up again. The player crawls slowly and is hard to see.
+- **Mission log filter.** The Quests tab has the buttons All, Active and Finished.
 
 Found during this work:
 
@@ -60,7 +66,7 @@ Found during this work:
    - **Creatures had a worse form of this. Fixed 2026-12-23.** ACF's ragdoll follows a bone named `Pelvis`, which the creature rigs do not have. After a heavy hit a Triceratops rose and spun like a helicopter (7.7 cm and 90 degrees per frame) and a Ceratosaurus sank through the ground. The creature Blueprints now name the right bone (`Root_M`, or `Root` for the Ceratosaurus and Korro), and hits no longer knock creatures down.
    - **Killed creatures stayed on their feet. Fixed 2026-12-23.** They had no death animation, so nothing happened and the Triceratops and Ceratosaurus stood there for good. They now fall as a ragdoll. The Ceratosaurus uses its own physics asset, `PHYS_Pangea_Ceratosaurus`, because the original made it sink into the ground.
 3. ~~The Map tab of the in-game menu is a blank page.~~ Fixed 2026-12-23: `MapArea_Demo` covers 400 by 400 metres around the camp and shows a baked top-down picture. ACF ignores areas with priority 0, and it misses the area the player starts in, so `BP_Pangea_Player` selects that area half a second after it begins play. Bake the picture again when the terrain changes.
-4. ~~Creature and egg icons on the farm page are blank. The axe icon is almost invisible.~~ Fixed 2026-12-23: 14 icons in `/Game/Yarin/UI/Icons`, rendered from the real meshes. The parchments and the feathers share the bag icon, like their pickup mesh.
+4. ~~Creature and egg icons on the farm page are blank. The axe icon is almost invisible.~~ Fixed 2026-12-23: 14 icons in `/Game/_Game/UI/Icons`, rendered from the real meshes. The parchments and the feathers share the bag icon, like their pickup mesh.
 5. The orange office chair near the settlement is `SO_Chair`, a sit spot from the NPC routine test. It is not the settlement marker, as this list said before. It still needs a fitting mesh.
 
 ## Summary
@@ -76,11 +82,11 @@ Found during this work:
 | Walk, crouch, crouch-walk | Yes | Yes | Played | Tutorial Move and Sneak steps. |
 | Jump | Yes | Yes | Assets only | `GA_Pangea_Jump`. |
 | Sprint | not listed | Yes | Played | Holding Shift before moving did nothing. Fixed. |
-| Laying, laying-walk | No | Missing | | Needs a prone stance, capsule change and animations. |
+| Laying, laying-walk | No | Yes, new | Played | Z. The capsule shrinks to 34 cm and the hero crawls at 50 cm/s. An attack or a fall ends it. |
 | Barrel roll | Yes | Yes | Played | Tutorial Roll step. |
 | Inventory, taking items, equipping | Yes | Yes | Played | The first attack after equipping only draws the weapon. |
 | Player attributes | Yes | Yes | Assets only | The Status tab was not opened. |
-| Mounting | Yes | Yes | Played | Triceratops and Cerato. Holding Shift gallops: Triceratops reaches 1000 cm/s, the camera widens and the ground shakes with the steps. A quick tap on W no longer sprints. Dismounting beside a Triceratops trapped the player in the ground; fixed 2026-12-24. |
+| Mounting | Yes | Yes | Played | Triceratops only since 2026-12-27; the Ceratosaurus can no longer be tamed. Holding Shift gallops: Triceratops reaches 1000 cm/s, the camera widens and the ground shakes with the steps. A quick tap on W no longer sprints. Dismounting beside a Triceratops trapped the player in the ground; fixed 2026-12-24. |
 | Mounted combat | Yes | Yes | Played | Left mouse button: rider's melee weapon. Middle mouse button: Triceratops charge. Space triggers the bite. It was blocked by the stamina bug before. The bite stays in place without a target and turns smoothly to a set target. The HUD shows no mount health or stamina. |
 | Companion combat | Critical, ongoing | Yes | Played | The command wheel gives attack, stay, follow and go-there orders. A tamed Korro attacked the Triceratops the player hit, and the Triceratops hit back. The target was switched to the enemy team by script, because wild dinosaurs are friendly (see design decisions). |
 | Dealing and receiving damage | Yes | Yes | Played | |
@@ -97,9 +103,9 @@ Found during this work:
 | Spawning eggs when bred | High, no | Yes | Played | The farm spawns an egg. The egg mesh is a white cube. |
 | Spawning eggs near wild parents, stealing eggs | High, no | Yes, new | Played | One Triceratops nest, raided once by a Ceratosaurus. |
 | Incubation with attributes | Yes | Yes | Played | 5 seconds. Child health 450 from two 450 parents. |
-| Befriending | Yes | Yes | Played | One timing minigame for every species. Korro was tamed with it on 2026-12-24. |
+| Befriending | Yes | Yes | Played | Two experiences: a timing minigame while feeding (Triceratops, Korro, Taco), and a struggle that the player has to win (Meddylos). |
 | Breeding | Yes | Yes | Played | The page opens at the farm. The pairing was started by script. |
-| Storing resources | Yes | Yes | Assets only | `BP_SettlementStockpile`. |
+| Storing resources | Yes | Yes | Assets only | `BP_Pangea_MiningStockpile_HybridPrototype`, next to the better mine. |
 | Upgrading buildings | Yes | Yes | Played | The Upgrade button raised level 0 to 1 and the Blacksmith vendor appeared. Both levels now cost resources and show a notification. |
 | Settlement attributes | High, ongoing | Partly, new | Played | The page lists costs, the perk and the new facilities. No settlement statistics. |
 | Mining site, carts | Yes | Prototype | Played | Unlocks at settlement level 2. Founding, upgrades 1 to 5, production, delivery, chest, losing and hiring miners, saving and loading work. The bodies are placeholders. Most assets carry a `_Test` suffix. |
@@ -108,7 +114,7 @@ Found during this work:
 | Tracking | Yes | Yes | Played | LearnToTrack quest. |
 | Dialogue, quests | Yes | Yes | Played | |
 | Quest branching | Low, no | Partly | Played | All 17 answers in 8 dialogues run to the end and set their flags. Four of them start a side quest. |
-| Mission log | Low, no | Partly | Played | The Quests tab lists quests with their state. There is no filter. |
+| Mission log | Low, no | Yes | Played | The Quests tab lists quests with their state and filters them by all, active and finished. |
 
 ## Tab 2: loops
 
@@ -142,9 +148,9 @@ Found during this work:
 |---|---|
 | One polished region | Not judged here |
 | Settlement with two different stages | Works |
-| Five species, one of each type | Five: Triceratops, Ceratosaurus, Korro, Taco, Meddylos. Taco and Meddylos were added and played on 2026-12-23. They have single-colour placeholder skins, and Meddylos has no hit animation. Both can be identified since 2026-12-23. Doro is a re-used Korro |
+| Five species, one of each type | Five: Triceratops, Ceratosaurus, Korro, Taco, Meddylos. Taco and Meddylos were added and played on 2026-12-23. They have single-colour placeholder skins, and Meddylos has no hit animation. Both can be identified since 2026-12-23. Doro has its own model since 2026-12-28; wild ones can be tamed, quest raiders cannot |
 | Melee, ranged, mounted and companion combat | All four played |
-| Two taming experiences | Built: crouched feedings with the timing minigame (played with Korro on 2026-12-24), and the minigame alone (set up for the Ceratosaurus, no play-test of the new minigame on record) |
+| Two taming experiences | Built: crouched feedings with the timing minigame (played with Korro on 2026-12-24), **but only this one.** The second one was the Ceratosaurus, which cannot be tamed since 2026-12-27. All tameable species now use crouched feedings. Raising a stolen egg may count as the second one |
 | One breeding cycle with inherited attributes | Works |
 | Tracking, identification, discoveries | Tracking and identification work |
 | Manual gathering and one automated mining site | Trees work. Mining is a prototype |
@@ -165,7 +171,7 @@ Found during this work:
 
 All 17 dialogue answers were run by script on 2026-12-23. Lines were skipped, so timing and cameras of the alternative answers were not judged. Saving and loading with three active quests keeps the quests, the tracked quest, the completed steps and the items.
 
-The second answers of the side quests only refuse the quest or raise `Intimidation`. Nothing in the current chapter reads `Intimidation` or `ScaredWomanDismissed`. Nothing reads `FatherTreatment` either, so the choice between the three treatments has no consequence yet.
+The second answers of the side quests only refuse the quest or raise `Intimidation`. The condition **Pangea Stat** can read `Intimidation`, but no dialogue uses it yet. Nothing reads `ScaredWomanDismissed`. Nothing reads `FatherTreatment` either, so the choice between the three treatments has no consequence yet.
 
 ### Bugs fixed
 
@@ -247,8 +253,8 @@ Tree chopping, stone and iron mining, and the strike, pick-up and drop of the mi
 
 ## Design decisions needed
 
-- `DA_PangeaTeamConfig` makes dinosaurs friendly to heroes. Wild dinosaurs therefore only fight when they are provoked. The Ceratosaurus is the exception since 2026-12-23: it is on `Teams.Enemies` and attacks the player on sight. Taming it still works and moves it to `Teams.Companions` (`Teams.Heroes` before 2026-12-24).
-- Species attributes are placeholder balance: Triceratops 450 health, Cerato 788, Korro 175. A hatchling inherits full adult health, because there is no growth system.
+- `DA_PangeaTeamConfig` makes dinosaurs friendly to heroes. Wild dinosaurs therefore only fight when they are provoked. The Ceratosaurus is the exception since 2026-12-23: it is on `Teams.Enemies` and attacks the player on sight. It cannot be tamed since 2026-12-27.
+- Species attributes are placeholder balance: Triceratops 450 health, Cerato 788, Korro 175. On 2026-12-28 the Constitution of Cerato (25.76) and Korro (8.125) was raised, because both had half of that health in play. A creature initialized twice, like the Doros of an ACF spawner, gets double health and stamina. A hatchling starts with 35 percent of its inherited health since 2026-12-27.
 
 ## Ranked backlog
 
@@ -260,7 +266,7 @@ Items 1 to 7 and resting from the first version of this list are done.
 4. ~~Blacksmith recipes~~ Done 2026-12-23: at settlement level 2 the blacksmith offers an Iron Sword (50 damage) for 4 metal and 2 branches.
 5. ~~Icons.~~ Done 2026-12-23. **Villager bodies.**
 6. ~~Revival stones.~~ Done 2026-12-23.
-7. **Mission log filter, prone stance.**
+7. ~~Mission log filter, prone stance.~~ Done 2026-12-27.
 
 ## Test method note
 

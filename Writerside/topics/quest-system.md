@@ -10,8 +10,8 @@ Quests and dialogues are ACF graph assets. The project adds objectives, actions,
 | Tutorial objectives | `Source/Pangea_Dawn/Public/ACF/PangeaTutorialObjectives.h` |
 | Dialogue helper | `Source/Pangea_Dawn/Public/ACF/PangeaDialogueLibrary.h` |
 | Editor tool for graph assets | `Source/PangeaEditor/Public/PangeaGraphEditingLibrary.h` |
-| Quest and dialogue assets | `/Game/Yarin/Quests/` |
-| Quest registry | `/Game/Yarin/Quests/DT_Pangea_Quests` |
+| Quest and dialogue assets | `/Game/_Game/Quests/` |
+| Quest registry | `/Game/_Game/Quests/DT_Pangea_Quests` |
 
 ## Quest chain
 
@@ -22,6 +22,7 @@ Quests and dialogues are ACF graph assets. The project adds objectives, actions,
    - `Quest.ScaredWoman`, then `Quest.ScaredWomanFeathers`
    - `Quest.DesperateMan`, then `Quest.Headstones`
    - `Quest.Daughter`, then `Quest.HerbalRemedy` and `Quest.WaterReeds`
+5. `Quest.LearnToTrack` ends with the first creature the player tames. It continues in `Quest.TacoCompanion` or `Quest.MeddylosCompanion`. Their Doro wave is skipped once `Quest.BuildPalisade` has set `PalisadeStarted`.
 
 The state of each quest is in the [opening chapter backlog](opening-chapter-gaps.md).
 
@@ -36,7 +37,7 @@ A world-state value is a whole number stored under a gameplay tag below `Pangea.
 | `UPangeaWorldStateCondition` | `WorldState/PangeaWorldStateCondition.h` | Compares a value in a graph |
 | `UPangeaWorldStateSaveComponent` | `WorldState/PangeaWorldStateSaveComponent.h` | Saves the values; sits on the player controller |
 
-`Intimidation`, `ScaredWomanDismissed`, `DesperateManHasAxe` and `FatherTreatment` are written, but nothing reads them yet.
+`ScaredWomanDismissed`, `DesperateManHasAxe` and `FatherTreatment` are written, but nothing reads them yet. `Intimidation` is counted by the condition **Pangea Stat**, which no dialogue uses yet.
 
 ## Objectives
 
@@ -65,16 +66,16 @@ These actions can run on a quest or dialogue node. Each has the gates `SkipWhenS
 | Class | Job |
 |---|---|
 | `APangeaSearchArea` | Area on the map that the player searches |
-| `APangeaInspectSpot` | Spot that gives an item, for example feathers under a felled tree |
+| `APangeaInspectSpot` | Spot that gives an item, for example feathers under a felled tree. The player's `Looting` bonus raises the chance, see [Stat modifiers](stat-modifiers.md) |
 | `APangeaConstructionSite` | Building that grows over time. World-state flags can speed it up. The palisade uses it |
 | `APangeaRevivalStone` | Respawn point. Its flag unlocks it. Without an unlocked stone the player returns to the PlayerStart |
-| `UPangeaCreatureFleeComponent` | Lets a creature flee at low health or after a surprise hit, then disappear |
-| `UPangeaQuestFocusComponent` | Selects the next quest to track when one ends |
+| `UPangeaCreatureFleeComponent` | Lets a creature flee at low health or after a surprise hit, then disappear. With `SetLeavesWorld(false)` it stays in the world |
+| `UPangeaQuestFocusComponent` | Selects the next quest to track when one ends. If a quest has several possible follow-ups, chain them in `FollowUpQuests` |
 
 ## Add a quest
 
 1. Add the quest and objective tags.
-2. Create the quest graph `AQS_Pangea_<Name>` in a folder under `/Game/Yarin/Quests/`.
+2. Create the quest graph `AQS_Pangea_<Name>` in a folder under `/Game/_Game/Quests/`.
 3. Add it to `DT_Pangea_Quests`.
 4. Give each target actor a quest target component. A compass pin also needs a marker with the `Marker.Quest` category.
 5. Start it from the previous quest or from a dialogue.
@@ -91,6 +92,9 @@ ACF calls the save event on a worker thread. A save callback may only copy value
 - **Complete objectives by node id.** Completing by tag is not safe in ACF when quests run in parallel.
 - **Talk objectives clear bindings.** `ACF_TalkToObjective_BP` removes every binding to `OnDialogueEnded`. The project character `BP_Pangea_NPC` binds again. Without that the AI of the character stays paused.
 - **Voice-overs and level changes.** `PangeaQuestsModule.cpp` stops world dialogues when a level unloads. Without it, loading a save during a voice-over crashes.
+
+- **A success node waits for all its parents.** A quest with several endings needs one success node for each.
+- **Saving a quest with a table creates a row named after the asset.** Set the row name, or the quest is listed twice in `DT_Pangea_Quests`.
 
 ## Tests
 

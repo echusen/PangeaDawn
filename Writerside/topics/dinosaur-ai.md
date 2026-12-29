@@ -21,19 +21,20 @@ The mount, vault and save components are part of `APDDinosaurBase`. The taming, 
 
 ## Creature definition
 
-`UPangeaCreatureDefinition` holds `SpeciesId`, `CreatureClass`, the gender rule, an icon and a list of fragments:
+`UPangeaCreatureDefinition` is the only data asset of a creature. It is an ACF character data asset, so team, attributes, abilities, mesh, capsule and portrait are in the asset itself and ACF spawners take it directly. It adds `SpeciesId`, `CreatureClass`, the gender rule and these fragments:
 
 | Fragment | Used by |
 |---|---|
-| `UPangeaACFProfileFragment` | ACF character profile: stats, abilities, equipment |
 | `UPangeaTamingFragment` | [Taming](taming-system.md) |
 | `UPangeaBreedingFragment` | [Breeding](breeding-system.md) |
-| `UPangeaHuntingFragment` | [Hunting and tracking](hunting-system.md) |
+| `UPangeaGrowthFragment` | Growing up, see [Breeding](breeding-system.md) |
+| `UPangeaHuntingFragment`, `UPangeaCreatureLogFragment` | [Hunting and tracking](hunting-system.md) |
+| `UPangeaSensesFragment` | [Senses](creature-senses.md) |
 | `UPangeaMiningFragment` | Nothing yet. It exists, but no code reads it; creature bonuses are set on the [mining](mining-system.md) site |
 
 A creature only needs the fragments it uses. Code that spawns a creature must call `SetCreatureDefinition` before the actor finishes spawning.
 
-The initializer uses the first profile it finds: one that was already applied, then an ACF component set to initialise itself, then the profile in the definition. A creature with neither a profile nor an attribute row falls back to a sample row and logs a warning. Its stats are then wrong.
+The initializer uses the first profile it finds: one that was already applied, then an ACF component set to initialise itself, then the definition, once its ACF part has a team. A creature with neither a team in its definition nor an attribute row falls back to a sample row and logs a warning. Its stats are then wrong.
 
 ## Teams and temper
 
@@ -41,7 +42,7 @@ The initializer uses the first profile it finds: one that was already applied, t
 |---|---|---|
 | `Teams.Dinosaurs` | Calm wild creatures | Friendly to the player until provoked |
 | `Teams.Predators` | Wild hunters | Hostile to every other team |
-| `Teams.Enemies` | Ceratosaurus, Doros, provoked creatures | Attack the player on sight |
+| `Teams.Enemies` | Ceratosaurus, Doro raiders, provoked creatures | Attack the player on sight |
 | `Teams.Companions` | Tamed creatures | Fight enemies and predators only |
 
 A hit from a hostile team, or from any tamed creature, provokes a wild creature. It joins its `ProvokedTeam`, fights, and calms down `CalmDownSeconds` (default 8) after it loses its target. `Provoke` can also be called directly, for example when an egg is stolen.
@@ -53,6 +54,7 @@ A hit from a hostile team, or from any tamed creature, provokes a wild creature.
 | Wild and tameable | Tame | Starts [taming](taming-system.md) |
 | Tamed, mount role | Mount | Mounts through ACF |
 | Tamed, companion role | Pet | Writes a log line only; petting is not built |
+| Hostile, or in a fight | none | |
 | Mounted or working in a mine | none | |
 
 ## Mounts and charge
@@ -93,7 +95,25 @@ A creature gains experience only while it is tamed: from its own kills, and from
 7. Add an entry to the [creature log](hunting-system.md) if the player can identify it.
 8. Spawn it in Play In Editor and check stats, team, attack, death and save.
 
-`/Game/Yarin/Creatures/Taco/` is a complete small example. Walk, jog and sprint speeds for each species are in the [audit](mechanics-audit.md).
+`/Game/_Game/Characters/Dinosaurs/Taco/` is a complete small example. Walk, jog and sprint speeds for each species are in the [audit](mechanics-audit.md).
+
+## Noticing the player
+
+Creatures notice the player with their own [senses](creature-senses.md) and report it to `UPangeaStealthComponent` on the player controller. For other enemies, such as people, that component does the noticing itself. It takes the player out of the engine's sight sense and gives ACF the same event later, when the awareness of that enemy is full.
+
+- Awareness rises with a clear view inside the enemy's sight range and angle. It rises faster when the player is close, in front of the enemy, or running.
+- Crouching cuts the sight range to 70 percent, lying down to 40 percent. Both also slow the rise.
+- Steps are heard from behind and through walls. A crouched player is heard within about 2 m, a prone player not at all.
+- An unseen player is forgotten after 6 seconds (`SecondsToForget`). After a fight an enemy stays half alert.
+- Only enemies that attack on their own use it. A provoked creature attacks at once.
+
+Measured at 12 m in front of a Ceratosaurus, standing still: about 3 seconds upright, about 10 seconds crouched, never when prone.
+
+`UPangeaStealthWidget` in `WBP_PangeaHUDRoot` draws a ring over every enemy that is becoming aware. Enemies outside the picture get a ring at the edge, in their direction.
+
+The footstep noise of ACF is switched off for the player (`FootstepNoise...` maps of `EffetsComp` in `BP_Pangea_Player` are empty), because this component does the hearing.
+
+`UPangeaProneComponent` on the player controller handles lying down (`IA_Pangea_Prone`, Z).
 
 ## Saving
 
@@ -101,13 +121,12 @@ Creatures save their ACF stats, equipment, definition, identity (`CreatureId`), 
 
 ## Tests
 
-`Pangea.ACF.Profile.*`, `Pangea.ACF.Player.*`, `Pangea.ACF.Save.*`, `Pangea.Companions.*`.
+`Pangea.ACF.Profile.*`, `Pangea.ACF.Player.*`, `Pangea.ACF.Save.*`, `Pangea.Companions.*`, `Pangea.Stealth.*`.
 
 ## Known limits
 
-- A tamed creature that dies cannot be brought back.
+- Companions attack enemies on their own and can spoil a stealthy approach. Order them to stay first.
 - A dead creature in a World Partition cell that is unloaded during the save can be wrong after loading.
 - The attribute values are placeholders for balance.
-- There is no growth system. A hatchling has adult health.
 
 The history of the profile migration is in [Creature profiles](acf-creature-profiles.md).

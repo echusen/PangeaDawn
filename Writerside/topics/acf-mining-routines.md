@@ -6,7 +6,7 @@
 
 The user's closed-Editor rebuild was verified: draft fields/broker are loaded,
 both nav agents are configured, and SC_Demo's saved prototype link survives the
-restart. Only tiers 4/5 of `/Game/Yarin/DA_Pangea_MiningSite_HybridPrototype` now
+restart. Only tiers 4/5 of `/Game/_Game/MiningSystem/DA_Pangea_MiningSite_HybridPrototype` now
 use `BP_Pangea_KorroDraft` and **450 cm/s** instead of 320. Native read-back
 confirmed every other tier field was preserved. Explicit Pangea-only saves
 succeeded. The original demo definition still has hybrid disabled.
@@ -74,7 +74,8 @@ Saved scene additions (tag `Pangea.Mining.Prototype`):
   asset registry. Recovery used the native **Save Current Level** toolbar button.
   Both new external actor files were confirmed on disk; no Save All was used.
 
-Saved `/Game/Yarin/BP_Pangea_KorroDraft` and `DA_Pangea_KorroDraft` are copies of
+(`DA_Pangea_KorroDraft` was removed in 2026-12; the draft animal now uses `CD_Korro`.)
+Saved `/Game/_Game/MiningSystem/BP_Pangea_KorroDraft` and `DA_Pangea_KorroDraft` are copies of
 the Pangea Korro Blueprint/creature definition, mutually linked. Only the copy's
 team changes from Enemies to Neutral, matching the human courier. It retains
 Korro's own AnimBP and skeleton. Originals and all ACF vendor files remain intact.
@@ -109,7 +110,7 @@ Prepared Pangea-only source/config:
 
 After rebuilding/reopening, configure ONLY tiers 4/5 of
 `DA_Pangea_MiningSite_HybridPrototype`: `TransportDraftAnimalClass` =
-`/Game/Yarin/BP_Pangea_KorroDraft.BP_Pangea_KorroDraft_C`,
+`/Game/_Game/MiningSystem/BP_Pangea_KorroDraft.BP_Pangea_KorroDraft_C`,
 `TransportTravelSpeed` = **450 cm/s** (provisional, up from 320), keeping every
 other tier field exactly. These values are **not yet saved into the profile**;
 the running Editor does not know the new reflected field. Then compile/save only
@@ -123,7 +124,7 @@ Report: `Saved/Yarin/Mining-Korro-Draft-Checkpoint-20261022.json`.
 ## Separate hybrid prototype kit accepted (2026-10-21, after user's rebuild)
 
 The user chose **separate Pangea prototype assets**, keeping the current demo and
-legacy tests unchanged. Four assets are saved under `/Game/Yarin`:
+legacy tests unchanged. Four assets are saved under `/Game/_Game/MiningSystem`:
 
 - `DA_Pangea_MiningSite_HybridPrototype`
 - `BP_Pangea_MiningSite_HybridPrototype`
@@ -245,7 +246,7 @@ correct sample rows/rates and passed its coverage test. Restoring only a transie
 mesh CDO assignment was not sufficient protection against this regression.
 
 - Worker, guard and courier project Blueprints now explicitly select
-  `/Game/Yarin/ABP_Pangea_MiningLocomotion` in their own construction scripts,
+  `/Game/_Game/MiningSystem/Animations/ABP_Pangea_MiningLocomotion` in their own construction scripts,
   after the unchanged parent construction call. Saved only these three Pangea
   packages; no vendor Blueprint, animation or source edits.
 - Extended the actual PIE animation test to assert the spawned AnimBP class,
@@ -277,9 +278,9 @@ authored site definition yet. The physical actor broker is still pending.
   not registered the controller. Explicit fixture-only World.AddController and
   possession assertion corrected that; runtime attendance code was unchanged.
 - Created actual AnimSequence COPIES, not children:
-  `/Game/Yarin/AS_Pangea_MiningStrike` (two-handed strike prototype, 2.5 s at
-  RateScale 0.8), `/Game/Yarin/AS_Pangea_MinerRetrieve` (kneeling pickup,
-  1.933 s), `/Game/Yarin/AS_Pangea_MinerDeposit` (table reach, 0.833 s).
+  `/Game/_Game/MiningSystem/Animations/AS_Pangea_MiningStrike` (two-handed strike prototype, 2.5 s at
+  RateScale 0.8), `/Game/_Game/MiningSystem/Animations/AS_Pangea_MinerRetrieve` (kneeling pickup,
+  1.933 s), `/Game/_Game/MiningSystem/Animations/AS_Pangea_MinerDeposit` (table reach, 0.833 s).
   All copies have root motion disabled and forced root lock. StationAnimationCopies
   passed skeleton compatibility and zero-notify checks before the new duration
   assertions were added. Strike uses the existing compatible UEFN skeleton;
@@ -288,7 +289,7 @@ authored site definition yet. The physical actor broker is still pending.
   art acceptance. No mining/pickaxe clip or pickaxe prop was found. In-world
   review must determine whether Control Rig corrections and a tool prop are
   needed. The user selected adaptation first, fresh keyframes only if unsuitable.
-- Saved `/Game/Yarin/BP_Pangea_MiningChariot`, a copy of the Oppidam cart
+- Saved `/Game/_Game/MiningSystem/BP_Pangea_MiningChariot`, a copy of the Oppidam cart
   composition. Its root was empty in the source Blueprint; the Pangea copy now
   has SM_Oppi_DinoCart_AA, retaining separate door/wheels. All mesh components
   are movable; actor/movement replication is enabled. This is a cart prototype,
@@ -357,9 +358,9 @@ Do not run the new workforce tests or Live Coding this reflected change.
 
 ### Saved and verified walking
 
-- Role meshes use `/Game/Yarin/ABP_Pangea_MiningLocomotion`, its unarmed layer
-  `/Game/Yarin/ABP_Pangea_MiningUnarmedMoveset` and
-  `/Game/Yarin/BS_Pangea_MiningLocomotion`. These are project-owned data copies;
+- Role meshes use `/Game/_Game/MiningSystem/Animations/ABP_Pangea_MiningLocomotion`, its unarmed layer
+  `/Game/_Game/MiningSystem/Animations/ABP_Pangea_MiningUnarmedMoveset` and
+  `/Game/_Game/MiningSystem/Animations/BS_Pangea_MiningLocomotion`. These are project-owned data copies;
   no vendor base graph/source clip was edited.
 - Original locomotion had idle/jog but no walk row. At 220/250/320 cm/s it
   blended idle with weights 0.587/0.531/0.400. Added directional walk rows at
@@ -454,7 +455,7 @@ value was changed in this slice.**
   observer before warmup, and explicitly requires a live observer/unpaused world.
   NPC health, task execution and moving-pose/station-montage assertions remain.
   Actual project-player multiplayer initialization remains unmodified by fixtures.
-- Created/compiled/saved `/Game/Yarin/BP_Pangea_MiningRoutineController` from the
+- Created/compiled/saved `/Game/_Game/MiningSystem/BP_Pangea_MiningRoutineController` from the
   stock routine controller and selected it in the project presentation config.
   Export comparison confirmed every other presentation setting unchanged.
 
@@ -511,8 +512,8 @@ Project-only asset wiring is now compiled and saved:
 - `BP_Pangea_Player` owns `UPangeaCharacterSetupComponent`, which supplies a
   transient constant death-reward curve through ACF's public setter, retaining
   fixed XP, leveling mode and authored curve overrides on the existing GAS stats.
-- `/Game/Yarin/BP_Pangea_FullPlayerControllerBase` and
-  `/Game/Yarin/BP_Pangea_UltimatePlayerControllerBase` replace the sample
+- `/Game/_Game/Characters/Player/Blueprints/BP_Pangea_FullPlayerControllerBase` and
+  `/Game/_Game/Characters/Player/Blueprints/BP_Pangea_UltimatePlayerControllerBase` replace the sample
   composition through the existing Pangea bridge. The Full copy owns one
   `UPangeaItemsManagerComponent`; copied parent calls are retargeted.
   The supported instance-level preview adapter handles local-only deferred
@@ -521,7 +522,7 @@ Project-only asset wiring is now compiled and saved:
 - All effective preview settings, including stage, render target, transform
   (99999, 99999, 99999) and customized lighting, are retained.
 - Project-owned `WBP_Pangea_SkillInfo`, `WBP_Pangea_SkillTrees` and
-  `WBP_Pangea_SkillTreesNavigation` live in `/Game/Yarin`. The skill-info
+  `WBP_Pangea_SkillTreesNavigation` live in `/Game/_Game/UI/SkillTree`. The skill-info
   controller cast and member calls target the new controller hierarchy.
   Nested widget replacements compile; no referenced members were unmatched.
   Only the SkillTree class mapping changes in `DA_PangeaWidgetRegistry`.
@@ -661,7 +662,7 @@ fixture also lacked ACF team/collision and navigation-invoker prerequisites and
 failed; those fixture omissions were corrected rather than hiding their logs.
 
 The passing fixture uses native `AACFGameMode`, native default player pawns,
-`AACFGameState` and the existing `/Game/_Game/DA_PangeaTeamConfig` on both peers.
+`AACFGameState` and the existing `/Game/_Game/Core/DA_PangeaTeamConfig` on both peers.
 It configures the GameState before character initialization, registers explicit
 navigation invokers and waits for generated tiles before arranging travel.
 Only transient PIE instances are configured. Scoped world/spawn hooks are removed
@@ -1024,7 +1025,7 @@ one live mutable task instance to many NPCs. No ACF plugin source was modified.
 2. Saved/read back the rebuilt presentation config fields on the existing
    `/Game/_Game/MiningSystem/DA_MiningSitePresentation_Test`:
    `bUseACFRoutineJobs=true` and `RoutineControllerClass` now references
-   `/Game/Yarin/BP_Pangea_MiningRoutineController.BP_Pangea_MiningRoutineController_C`.
+   `/Game/_Game/MiningSystem/BP_Pangea_MiningRoutineController.BP_Pangea_MiningRoutineController_C`.
    Its inspected defaults are `AIState.Routine` and the existing `ACFBT`.
    Do not reparent/edit the three legacy Mining*AIController_Test assets or plugin
    samples. New project assets, if needed later, belong in `/Game/Yarin`.

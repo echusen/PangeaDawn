@@ -13,7 +13,7 @@ Only stats with a rule in `InheritedStatRules` are inherited. For each rule:
 
 Example without mutation: parents with 400 and 500 health, bias 0.65. The average is 450, and the child gets 450 + 0.65 × (500 − 450) = 482.5.
 
-The values reach the child through `InheritedStatsGameplayEffect`. It must be an infinite effect. The Triceratops uses `/Game/Yarin/GE_Pangea_InheritedStatTargets` and has two rules:
+The values reach the child through `InheritedStatsGameplayEffect`. It must be an infinite effect. The Triceratops uses `/Game/_Game/Core/Attributes/GE_Pangea_InheritedStatTargets` and has two rules:
 
 | Stat | Minimum | Maximum |
 |---|---|---|

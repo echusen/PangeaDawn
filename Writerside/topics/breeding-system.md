@@ -28,13 +28,28 @@ Paths are relative to `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/Pange
 
 The farm does not check whether the creatures are tamed.
 
+## Growing up
+
+A creature whose definition has a `UPangeaGrowthFragment` is a hatchling. `CD_Triceratops_Child` has one.
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `AdultDefinition` | `CD_Triceratops` | What it becomes |
+| `AdultStatsEffect` | `GE_Pangea_InheritedStatBonus` | Adds what the adult inherited beyond the stats of its species. Must be infinite and additive |
+| `SecondsToGrowUp` | 600 s | Play time until it is an adult |
+| `BirthStatShare` | 0.35 | Share of the inherited stats at birth |
+| `SizeWhenGrown` | 2.6 | Size just before it becomes an adult |
+| `bTameWhenGrown` | on | It becomes a tame creature and waits where it grew up |
+
+The hatchling grows in steps of two seconds. At the end the adult takes its place, with the same sex, traits, colors and parents, and a message tells the player. `UPangeaBreedableComponent::Grow` speeds it up for tests.
+
 ## Wild nests
 
 `APangeaWildNest` holds one egg item. Stealing it gives 60 experience and provokes the creatures of that species within `GuardRadius` (4000 cm). The nest gets a new egg after `RespawnSeconds` (600). The player carries the egg to a farm, which incubates it.
 
 A stolen egg is not linked to the creatures that guard the nest. The egg item holds typical parent stats instead (`WildParentStats`) and varies them by `StatVariation` (10 percent).
 
-`/Game/Yarin/Creatures/BP_Pangea_WildNest_Triceratops` is the nest in SC_Demo. `/Game/Yarin/Creatures/BP_Pangea_NestRaid` brings a Ceratosaurus to it.
+`/Game/_Game/BreedingSystem/BP_Pangea_WildNest_Triceratops` is the nest in SC_Demo. `/Game/_Game/BreedingSystem/BP_Pangea_NestRaid` brings a Ceratosaurus to it.
 
 ## Set up a species
 
@@ -48,7 +63,7 @@ To fix the sex of a placed Triceratops, give the actor the tag `Pangea.Male` or 
 
 ## Saving
 
-Saved: sex, fertility and remaining cooldown, traits, inherited stats and appearance, the ids of both parents, egg state and remaining incubation time, and whether a nest has its egg.
+Saved: growth, sex, fertility and remaining cooldown, traits, inherited stats and appearance, the ids of both parents, egg state and remaining incubation time, and whether a nest has its egg.
 
 Timers pause while the game is closed. The wait for a new nest egg starts again after loading.
 
@@ -58,6 +73,5 @@ Timers pause while the game is closed. The wait for a new nest egg starts again 
 
 ## Known limits
 
-- A hatchling has adult health, because there is no growth system.
-- `UPangeaSpeciesDataAsset` is a leftover. The breeding code does not read it.
+- Only the Triceratops grows up. Feeding does not make it faster.
 - Only the Triceratops has a wild nest.

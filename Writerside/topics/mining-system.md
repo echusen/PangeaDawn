@@ -32,7 +32,7 @@ The plugin has three more modules: `MiningSystemPresentation` (characters), `Min
 
 ## Levels
 
-`/Game/Yarin/DA_Pangea_MiningSite_HybridPrototype`, read on 2026-12-24.
+`/Game/_Game/MiningSystem/DA_Pangea_MiningSite_HybridPrototype`, read on 2026-12-24.
 
 | Level | Cost | Storage | Metal per day | Workers | Guards | Units per shipment | Shipment loss |
 |---|---|---|---|---|---|---|---|
@@ -63,7 +63,6 @@ The mine page lists the tamed creatures within 6000 cm that can work. A working 
 |---|---|
 | Triceratops | +50 % |
 | Korro | +40 % |
-| Ceratosaurus | +25 % |
 | Triceratops hatchling, others | +10 % |
 
 Each point of strength adds 1 percent. The total is limited to 100 percent. The values are set in `CreatureBonus` on the mining definition. The assignment is saved.
