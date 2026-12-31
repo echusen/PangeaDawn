@@ -4,6 +4,9 @@
 
 #include "Types/PangeaSenseTypes.h"
 
+class USkeletalMesh;
+struct FReferenceSkeleton;
+
 /** What the eyes of a creature get of a target at a moment. */
 struct FPangeaSightInput
 {
@@ -26,6 +29,9 @@ struct FPangeaSightInput
 
 	bool bCrouched = false;
 	bool bProne = false;
+
+	/** The creature already knows from another sense that someone is there, or searches for them. */
+	bool bExpected = false;
 };
 
 /** Borders between the belief states. */
@@ -44,6 +50,33 @@ namespace PangeaSenseMath
 
 	/** 0 when the target cannot be seen. */
 	float GetSightRate(const FPangeaSightInput& Input);
+
+	/** The bone of the head: the one nearest to the root with "head" in its name. INDEX_NONE when there is none. */
+	int32 FindHeadBone(const FReferenceSkeleton& Skeleton);
+
+	/** The head and the bones with "neck" in their name that carry it, from the body to the head. Empty without a head. */
+	TArray<int32> FindNeck(const FReferenceSkeleton& Skeleton);
+
+	/** Where the head looks in the rest pose, in the space of its bone. Rigs disagree about which axis that is. */
+	FVector GetHeadForward(const USkeletalMesh& Mesh, int32 HeadBone, const FQuat& BodyFromMesh);
+
+	/**
+	 * How far a head turns towards a target, within the limits of the settings. ToTarget starts at the neck, in the space of
+	 * the body. False when the target is behind the creature or nearer than Closest, where the head would only twitch.
+	 */
+	bool GetLook(const FVector& ToTarget, float Closest, FRotator& OutLook);
+
+	/**
+	 * Turn of each of the Bones of a neck that moves a head from Facing to Look; Weight 1 goes all the way. All in the space
+	 * of the body.
+	 */
+	FQuat GetNeckStep(const FVector& Facing, const FRotator& Look, float Weight, int32 Bones);
+
+	/** Distance at which running steps are felt through the ground. Heavy bodies are felt farther. */
+	float GetVibrationRange(float SpeciesRange, float BodyRadius);
+
+	/** A calm creature looks up once, and again each time the target has halved its distance. */
+	bool IsWorthAGlance(float GlancedFrom, float Distance);
 
 	/**
 	 * Unease per second of a timid creature that sees someone within TimidDistance. At 1 it runs. It bears the sight for

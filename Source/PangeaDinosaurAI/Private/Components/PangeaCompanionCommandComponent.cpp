@@ -140,8 +140,8 @@ void UPangeaCompanionCommandComponent::RefreshCompanions()
 			return Creature == nullptr || !Creature->IsAlive() || !Creature->IsTamed();
 		});
 
-	// A dead recipient would swallow every further order.
-	if (Recipient.IsValid() && !Companions.ContainsByPredicate([this](const FCompanion& Companion) { return Companion.Creature == Recipient; }))
+	// A recipient that is dead or lives at the farm now would swallow every further order.
+	if (Recipient.IsValid() && !GetCompanions().Contains(Recipient.Get()))
 	{
 		Recipient = nullptr;
 	}
@@ -217,6 +217,10 @@ bool UPangeaCompanionCommandComponent::GetStreamingSources(TArray<FWorldPartitio
 		if (Companion.Creature.IsValid())
 		{
 			AddPlace(Companion.Creature->GetActorLocation(), GroundRadius);
+			if (Companion.Creature->IsAtFarm())
+			{
+				AddPlace(Companion.Creature->GetFarmSpot(), GroundRadius);
+			}
 		}
 	}
 
@@ -342,7 +346,7 @@ void UPangeaCompanionCommandComponent::ReturnToField(APDDinosaurBase& Creature, 
 bool UPangeaCompanionCommandComponent::IsHelping(const APDDinosaurBase* Creature) const
 {
 	const APawn* const Leader = GetLeader();
-	return IsValid(Creature) && Leader != nullptr && Creature->IsTamed() && Creature->IsAlive() && !Creature->IsAtWork()
+	return IsValid(Creature) && Leader != nullptr && Creature->IsTamed() && Creature->IsAlive() && !Creature->IsAtWork() && !Creature->IsAtFarm()
 		&& FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(GetDefault<UPangeaCompanionSettings>()->CommandRange);
 }
 
@@ -434,10 +438,8 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 	if (Companion.BriefedController != AIController)
 	{
 		PangeaCompanionOrders::Brief(*AIController->GetCommandManager());
-		// ACF drops targets and calls followers back much closer than an order reaches.
-		const float CatchUpDistance = GetDefault<UPangeaCompanionSettings>()->CatchUpDistance;
-		AIController->SetLoseTargetDistance(CatchUpDistance);
-		AIController->SetMaxDistanceFromHome(CatchUpDistance);
+		// ACF calls followers back much closer than an order reaches.
+		AIController->SetMaxDistanceFromHome(GetDefault<UPangeaCompanionSettings>()->CatchUpDistance);
 		Companion.BriefedController = AIController;
 		Companion.Revision = INDEX_NONE;
 	}
@@ -446,7 +448,18 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 	if (Companion.Revision != Creature.GetOrderRevision())
 	{
 		Companion.Revision = Creature.GetOrderRevision();
-		PangeaCompanionOrders::Execute(*AIController, bWorking ? EPangeaCompanionOrder::GoThere : Creature.GetCompanionOrder());
+		const UPangeaCompanionSettings& Settings = *GetDefault<UPangeaCompanionSettings>();
+		// ACF drops targets much closer than an order reaches. At the farm a predator far away is no reason to run out of the gate,
+		// and behind the closed fence none is.
+		const float GuardDistance = Creature.IsSheltered() ? 0.0f : Settings.FarmGuardDistance;
+		AIController->SetLoseTargetDistance(Creature.IsAtFarm() && !bWorking ? GuardDistance : Settings.CatchUpDistance);
+		PangeaCompanionOrders::Execute(*AIController, bWorking || Creature.IsAtFarm() ? EPangeaCompanionOrder::GoThere : Creature.GetCompanionOrder());
+	}
+
+	if (Creature.IsAtFarm() && !bWorking)
+	{
+		KeepAtFarm(Companion, *AIController);
+		return;
 	}
 
 	APawn* const Leader = GetLeader();
@@ -465,6 +478,28 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 		AIController->SetTarget(nullptr);
 		AIController->TeleportNearLead();
 	}
+
+	StepApart(Creature);
+}
+
+void UPangeaCompanionCommandComponent::StepApart(APDDinosaurBase& Creature) const
+{
+	for (const FCompanion& Companion : Companions)
+	{
+		const APDDinosaurBase* const Other = Companion.Creature.Get();
+		if (Other == nullptr || Other == &Creature || !Other->IsAlive())
+		{
+			continue;
+		}
+
+		const double Touching = Creature.GetSimpleCollisionRadius() + Other->GetSimpleCollisionRadius();
+		if (FVector::Dist(Creature.GetActorLocation(), Other->GetActorLocation()) < 0.5 * Touching)
+		{
+			const float Room = 300.0f;
+			Creature.PlaceAt(Creature.GetActorLocation(), Touching + Room);
+			return;
+		}
+	}
 }
 
 TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetCompanions() const
@@ -473,7 +508,7 @@ TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetCompanions() const
 	for (const FCompanion& Companion : Companions)
 	{
 		APDDinosaurBase* const Creature = Companion.Creature.Get();
-		if (Creature != nullptr && Creature->IsAlive())
+		if (Creature != nullptr && Creature->IsAlive() && !Creature->IsAtFarm())
 		{
 			Result.Add(Creature);
 		}
@@ -508,6 +543,11 @@ FText UPangeaCompanionCommandComponent::GetActivityText(const APDDinosaurBase* C
 	if (AIController != nullptr && AIController->IsInBattle())
 	{
 		return NSLOCTEXT("PangeaCompanions", "Fighting", "Fighting");
+	}
+
+	if (Creature->IsAtFarm())
+	{
+		return NSLOCTEXT("PangeaCompanions", "AtFarm", "At the farm");
 	}
 
 	if (Creature->GetAffection() < GetDefault<UPangeaCompanionSettings>()->ObeyAffection)

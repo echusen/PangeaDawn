@@ -14,6 +14,7 @@
 #include "Components/ACFInventoryComponent.h"
 #include "Components/ACFStorageComponent.h"
 #include "Items/ACFItem.h"
+#include "Settings/PangeaMiningSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaMiningSiteChest, Log, All);
 
@@ -40,7 +41,7 @@ AMiningSiteChestActor::AMiningSiteChestActor()
 	StatusText->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
 	StatusText->SetHorizontalAlignment(EHorizTextAligment::EHTA_Center);
 	StatusText->SetWorldSize(24.0f);
-	StatusText->SetText(FText::FromString(TEXT("Mining Chest")));
+	StatusText->SetText(NSLOCTEXT("PangeaMining", "ChestSignPreview", "Mining Chest"));
 
 	StorageComponent = CreateDefaultSubobject<UACFStorageComponent>(TEXT("StorageComponent"));
 	if (StorageComponent != nullptr)
@@ -201,7 +202,7 @@ void AMiningSiteChestActor::OnInteractableUnregisteredByPawn_Implementation(APaw
 
 FText AMiningSiteChestActor::GetInteractableName_Implementation()
 {
-	return FText::FromString(TEXT("Open Mining Chest"));
+	return GetDefault<UPangeaMiningSettings>()->ChestPromptText;
 }
 
 bool AMiningSiteChestActor::CanBeInteracted_Implementation(APawn* Pawn)
@@ -225,7 +226,7 @@ void AMiningSiteChestActor::UpdateStatusText()
 		TotalCount += Item.Count;
 	}
 
-	StatusText->SetText(FText::FromString(FString::Printf(TEXT("Mining Chest\n%d items"), TotalCount)));
+	StatusText->SetText(FText::FormatNamed(GetDefault<UPangeaMiningSettings>()->ChestSignText, TEXT("Count"), FText::AsNumber(TotalCount)));
 }
 
 void AMiningSiteChestActor::RefreshLocalInteractionRegistration()

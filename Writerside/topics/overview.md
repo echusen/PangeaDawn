@@ -28,6 +28,7 @@ Vendor code and content are read only. The root `AGENTS.md` file has the full ru
 ## Status and backlog
 
 - [Mechanics and tutorial audit](mechanics-audit.md): what was played, what was fixed, what is open. This is the most recent status page.
+- [Demo gaps](demo-gaps.md): what the design documents ask of the demo and the game does not have.
 - [Opening chapter backlog](opening-chapter-gaps.md): the story quests and the mechanics the Miro board asks for.
 - [Harvesting: open work](harvesting-system-plan.md): the parts of the harvesting design that are not built.
 

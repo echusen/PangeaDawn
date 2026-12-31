@@ -10,6 +10,7 @@
 #include "Actors/MiningSiteChestActor.h"
 #include "Components/ACFStorageComponent.h"
 #include "Items/ACFItem.h"
+#include "Settings/PangeaMiningSettings.h"
 #include "UI/MiningUIPresentation.h"
 
 void UMiningSiteChestWidget::InitializeFromChest(AMiningSiteChestActor* InChestActor, APawn* InInteractingPawn)
@@ -76,9 +77,8 @@ void UMiningSiteChestWidget::BuildWidgetTree()
 	{
 		OutButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), ButtonName);
 		FMiningUIPresentation::Button(OutButton);
-		OutText = FMiningUIPresentation::Text(WidgetTree, TextName);
+		OutText = FMiningUIPresentation::ButtonLabel(WidgetTree, TextName);
 		OutText->SetText(Label);
-		OutText->SetJustification(ETextJustify::Center);
 		OutButton->AddChild(OutText);
 		if (UVerticalBoxSlot* Slot = RootBox->AddChildToVerticalBox(OutButton))
 		{
@@ -87,10 +87,12 @@ void UMiningSiteChestWidget::BuildWidgetTree()
 	};
 
 	TitleText = AddText(TEXT("TitleText"), 28);
-	StatusText = AddText(TEXT("StatusText"), 18);
+	StatusText = FMiningUIPresentation::Text(WidgetTree, TEXT("StatusText"));
+	RootBox->AddChildToVerticalBox(FMiningUIPresentation::Card(WidgetTree, StatusText))->SetPadding(FMargin(8.0f));
 
-	AddButton(TEXT("WithdrawAllButton"), TEXT("WithdrawAllButtonText"), FText::FromString(TEXT("Withdraw All")), WithdrawAllButton, WithdrawAllButtonText);
-	AddButton(TEXT("CloseButton"), TEXT("CloseButtonText"), FText::FromString(TEXT("Close")), CloseButton, CloseButtonText);
+	const UPangeaMiningSettings* const Settings = GetDefault<UPangeaMiningSettings>();
+	AddButton(TEXT("WithdrawAllButton"), TEXT("WithdrawAllButtonText"), Settings->WithdrawAllButtonText, WithdrawAllButton, WithdrawAllButtonText);
+	AddButton(TEXT("CloseButton"), TEXT("CloseButtonText"), Settings->CloseButtonText, CloseButton, CloseButtonText);
 
 	if (WithdrawAllButton != nullptr)
 	{
@@ -110,7 +112,7 @@ void UMiningSiteChestWidget::RefreshUI()
 		return;
 	}
 
-	TitleText->SetText(FText::FromString(TEXT("Mining Chest")));
+	TitleText->SetText(GetDefault<UPangeaMiningSettings>()->ChestTitleText);
 	StatusText->SetText(BuildStatusText());
 }
 
@@ -118,34 +120,35 @@ FText UMiningSiteChestWidget::BuildStatusText() const
 {
 	if (!IsValid(ChestActor) || ChestActor->StorageComponent == nullptr)
 	{
-		return FText::FromString(TEXT("No chest storage."));
+		return NSLOCTEXT("PangeaMining", "NoChest", "No chest storage.");
 	}
 
+	const UPangeaMiningSettings* const Settings = GetDefault<UPangeaMiningSettings>();
 	const TArray<FInventoryItem> Items = ChestActor->StorageComponent->GetInventory();
 	if (Items.IsEmpty())
 	{
-		return FText::FromString(TEXT("Chest is empty."));
+		return Settings->ChestEmptyText;
 	}
 
-	TArray<FString> Parts;
+	TArray<FText> Parts;
 	Parts.Reserve(Items.Num());
 
 	for (const FInventoryItem& Item : Items)
 	{
-		FString ItemName = Item.ItemClass ? Item.ItemClass->GetName() : TEXT("Unknown");
+		FText ItemName = Item.ItemClass ? FText::FromString(Item.ItemClass->GetName()) : NSLOCTEXT("PangeaMining", "UnknownItem", "Unknown");
 
 		if (Item.ItemClass)
 		{
 			if (const UACFItem* DefaultItem = Item.ItemClass->GetDefaultObject<UACFItem>())
 			{
-				ItemName = DefaultItem->GetItemName().ToString();
+				ItemName = DefaultItem->GetItemName();
 			}
 		}
 
-		Parts.Add(FString::Printf(TEXT("%s x%d"), *ItemName, Item.Count));
+		Parts.Add(FText::FormatNamed(Settings->ChestItemText, TEXT("Item"), ItemName, TEXT("Count"), FText::AsNumber(Item.Count)));
 	}
 
-	return FText::FromString(FString::Printf(TEXT("Stored Items:\n%s"), *FString::Join(Parts, TEXT("\n"))));
+	return FText::FormatNamed(Settings->ChestContentsText, TEXT("Items"), FText::Join(FText::FromString(TEXT("\n")), Parts));
 }
 
 void UMiningSiteChestWidget::CloseMenu()

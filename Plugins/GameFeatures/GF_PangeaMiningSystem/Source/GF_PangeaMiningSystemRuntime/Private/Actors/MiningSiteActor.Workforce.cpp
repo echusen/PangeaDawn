@@ -5,6 +5,7 @@
 #include "Actors/ACFCharacter.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/MiningSiteComponent.h"
+#include "Settings/PangeaMiningSettings.h"
 
 bool AMiningSiteActor::CanRecruitFromInteraction(APawn* InteractingPawn) const
 {
@@ -16,7 +17,7 @@ bool AMiningSiteActor::IsPlayerInReach(const APawn* InteractingPawn) const
 {
 	const APlayerController* const Player = IsValid(InteractingPawn) ? Cast<APlayerController>(InteractingPawn->GetController()) : nullptr;
 	return Player != nullptr && Player->GetPawn() == InteractingPawn
-		&& FVector::DistSquared(InteractingPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(600.0);
+		&& FVector::DistSquared(InteractingPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(GetDefault<UPangeaMiningSettings>()->ManageReach);
 }
 
 bool AMiningSiteActor::HandleCreatureInteraction(const APawn* InteractingPawn, const FString& InteractionType)

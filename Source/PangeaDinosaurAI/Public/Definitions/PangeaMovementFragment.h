@@ -31,7 +31,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "1.0", Units = "cm/s"))
 	float SwimSpeed = 490.0f;
 
-	/** Degrees per second while it moves. Standing, it turns half as fast, unless it flees. Low values look heavy. */
+	/** Degrees per second while it moves. Standing, it turns half as fast, unless something alarms it. To flee it turns faster, see Creature Senses in the Project Settings. Low values look heavy. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "10.0", ClampMax = "720.0"))
 	float TurnRate = 160.0f;
 

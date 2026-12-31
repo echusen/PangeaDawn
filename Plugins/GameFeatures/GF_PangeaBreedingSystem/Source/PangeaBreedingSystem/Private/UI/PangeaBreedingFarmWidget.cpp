@@ -4,6 +4,7 @@
 
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/GameInstance.h"
 
 #include "Actors/PangeaEggActor.h"
@@ -23,6 +24,13 @@ void UPangeaBreedingFarmWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	if (CreaturesTab != nullptr && BreedingTab != nullptr)
+	{
+		CreaturesTab->OnClicked.AddUniqueDynamic(this, &UPangeaBreedingFarmWidget::ShowCreatures);
+		BreedingTab->OnClicked.AddUniqueDynamic(this, &UPangeaBreedingFarmWidget::ShowBreeding);
+		ShowCreatures();
+	}
+
 	if (UANSNavPageWidget* Page = GetTypedOuter<UANSNavPageWidget>())
 	{
 		Page->OnDeactivated().RemoveAll(this);
@@ -41,6 +49,47 @@ void UPangeaBreedingFarmWidget::NativeConstruct()
 		// Bind UI to farm events
 		CurrentFarm->RefreshContainedBreedables();
 		CurrentFarm->OnEggSpawned.AddUniqueDynamic(this, &UPangeaBreedingFarmWidget::OnEggSpawned);
+	}
+}
+
+void UPangeaBreedingFarmWidget::ShowCreatures()
+{
+	ShowView(0);
+}
+
+void UPangeaBreedingFarmWidget::ShowBreeding()
+{
+	ShowView(1);
+}
+
+void UPangeaBreedingFarmWidget::ShowView(const int32 Index)
+{
+	if (Views == nullptr)
+	{
+		return;
+	}
+
+	Views->SetActiveWidgetIndex(Index);
+	const FLinearColor Chosen(0.85f, 0.58f, 0.2f);
+	const FLinearColor Other(0.28f, 0.36f, 0.5f);
+	CreaturesTab->SetBackgroundColor(Index == 0 ? Chosen : Other);
+	BreedingTab->SetBackgroundColor(Index == 1 ? Chosen : Other);
+}
+
+void UPangeaBreedingFarmWidget::WatchParents()
+{
+	TArray<UPangeaBreedableComponent*> Males;
+	TArray<UPangeaBreedableComponent*> Females;
+	CurrentFarm->GetBreedablesByGender(Males, Females);
+	SelectedMale = Males.Contains(SelectedMale) ? SelectedMale : nullptr;
+	SelectedFemale = Females.Contains(SelectedFemale) ? SelectedFemale : nullptr;
+
+	TArray<TWeakObjectPtr<UPangeaBreedableComponent>> Parents(Males);
+	Parents.Append(Females);
+	if (Parents != ShownParents)
+	{
+		ShownParents = Parents;
+		OnParentsChanged();
 	}
 }
 
@@ -65,6 +114,7 @@ void UPangeaBreedingFarmWidget::NativeTick(const FGeometry& MyGeometry, float In
 
 	// Context is supplied by SetupWithActor after ANS has constructed the page.
 	CurrentFarm->OnEggSpawned.AddUniqueDynamic(this, &UPangeaBreedingFarmWidget::OnEggSpawned);
+	WatchParents();
 	FString Reason;
 	const bool bValidPair = ValidateParentPair(SelectedMale, SelectedFemale, Reason);
 
@@ -74,6 +124,11 @@ void UPangeaBreedingFarmWidget::NativeTick(const FGeometry& MyGeometry, float In
 		Button->SetToolTipText(FText::FromString(bValidPair ? TEXT("Breed selected parents") : Reason));
 	}
 
+	if (UTextBlock* const Hint = Cast<UTextBlock>(GetWidgetFromName(TEXT("BreedHint"))))
+	{
+		Hint->SetText(GetHint(bValidPair, Reason));
+	}
+
 	if (UTextBlock* Summary = Cast<UTextBlock>(GetWidgetFromName(TEXT("SelectionSummary"))))
 	{
 		Summary->SetText(FText::Format(NSLOCTEXT("PangeaUI", "ParentSelection", "Male: {0}   |   Female: {1}"),
@@ -81,6 +136,30 @@ void UPangeaBreedingFarmWidget::NativeTick(const FGeometry& MyGeometry, float In
 			IsValid(SelectedFemale) ? FText::FromName(SelectedFemale->BuildParentSnapshot().SpeciesID)
 									: NSLOCTEXT("PangeaUI", "SelectFemale", "Select a female")));
 	}
+}
+
+FText UPangeaBreedingFarmWidget::GetHint(const bool bValidPair, const FString& Reason) const
+{
+	if (bValidPair)
+	{
+		return NSLOCTEXT("PangeaUI", "HintReady", "Ready. The young one takes after both parents.");
+	}
+
+	TArray<UPangeaBreedableComponent*> Males;
+	TArray<UPangeaBreedableComponent*> Females;
+	CurrentFarm->GetBreedablesByGender(Males, Females);
+	if (Males.IsEmpty() && Females.IsEmpty())
+	{
+		return NSLOCTEXT("PangeaUI", "HintEmpty", "No grown creatures live here that can breed. Send one here, or hatch an egg from a wild nest.");
+	}
+
+	if (Males.IsEmpty() || Females.IsEmpty())
+	{
+		return Males.IsEmpty() ? NSLOCTEXT("PangeaUI", "HintNoMale", "You still need a grown male at the farm.")
+							  : NSLOCTEXT("PangeaUI", "HintNoFemale", "You still need a grown female at the farm.");
+	}
+
+	return FText::FromString(Reason);
 }
 
 void UPangeaBreedingFarmWidget::OnEggSpawned(APangeaEggActor* NewEgg)
@@ -103,14 +182,19 @@ bool UPangeaBreedingFarmWidget::ValidateParentPair(UPangeaBreedableComponent* Ma
 {
 	if (!IsValid(CurrentFarm) || !IsValid(Male) || !IsValid(Female) || Male == Female)
 	{
-		OutReason = TEXT("Missing parent(s).");
+		OutReason = TEXT("Choose a male and a female.");
 		return false;
 	}
 
-	const TArray<UPangeaBreedableComponent*> Residents = CurrentFarm->GetContainedBreedables();
-	if (!Residents.Contains(Male) || !Residents.Contains(Female))
+	if (!CurrentFarm->CanBreedHere(Male) || !CurrentFarm->CanBreedHere(Female))
 	{
-		OutReason = TEXT("Both selected parents must be inside this farm.");
+		OutReason = TEXT("Only grown creatures that live at this farm breed.");
+		return false;
+	}
+
+	if (!CurrentFarm->HasFreeSlot())
+	{
+		OutReason = TEXT("The farm has no free place for an egg. Take a creature along, or upgrade the farm.");
 		return false;
 	}
 

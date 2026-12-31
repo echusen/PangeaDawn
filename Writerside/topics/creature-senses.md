@@ -29,7 +29,13 @@ Paths are relative to `Plugins/GameFeatures/GF_PangeaSensesSystem/Source/PangeaS
 | Pain | A hit | 1 |
 | Told | The pack, a quest (`Tell`), or an ACF threat from elsewhere | up to 1 |
 
+Sight starts at the head and turns with it: a creature that looks aside sees less in front of its body. Raising or lowering the head does not change the view, so a grazing creature still sees what comes. The head is the first bone with "head" in its name. While a creature is off screen its head does not move, and it looks where its body points.
+
+A creature turns its neck and head to whoever or whatever it has noticed: up to 60 degrees to the side and 30 degrees up or down. Its sight turns along, so it is harder to walk around a creature that already suspects something. It looks straight ahead when the target is behind it, and its attack and hit animations move the head on their own. `ABP_Pangea_HeadTurn` does this for every species whose head and neck bones have "head" and "neck" in their names. The limits and the speed are in **Project Settings > Pangea > Creature Senses > Head**.
+
 Senses that agree add 0.1 each, up to 0.9. Without eyes, touch or pain a creature is never sure enough to attack.
+
+The senses warn each other. A creature that already smelled, heard or lost somebody recognizes them `ExpectedNoticeBonus` (2.5) times faster once they come into view, and skips `ReactionSeconds`. As soon as it sees somebody it stops following their scent and deals with what it sees. Creatures also notice `CreatureNoticeSpeed` (1.5) times faster than people. Both values are in **Project Settings > Pangea > Creature Senses**.
 
 ## Scent and wind
 
@@ -54,7 +60,23 @@ The wind comes from a `WindDirectionalSource` in the level: 0.1 is a light breez
 
 A calm creature loses interest once it has looked, or once it sees that the person is harmless, so taming stays possible. Being below half health makes a character smell 1.5 times as strongly. Swimming gives off no scent. A sense zone changes it with `SmellScale`.
 
-The player sees the scent as drifting ribbons with the hunter senses once the [tracking skill](hunting-system.md#tracking-skill) is high enough. The awareness sign shows `~` for a creature that only smells the player.
+The player sees the scent as drifting ribbons with the hunter senses once the [tracking skill](hunting-system.md#tracking-skill) is high enough. The awareness sign shows drifting wisps for a creature that only smells the player.
+
+## Awareness sign
+
+The ring over a creature fills with its certainty. The sign inside tells which sense gave the player away. Out of view, the ring sits at the edge of the screen with a pointer.
+
+| Sign | Meaning |
+|---|---|
+| Eye that opens | It sees the player |
+| Sound waves | It hears the player or feels the steps, and does not see them |
+| Rising wisps | It only smells the player |
+| `?` | It lost the player and searches |
+| `!` | It attacks |
+
+Teal means harmless: a calm creature that hears or smells the player, or a timid one about to run.
+
+Sight wins over sound, and sound over scent. A calm creature also shows the sound waves for loud work close to the player, such as chopping or mining.
 
 ## Beliefs
 
@@ -74,12 +96,16 @@ It remembers whom it met and who hurt it for `MemorySeconds`. A familiar target 
 
 Everything below is in the `Senses` fragment of the creature definition. A change also works while the game runs in the Editor, so you can tune a creature in play.
 
+### Looking up
+
+A calm creature stops and looks up when it notices the player by sight or hearing, and when it hears a loud noise. It looks again each time the player has halved the distance, for example at 20 m, 10 m and 5 m. Someone it has not noticed for half a minute counts as new. `GlanceSeconds` (2.5) sets how long; 0 switches it off. It turns at full speed towards something it sees or hears, and at half speed towards a scent.
+
 ### Hunting
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `bHunts` | on | Looks at suspicious signs and searches for enemies it lost |
-| `HesitationSeconds` | 1.2 | Looks first, then walks |
+| `HesitationSeconds` | 0.8 | Looks first, then walks. A quarter of it when it sees the target, and then it runs |
 | `LookAroundSeconds` | 4 | Looks around at the place before it gives up |
 | `SearchSeconds`, `SearchRadius` | 25, 1500 | How long and how far it searches |
 
@@ -89,8 +115,10 @@ Everything below is in the `Senses` fragment of the creature definition. A chang
 |---|---|---|
 | `bStalks` | off | Comes closer behind the target's back and stands still while it is watched |
 | `AmbushDistance` | 800 | Attacks from here |
-| `StaredownSeconds` | 2.5 | Attacks when it is stared at for this long |
+| `StaredownSeconds` | 1.5 | Attacks when it is stared at for this long |
 | `MaxStalkSeconds` | 20 | Attacks at the latest after this time |
+
+Prey that runs within 1.8 times `AmbushDistance` is attacked at once.
 
 ### Fear
 
@@ -106,6 +134,8 @@ A timid creature that sees a person or an enemy within `TimidDistance` stops, st
 | `bTrustsWhoFedIt` | on | A crouched person who has fed it does not frighten it |
 | `FleeBelowHealth` | 0 | Runs from a fight below this share of its health |
 | `FleeDistance`, `MaxFleeSeconds` | 2000, 15 | Stops running at this distance, or after this time |
+
+A creature that flees turns around at `FleeTurnSpeed` (2) times its turn rate and already runs through the second half of the turn. The value is in the Project Settings under Pangea, Creature Senses.
 
 ### Pack
 
@@ -136,13 +166,36 @@ Tamed and ridden creatures use ACF's own perception. While taming pauses the cre
 3. Set the ranges and the behavior. Start from a [recipe](#recipes). Data validation reports settings that contradict each other.
 4. In Play In Editor, type `Pangea.Senses.Debug 1` in the console. It shows what every wild creature believes, why, and where it thinks its targets are.
 
+## See the ranges
+
+Tick **Sense ranges** in the [Dev Menu](designer-guide.md) (F7), or type `Pangea.Senses.Ranges 1` in the console. It draws the senses of every wild creature within 80 m of the camera, for the player as they move right now. Crouch, and the green cone gets shorter; run, and the blue circle grows. Thick lines mean that this sense notices somebody.
+
+| Shape | Meaning |
+|---|---|
+| Green cone | Sharp sight. The dark green parts beside it are the side view |
+| Light blue circle | How far it hears your steps now. Nothing while you stand still |
+| Dark blue circle | How far it hears a sprint |
+| Orange circle | How far it feels running steps through the ground |
+| Purple circles | Your scent in the wind. The darker, the fainter. A small one around a creature: it smells somebody |
+| White arrow at the player | The wind; as long as the scent drifts in one second |
+| Yellow, red, white circle | `TimidDistance`, `AmbushDistance`, `PackRange` |
+
+Walls and cover are not drawn: they shorten hearing and block sight. Darkness makes a creature notice slower, not less far.
+
+**Look lines** (`Pangea.Senses.Look 1`) draws a yellow line from each head to what the creature looks at.
+
+## Light
+
+The sun decides how dark it is. With a day and night actor in the level its sun counts, otherwise the directional light. Below the horizon everybody is in the dark; behind a tree or rock you are in the shade. To test it, use **Morning**, **Noon**, **Evening**, **Night** and **Always in the shade** in the [Dev Menu](designer-guide.md).
+
 ## Tests
 
 `Pangea.Senses.*`
 
 ## Known limits
 
-- Beliefs and memories are not saved and not replicated. The server decides; clients see the result.
+- Beliefs and memories are not saved and not replicated. The server decides; clients see the result, except for the turned heads, which only the server shows.
+- Tamed creatures and working dinosaurs have no senses of their own, so they do not turn their heads to anybody.
 - People and other enemies that are not creatures keep the simpler [stealth](dinosaur-ai.md) rules.
 - Speeds and turn rate are in the `Movement` fragment of the definition. Which attack a creature picks at which distance is in its ACF combat behavior asset, which the `ACFCombatBehaviourFragment` of the definition selects. Animations stay in the creature Blueprint.
 - Creatures do not recognize disguises, echoes or radio messages.

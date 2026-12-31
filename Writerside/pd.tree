@@ -25,6 +25,7 @@
     </toc-element>
     <toc-element toc-title="Status and backlog">
         <toc-element topic="mechanics-audit.md"/>
+        <toc-element topic="demo-gaps.md"/>
         <toc-element topic="opening-chapter-gaps.md"/>
         <toc-element topic="harvesting-system-plan.md"/>
     </toc-element>

@@ -2,13 +2,16 @@
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/WindDirectionalSourceComponent.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
 #include "Engine/WindDirectionalSource.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 
 #include "Actors/ACFCharacter.h"
 #include "Components/PangeaEvidenceComponent.h"
@@ -25,6 +28,15 @@
 namespace PangeaSensesWorld
 {
 	const float RefreshSeconds = 0.5f;
+
+	static TAutoConsoleVariable<bool> CVarRanges(
+		TEXT("Pangea.Senses.Ranges"), false, TEXT("Draws how far every wild creature sees, hears, feels and smells the player right now, and the wind."), ECVF_Cheat);
+
+	static TAutoConsoleVariable<bool> CVarLook(
+		TEXT("Pangea.Senses.Look"), false, TEXT("Draws a line from the head of every wild creature to whom or what it looks at."), ECVF_Cheat);
+
+	static TAutoConsoleVariable<bool> CVarShade(
+		TEXT("Pangea.Senses.Shade"), false, TEXT("Creatures see everybody as if they stood in the shade."), ECVF_Cheat);
 }
 
 void UPangeaSensesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -55,6 +67,7 @@ void UPangeaSensesSubsystem::Tick(const float DeltaTime)
 
 	WindPath += FVector(Wind.X, Wind.Y, 0.0) * DeltaTime;
 	UpdateScentHeights();
+	DrawRanges();
 	SecondsToRefresh -= DeltaTime;
 	if (SecondsToRefresh > 0.0f)
 	{
@@ -102,17 +115,28 @@ void UPangeaSensesSubsystem::RefreshCharacters()
 		}
 	}
 
-	if (Sun.IsValid())
-	{
-		return;
-	}
+	FindSun();
+}
 
-	for (const ADirectionalLight* const Light : TActorRange<ADirectionalLight>(GetWorld()))
+void UPangeaSensesSubsystem::FindSun()
+{
+	// A day and night actor has a sun of its own, and only that one moves. A directional light beside it never sets.
+	int32 BestRank = -1;
+	Sun.Reset();
+	for (const UDirectionalLightComponent* const Light : TObjectRange<UDirectionalLightComponent>())
 	{
-		const UDirectionalLightComponent* const Component = Cast<UDirectionalLightComponent>(Light->GetLightComponent());
-		if (Component != nullptr && (!Sun.IsValid() || Component->IsUsedAsAtmosphereSunLight()))
+		if (Light->GetWorld() != GetWorld() || !Light->IsRegistered())
 		{
-			Sun = Component;
+			continue;
+		}
+
+		const bool bSun = Light->IsUsedAsAtmosphereSunLight() && Light->GetAtmosphereSunLightIndex() == 0;
+		const bool bMoves = Light->GetOwner() != nullptr && !Light->GetOwner()->IsA<ADirectionalLight>();
+		const int32 Rank = bSun ? (bMoves ? 2 : 1) : 0;
+		if (Rank > BestRank)
+		{
+			Sun = Light;
+			BestRank = Rank;
 		}
 	}
 }
@@ -180,7 +204,9 @@ float UPangeaSensesSubsystem::GetSunlight(const AActor& Target) const
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(PangeaSunlight), false, &Target);
 	Query.AddIgnoredActor(Target.GetAttachParentActor());
 	const FVector From = Target.GetActorLocation();
-	return GetWorld()->LineTraceTestByChannel(From, From + ToSun * SunDistance, ECC_Visibility, Query) ? Day * ShadeLight : Day;
+	const bool bShade = PangeaSensesWorld::CVarShade.GetValueOnGameThread()
+		|| GetWorld()->LineTraceTestByChannel(From, From + ToSun * SunDistance, ECC_Visibility, Query);
+	return bShade ? Day * ShadeLight : Day;
 }
 
 FPangeaPlace UPangeaSensesSubsystem::GetPlace(const AActor& Target)
@@ -528,6 +554,62 @@ void UPangeaSensesSubsystem::AddEvidence(UPangeaEvidenceComponent* const Compone
 void UPangeaSensesSubsystem::RemoveEvidence(UPangeaEvidenceComponent* const Component)
 {
 	Evidence.Remove(Component);
+}
+
+void UPangeaSensesSubsystem::DrawRanges() const
+{
+#if ENABLE_DRAW_DEBUG
+	const bool bRanges = PangeaSensesWorld::CVarRanges.GetValueOnGameThread();
+	const bool bLook = PangeaSensesWorld::CVarLook.GetValueOnGameThread();
+	const APlayerController* const Viewer = bRanges || bLook ? GEngine->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+	if (Viewer == nullptr)
+	{
+		return;
+	}
+
+	FVector Camera;
+	FRotator CameraRotation;
+	Viewer->GetPlayerViewPoint(Camera, CameraRotation);
+	const double ReadableDistance = 8000.0;
+	const AACFCharacter* const Hero = Heroes.IsEmpty() ? nullptr : Cast<AACFCharacter>(Heroes[0].Get());
+	for (const TWeakObjectPtr<UPangeaSensesComponent>& Creature : Creatures)
+	{
+		if (!Creature.IsValid() || FVector::DistSquared(Camera, Creature->GetOwner()->GetActorLocation()) >= FMath::Square(ReadableDistance))
+		{
+			continue;
+		}
+
+		if (bRanges)
+		{
+			Creature->DrawRanges(Hero);
+		}
+
+		if (bLook)
+		{
+			Creature->DrawLook();
+		}
+	}
+
+	if (Hero == nullptr || !bRanges)
+	{
+		return;
+	}
+
+	// The fainter the scent, the darker the ring. A good nose notices what a weak one misses.
+	TArray<FPangeaScentPoint> Plume;
+	GetPlume(*Hero, Plume);
+	for (const FPangeaScentPoint& Point : Plume)
+	{
+		const int32 Segments = 24;
+		const FColor Color = (FLinearColor(FColor::Purple) * FMath::Clamp(Point.Strength, 0.0f, 1.0f)).ToFColor(true);
+		DrawDebugCircle(GetWorld(), Point.Location, Point.Radius, Segments, Color, false, -1.0f, SDPG_Foreground, 2.0f,
+			FVector::ForwardVector, FVector::RightVector, false);
+	}
+
+	// As long as the way the scent drifts in one second.
+	const FVector Start = Hero->GetActorLocation();
+	DrawDebugDirectionalArrow(GetWorld(), Start, Start + Wind, 60.0f, FColor::White, false, -1.0f, SDPG_Foreground, 4.0f);
+#endif
 }
 
 #pragma endregion

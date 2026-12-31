@@ -6,7 +6,7 @@ public class PangeaTamingSystem : ModuleRules
 {
 	public PangeaTamingSystem(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new string[] { "AIFramework", "AscentUINavigationSystem", "AscentGASRuntime", "CharacterController", "CommonInput", "Niagara", "NavigationSystem", "Slate", "SlateCore", "AscentCoreInterfaces", "PangeaDinosaurAI", "PangeaQuests" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIFramework", "AscentUINavigationSystem", "AscentUITools", "AscentGASRuntime", "CharacterController", "CommonInput", "Niagara", "NavigationSystem", "Slate", "SlateCore", "AscentCoreInterfaces", "PangeaDinosaurAI", "PangeaQuests" });
 
 		if (Target.bBuildEditor)
 		{

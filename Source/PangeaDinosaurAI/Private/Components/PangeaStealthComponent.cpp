@@ -35,8 +35,7 @@ float UPangeaStealthComponent::GetHighestAwareness() const
 	float Highest = 0.0f;
 	for (const FWatcher& Watcher : Watchers)
 	{
-		const bool bHarmless = Watcher.Notice == EPangeaNotice::CalmScent || Watcher.Notice == EPangeaNotice::Shy;
-		Highest = FMath::Max(Highest, bHarmless ? 0.0f : Watcher.Awareness);
+		Highest = FMath::Max(Highest, IsHarmless(Watcher.Notice) ? 0.0f : Watcher.Awareness);
 	}
 
 	return Highest;

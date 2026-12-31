@@ -29,6 +29,7 @@
 #include "DataAssets/MiningSiteDefinition.h"
 #include "Interfaces/MiningSitePresentationCoordinatorInterface.h"
 #include "Runtime/MiningPresentationActorRetirement.h"
+#include "Settings/PangeaMiningSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaMiningSiteActor, Log, All);
 
@@ -59,7 +60,7 @@ AMiningSiteActor::AMiningSiteActor()
 	StatusText->SetRelativeLocation(FVector(0.0f, 0.0f, 240.0f));
 	StatusText->SetHorizontalAlignment(EHorizTextAligment::EHTA_Center);
 	StatusText->SetWorldSize(28.0f);
-	StatusText->SetText(FText::FromString(TEXT("Mining Site")));
+	StatusText->SetText(NSLOCTEXT("PangeaMining", "MineSignPreview", "Mining Site"));
 
 	UStaticMeshComponent* const FireMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DebugCampfireMesh"));
 	FireMesh->SetupAttachment(SceneRoot);
@@ -516,7 +517,20 @@ void AMiningSiteActor::RefreshSiteChest()
 		DestroySiteChest();
 	}
 
-	const FTransform SpawnTransform = SiteChestMarker != nullptr ? SiteChestMarker->GetComponentTransform() : RelativeTransform * GetActorTransform();
+	FTransform SpawnTransform = SiteChestMarker != nullptr ? SiteChestMarker->GetComponentTransform() : RelativeTransform * GetActorTransform();
+
+	// The mine can stand on uneven ground. Put the chest on it instead of at the height of the marker.
+	FHitResult Ground;
+	const FVector ChestLocation = SpawnTransform.GetLocation();
+	FCollisionQueryParams GroundParams(SCENE_QUERY_STAT(PangeaMiningChest), false, this);
+
+	if (GetWorld()->LineTraceSingleByObjectType(
+			Ground, ChestLocation + FVector(0., 0., 150.), ChestLocation - FVector(0., 0., 300.), FCollisionObjectQueryParams(ECC_WorldStatic), GroundParams)
+		&& !Ground.bStartPenetrating)
+	{
+		SpawnTransform.SetLocation(Ground.ImpactPoint);
+	}
+
 	const FName ChestSiteTag = FName(*FString::Printf(TEXT("Mining.SiteChest.%s"), *GetName()));
 
 	FActorSpawnParameters SpawnParameters;
@@ -568,7 +582,7 @@ void AMiningSiteActor::RefreshSiteChest()
 		if (SpawnedSiteChestInteractionSphere != nullptr)
 		{
 			SpawnedSiteChestInteractionSphere->SetupAttachment(SpawnedSiteChest->GetRootComponent());
-			SpawnedSiteChestInteractionSphere->SetSphereRadius(140.0f);
+			SpawnedSiteChestInteractionSphere->SetSphereRadius(GetDefault<UPangeaMiningSettings>()->ChestReach);
 			SpawnedSiteChestInteractionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 			SpawnedSiteChestInteractionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 			SpawnedSiteChestInteractionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
@@ -637,7 +651,7 @@ void AMiningSiteActor::RefreshPresentationActors()
 		{
 			if (IsValid(Worker))
 			{
-				Worker->SetLifeSpan(10.f);
+				Worker->SetLifeSpan(GetDefault<UPangeaMiningSettings>()->DeadWorkerSeconds);
 			}
 
 			SpawnedWorkerActors.RemoveAt(Index);

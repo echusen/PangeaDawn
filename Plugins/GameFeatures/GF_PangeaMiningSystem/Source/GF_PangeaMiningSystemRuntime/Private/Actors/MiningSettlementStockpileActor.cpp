@@ -13,6 +13,7 @@
 #include "Components/ACFInventoryComponent.h"
 #include "Components/ACFStorageComponent.h"
 #include "Components/PangeaMiningTransportStorageComponent.h"
+#include "Settings/PangeaMiningSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaMiningStockpile, Log, All);
 
@@ -32,7 +33,7 @@ AMiningSettlementStockpileActor::AMiningSettlementStockpileActor()
 	StockpileLabel->SetRelativeLocation(FVector(0.0f, 0.0f, 180.0f));
 	StockpileLabel->SetHorizontalAlignment(EHorizTextAligment::EHTA_Center);
 	StockpileLabel->SetWorldSize(28.0f);
-	StockpileLabel->SetText(FText::FromString(TEXT("Settlement Stockpile")));
+	StockpileLabel->SetText(NSLOCTEXT("PangeaMining", "StockpileSignPreview", "Settlement Stockpile"));
 
 	InteractionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionSphere"));
 	InteractionSphere->SetupAttachment(SceneRoot);
@@ -288,7 +289,7 @@ void AMiningSettlementStockpileActor::OnInteractableUnregisteredByPawn_Implement
 
 FText AMiningSettlementStockpileActor::GetInteractableName_Implementation()
 {
-	return FText::FromString(TEXT("Open Settlement Stockpile"));
+	return GetDefault<UPangeaMiningSettings>()->StockpilePromptText;
 }
 
 bool AMiningSettlementStockpileActor::CanBeInteracted_Implementation(APawn* Pawn)
@@ -312,7 +313,7 @@ void AMiningSettlementStockpileActor::UpdateStatusText()
 		TotalCount += Item.Count;
 	}
 
-	StockpileLabel->SetText(FText::FromString(FString::Printf(TEXT("Settlement Stockpile\n%d items"), TotalCount)));
+	StockpileLabel->SetText(FText::FormatNamed(GetDefault<UPangeaMiningSettings>()->StockpileSignText, TEXT("Count"), FText::AsNumber(TotalCount)));
 }
 
 void AMiningSettlementStockpileActor::RefreshLocalInteractionRegistration()

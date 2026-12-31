@@ -6,7 +6,7 @@ public class PangeaDinosaurAI : ModuleRules
 {
 	public PangeaDinosaurAI(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "NavigationSystem", "MountSystem", "CharacterController", "CollisionsManager", "InventorySystem", "GameplayAbilities", "GameplayTasks", "AscentTargetingSystem", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "NavigationSystem", "MountSystem", "CharacterController", "CollisionsManager", "InventorySystem", "GameplayAbilities", "GameplayTasks", "AscentTargetingSystem", "AscentUITools", "Slate", "SlateCore" });
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		if (Target.bBuildEditor)
 		{

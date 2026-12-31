@@ -1,7 +1,5 @@
 #include "Commands/PangeaCompanionCommands.h"
 
-#include "Engine/World.h"
-#include "GameFramework/PlayerController.h"
 #include "Navigation/PathFollowingComponent.h"
 
 #include "ACFAIController.h"
@@ -33,11 +31,7 @@ namespace PangeaCompanionCommandHelpers
 
 void UPangeaCompanionCommand::ExecuteCommand_Implementation(AACFAIController* Controller)
 {
-	// shortcut: companions belong to the first player; look the commander up by owner when the game goes online.
-	const UWorld* const World = Controller != nullptr ? Controller->GetWorld() : nullptr;
-	const APlayerController* const Player = World != nullptr ? World->GetFirstPlayerController() : nullptr;
-	const UPangeaCompanionCommandComponent* const Commander =
-		Player != nullptr ? Player->FindComponentByClass<UPangeaCompanionCommandComponent>() : nullptr;
+	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(Controller);
 
 	FinishExecution(Commander != nullptr && Controller->GetPawn() != nullptr && Apply(*Controller, *Commander));
 }
@@ -75,7 +69,9 @@ bool UPangeaGoThereCommand::Apply(AACFAIController& Controller, const UPangeaCom
 	PangeaCompanionCommandHelpers::EnterState(Controller, TEXT("AIState.Wait"));
 
 	// Entering the state sets its own pace, so the pace for the way comes after it.
-	Creature->GetACFCharacterMovementComponent()->SetLocomotionState(ELocomotionState::EJog);
+	const double StrollDistance = 1500.0;
+	const bool bStroll = Creature->IsAtFarm() && FVector::Dist2D(Creature->GetActorLocation(), Creature->GetOrderDestination()) < StrollDistance;
+	Creature->GetACFCharacterMovementComponent()->SetLocomotionState(bStroll ? ELocomotionState::EWalk : ELocomotionState::EJog);
 	const float AcceptanceRadius = 120.0f;
 	return Controller.MoveToLocation(Creature->GetOrderDestination(), AcceptanceRadius) != EPathFollowingRequestResult::Failed;
 }

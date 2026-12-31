@@ -1,7 +1,6 @@
 #include "UI/PangeaCompanionListWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -13,9 +12,12 @@
 #include "GameFramework/PlayerController.h"
 
 #include "ACFGASStatisticsComponent.h"
+#include "AUTUIFunctionLibrary.h"
+#include "AUTUIStyleTags.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/PangeaCompanionCommandComponent.h"
 #include "Definitions/PangeaCreatureDefinition.h"
+#include "Widgets/AUTTextBlock.h"
 
 void UPangeaCompanionListWidget::NativeOnInitialized()
 {
@@ -23,19 +25,17 @@ void UPangeaCompanionListWidget::NativeOnInitialized()
 
 	List = WidgetTree->ConstructWidget<UVerticalBox>();
 	WidgetTree->RootWidget = List;
-	Hint = MakeText(11, FLinearColor(1.0f, 1.0f, 1.0f, 0.6f));
-	Hint->SetText(HintText);
+	Hint = MakeText(13, FAUTStyleTag::UIStyle_Text_Outline);
+	UAUTUIFunctionLibrary::TryGetBackgroundStyle(FAUTStyleTag::UIStyle_Background_ItemSlot, RowBrush);
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 	SetRenderOpacity(0.0f);
 }
 
-UTextBlock* UPangeaCompanionListWidget::MakeText(const int32 Size, const FLinearColor& Color)
+UTextBlock* UPangeaCompanionListWidget::MakeText(const int32 Size, const FGameplayTag& Style)
 {
-	UTextBlock* const Text = WidgetTree->ConstructWidget<UTextBlock>();
-	FSlateFontInfo Font = Text->GetFont();
-	Font.Size = Size;
-	Text->SetFont(Font);
-	Text->SetColorAndOpacity(Color);
+	UAUTTextBlock* const Text = WidgetTree->ConstructWidget<UAUTTextBlock>();
+	Text->SetStyle(Style);
+	Text->SetFontSize(Size);
 	Text->SetShadowOffset(FVector2D(1.0, 1.0));
 	return Text;
 }
@@ -63,10 +63,16 @@ void UPangeaCompanionListWidget::Refresh()
 	{
 		Creatures = Commander->GetCompanions();
 		Creatures.Append(Commander->GetPackedCompanions());
+
+		// The packed list also holds creatures of the farm that are down, because the camp revives them too.
+		Creatures.RemoveAll([](const APDDinosaurBase* Creature) { return Creature == nullptr || Creature->IsAtFarm(); });
 	}
 
 	// Opacity instead of visibility: a hidden widget stops ticking and could never show itself again.
 	SetRenderOpacity(Creatures.IsEmpty() ? 0.0f : 1.0f);
+
+	const bool bRiding = Player != nullptr && Player->GetPawn<APDDinosaurBase>() != nullptr;
+	Hint->SetText(bRiding ? RidingHintText : HintText);
 
 	const int32 RowCount = FMath::Min(Creatures.Num(), MaxRows);
 	while (Rows.Num() < RowCount)
@@ -91,8 +97,8 @@ void UPangeaCompanionListWidget::Refresh()
 void UPangeaCompanionListWidget::AddRow()
 {
 	FRow& Row = Rows.AddDefaulted_GetRef();
-	UTextBlock* const Name = MakeText(13, FLinearColor::White);
-	UTextBlock* const Activity = MakeText(11, FLinearColor(0.75f, 0.75f, 0.75f));
+	UTextBlock* const Name = MakeText(13, FAUTStyleTag::UIStyle_Text_Highlight);
+	UTextBlock* const Activity = MakeText(12, FAUTStyleTag::UIStyle_Text_Default);
 
 	UHorizontalBox* const Line = WidgetTree->ConstructWidget<UHorizontalBox>();
 	Line->AddChildToHorizontalBox(Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -101,6 +107,14 @@ void UPangeaCompanionListWidget::AddRow()
 	ActivitySlot->SetPadding(FMargin(12.0f, 0.0f, 0.0f, 0.0f));
 
 	UProgressBar* const Health = WidgetTree->ConstructWidget<UProgressBar>();
+	FAUTBarStyle BarStyle;
+	if (UAUTUIFunctionLibrary::TryGetBarStyle(FAUTStyleTag::UIStyle_Bar_Health, BarStyle))
+	{
+		// UpdateRow colors the fill by the health that is left.
+		BarStyle.BarStyle.FillImage.TintColor = FLinearColor::White;
+		Health->SetWidgetStyle(BarStyle.BarStyle);
+	}
+
 	USizeBox* const HealthSize = WidgetTree->ConstructWidget<USizeBox>();
 	HealthSize->SetHeightOverride(5.0f);
 	HealthSize->SetContent(Health);
@@ -149,9 +163,11 @@ void UPangeaCompanionListWidget::UpdateRow(
 
 	// The outline marks who gets the next order.
 	const bool bChosen = Commander.GetRecipient() == &Creature;
-	const float CornerRadius = 5.0f;
-	Row.Border->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0.015f, 0.018f, 0.022f, 0.7f),
-		CornerRadius,
-		bChosen ? FLinearColor(0.85f, 0.58f, 0.2f) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f),
-		1.5f));
+	FSlateBrush Brush = RowBrush;
+	if (!bChosen)
+	{
+		Brush.OutlineSettings.Color = FLinearColor::Transparent;
+	}
+
+	Row.Border->SetBrush(Brush);
 }

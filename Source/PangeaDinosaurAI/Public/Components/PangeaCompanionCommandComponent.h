@@ -7,6 +7,7 @@
 #include "WorldPartition/WorldPartitionStreamingSource.h"
 
 #include "Commands/PangeaCompanionOrder.h"
+#include "Settings/PangeaCompanionSettings.h"
 
 #include "PangeaCompanionCommandComponent.generated.h"
 
@@ -19,8 +20,8 @@ class UGameplayEffect;
 struct FACFDamageEvent;
 
 /**
- * The player's side of companion control: it keeps the list of tamed creatures near the player, runs the command wheel
- * and carries out orders through ACF's AI commands. Put it on the player controller, so it keeps working while riding.
+ * The player's side of companion control: it keeps the list of tamed creatures, runs the command wheel, carries out
+ * orders through ACF's AI commands and decides how many creatures travel with the player or live at the farm. Put it on the player controller, so it keeps working while riding.
  * Its distances and rules are in the Project Settings under Pangea > Companions.
  */
 UCLASS(ClassGroup = (Pangea), Blueprintable, meta = (BlueprintSpawnableComponent))
@@ -65,7 +66,11 @@ public:
 		return Recipient.Get();
 	}
 
-	/** Living tamed creatures, in the order they were first seen. */
+	/** Companion component of the first player, or null. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Companions", meta = (WorldContext = "WorldContext"))
+	static UPangeaCompanionCommandComponent* FindCommander(const UObject* WorldContext);
+
+	/** Living tamed creatures that travel with the player, in the order they were first seen. Without those at the farm. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	TArray<APDDinosaurBase*> GetCompanions() const;
 
@@ -84,6 +89,42 @@ public:
 	/** True while Creature is close enough and free to give the player its CompanionEffect. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	bool IsHelping(const APDDinosaurBase* Creature) const;
+
+	/** Every tamed creature at the farm, or every one with the player. Also those that are down, because they keep their place. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	TArray<APDDinosaurBase*> GetHerd(bool bAtFarm) const;
+
+	/** Level of the player's farm, from 1. It decides how many creatures fit at the farm and how many travel with the player. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	int32 GetFarmLevel() const;
+
+	/** Limits of the current farm level. The levels are in the Project Settings under Pangea > Companions. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	FPangeaFarmLevel GetFarmLevelRules() const;
+
+	/** False when as many creatures travel with the player as the farm level allows. Then the player can tame no other one. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	bool HasFreeCompanionSlot() const;
+
+	/** Checks whether TakeAlong would work. OutReason says why not. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	bool CanTakeAlong(const APDDinosaurBase* Creature, FText& OutReason) const;
+
+	/** Takes Creature from the farm to the companions; it comes to the player and follows. Returns false with a reason when it cannot. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Farm")
+	bool TakeAlong(APDDinosaurBase* Creature, FText& OutReason);
+
+	/** True when there is a next farm level and the player carries what it costs. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	bool CanUpgradeFarm() const;
+
+	/** Pays for the next farm level and reaches it. Returns false, and takes nothing, when the player cannot pay. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Farm")
+	bool UpgradeFarm();
+
+	/** What the next farm level brings and costs, with what the player has of it. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	FText GetFarmUpgradeText() const;
 
 	/** What Creature does right now, for example "Following". */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
@@ -137,6 +178,9 @@ private:
 
 		/** Order revision that BriefedController carries out. */
 		int32 Revision = INDEX_NONE;
+
+		/** How often in a row a creature of the farm stood idle away from its spot. */
+		int32 IdleChecks = 0;
 	};
 
 	void RefreshCompanions();
@@ -152,6 +196,16 @@ private:
 	void UpdateEffects();
 
 	void UpdateCompanion(FCompanion& Companion) const;
+
+	/** Sends a creature of the farm back to its spot, for example after a fight, and puts it there when it finds no way. */
+	void KeepAtFarm(FCompanion& Companion, const AACFAIController& AIController) const;
+
+	/** ACF puts every follower that catches up on the same point. Bodies inside each other cannot walk, so this one moves beside. */
+	void StepApart(APDDinosaurBase& Creature) const;
+
+	/** Next farm level, or null at the highest one. */
+	const FPangeaFarmLevel* GetNextFarmLevel() const;
+	int32 CountCarried(const TSoftClassPtr<UACFItem>& Item) const;
 	void JoinFight(AActor* Enemy);
 	void SetWheelOpen(bool bOpen);
 	bool FindPointedPlace(FVector& OutPlace) const;
@@ -166,6 +220,9 @@ private:
 	 */
 	UPROPERTY(SaveGame)
 	TArray<FVector> CompanionHomes;
+
+	UPROPERTY(SaveGame)
+	int32 FarmLevel = 1;
 
 	TArray<FCompanion> Companions;
 	TArray<TWeakObjectPtr<APDDinosaurBase>> Packed;

@@ -56,6 +56,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Smell", meta = (ClampMin = "0.0", Units = "cm"))
 	float CuriousRange = 1500.0f;
 
+	/** How long a calm creature looks up at a player it notices, or at a loud noise. It looks again each time the player has halved the distance. 0 never looks up. Needs AI States. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Belief", meta = (ClampMin = "0.0", Units = "s"))
+	float GlanceSeconds = 2.5f;
+
 	/** How strongly the creature itself smells, for hunters and for the player's scent vision. A person has 1. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Smell", meta = (ClampMin = "0.0"))
 	float OwnScent = 1.0f;
@@ -64,9 +68,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Vibration", meta = (ClampMin = "0.0", Units = "cm"))
 	float VibrationRange = 600.0f;
 
-	/** The creature must see something for this long before it believes its eyes. */
+	/** The creature must see something for this long before it believes its eyes. Does not count for somebody it already smelled, heard or lost. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Belief", meta = (ClampMin = "0.0", Units = "s"))
-	float ReactionSeconds = 0.35f;
+	float ReactionSeconds = 0.2f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Belief", meta = (ClampMin = "0.01", ClampMax = "1.0"))
 	float SuspectAt = 0.2f;
@@ -89,9 +93,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Hunting")
 	bool bHunts = true;
 
-	/** How long it looks at a suspicious sign before it walks there. */
+	/** How long it looks at a suspicious sign before it walks there. Shorter when it sees who it is. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Hunting", meta = (EditCondition = "bHunts", ClampMin = "0.0", Units = "s"))
-	float HesitationSeconds = 1.2f;
+	float HesitationSeconds = 0.8f;
 
 	/** How long it looks around at a suspicious place before it gives up. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Hunting", meta = (EditCondition = "bHunts", ClampMin = "0.0", Units = "s"))
@@ -105,7 +109,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Hunting", meta = (EditCondition = "bHunts", ClampMin = "100.0", Units = "cm"))
 	float SearchRadius = 1500.0f;
 
-	/** The creature sneaks up on a target that has not seen it, freezes while it is looked at and attacks from close by. */
+	/** The creature sneaks up on a target that has not seen it, freezes while it is looked at and attacks from close by. Prey that runs nearby is attacked at once. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Stalking")
 	bool bStalks = false;
 
@@ -115,7 +119,7 @@ public:
 
 	/** It attacks when the prey stares at it for this long. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Stalking", meta = (EditCondition = "bStalks", ClampMin = "0.0", Units = "s"))
-	float StaredownSeconds = 2.5f;
+	float StaredownSeconds = 1.5f;
 
 	/** It attacks at the latest after this time. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Senses|Stalking", meta = (EditCondition = "bStalks", ClampMin = "0.0", Units = "s"))

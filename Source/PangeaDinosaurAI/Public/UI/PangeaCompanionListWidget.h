@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "GameplayTagContainer.h"
 
 #include "PangeaCompanionListWidget.generated.h"
 
@@ -30,6 +31,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Pangea|Companions")
 	FText HintText = NSLOCTEXT("PangeaCompanions", "WheelHint", "Hold Left Ctrl to give orders");
 
+	/** Takes the place of the hint while the player rides, so they know how to get off. */
+	UPROPERTY(EditAnywhere, Category = "Pangea|Companions")
+	FText RidingHintText = NSLOCTEXT("PangeaCompanions", "RidingHint", "Press E to get off");
+
 private:
 	/** Widgets of one creature. */
 	struct FRow
@@ -43,7 +48,11 @@ private:
 	void Refresh();
 	void AddRow();
 	void UpdateRow(const FRow& Row, const APDDinosaurBase& Creature, const UPangeaCompanionCommandComponent& Commander) const;
-	UTextBlock* MakeText(int32 Size, const FLinearColor& Color);
+	UTextBlock* MakeText(int32 Size, const FGameplayTag& Style);
+
+	/** Row background of the UI theme. Only the row that gets the next order shows its outline. */
+	UPROPERTY(Transient)
+	FSlateBrush RowBrush;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> List;

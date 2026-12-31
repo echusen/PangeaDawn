@@ -5,6 +5,8 @@
 
 #include "PangeaSensesSettings.generated.h"
 
+class UPangeaHeadTurnInstance;
+
 /** Rules of sight, hearing, smell and feelings that every creature shares. What one species does better is in its creature definition. Edit it in the Project Settings under Pangea; every value applies at once. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Creature Senses"))
 class PANGEASENSESSYSTEM_API UPangeaSensesSettings : public UDeveloperSettings
@@ -33,9 +35,37 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = "1.0"))
 	float FollowingRange = 1.4f;
 
+	/** Creatures notice somebody in view this many times faster than people do. The notice rates for people are under Stealth and Noise. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = "0.1"))
+	float CreatureNoticeSpeed = 1.5f;
+
+	/** A creature that already smelled, heard or lost somebody recognizes them this many times faster once they come into view, and without its reaction time. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = "1.0"))
+	float ExpectedNoticeBonus = 2.5f;
+
+	/** A creature that sees the suspicious target hesitates only this share of its Hesitation Seconds. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float HesitationInView = 0.25f;
+
 	/** Share of the sight range from which a dead animal of the own kind is noticed. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float DeadFriendRange = 0.6f;
+
+	/** How far a creature turns its head to the side to look at somebody it noticed. Its sight turns with the head. 0 keeps the head straight. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Head", meta = (ClampMin = "0.0", ClampMax = "90.0", Units = "deg"))
+	float MaxHeadTurn = 60.0f;
+
+	/** How far a creature lifts or lowers its head to look at somebody it noticed. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Head", meta = (ClampMin = "0.0", ClampMax = "60.0", Units = "deg"))
+	float MaxHeadTilt = 30.0f;
+
+	/** Seconds the head takes to turn to somebody and back. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Head", meta = (ClampMin = "0.05", Units = "s"))
+	float HeadTurnSeconds = 0.6f;
+
+	/** Animation Blueprint that turns the heads. It runs after all other animations, in place of the post-process Blueprint of the mesh. Without one the heads only follow their animations. Applies to creatures that appear from then on. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Head")
+	TSoftClassPtr<UPangeaHeadTurnInstance> HeadTurnAnimation;
 
 	/** Certainty that hearing alone can reach. 1 is sure. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Hearing and Ground", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -164,6 +194,10 @@ public:
 	/** Once a creature flees, it runs at least this long. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Feelings", meta = (ClampMin = "0.0", Units = "s"))
 	float ShortestFlight = 4.0f;
+
+	/** A creature that starts to flee turns around this many times faster than its Turn Rate. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Feelings", meta = (ClampMin = "1.0"))
+	float FleeTurnSpeed = 2.0f;
 
 	/** A timid creature loses its nerve this many times faster right in front of a person than at a distance. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Feelings", meta = (ClampMin = "1.0"))

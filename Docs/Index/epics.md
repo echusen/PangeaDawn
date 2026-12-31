@@ -102,9 +102,11 @@ Docs: `breeding-system.md`, `breeding-genetics.md`. Record: `acf-breeding-persis
 |---|---|
 | E5-1 Farm, egg, incubation, fertility cooldown | Done |
 | E5-2 Genetics: traits, material colour and scalar inheritance, stat inheritance | Done |
-| E5-4 Demo pair in SC_Demo | Done 2026-12-22: actor tags `Pangea.Male` and `Pangea.Female` fix the sex of the two farm Triceratops; egg placed on the ground; hatchling gets AI, name and inherited health |
+| E5-4 Demo pair in SC_Demo | Replaced 2026-12-29: the pair is gone, the farm is a fenced yard, and a Triceratops only comes from an egg. Before, 2026-12-22: actor tags `Pangea.Male` and `Pangea.Female` fix the sex of the two farm Triceratops; egg placed on the ground; hatchling gets AI, name and inherited health |
 | E5-5 Wild nests and egg stealing | Done 2026-12-22 (PIE): steal, parents attack, carry home, incubate, hatch. Nest state is saved and a Ceratosaurus raids the nest (2026-12-23) |
 | E5-6 Growing up | Built and played 2026-12-27: `UPangeaGrowthFragment`, Triceratops only, ten minutes to a tame adult, saved |
+| E5-7 Farm residents, places and farm levels | Built and played 2026-12-29: farm page with the tab Creatures, move creatures between the player and the farm, limited places, three paid levels, saved. Gamepad untested |
+| E5-8 Farm gate and shelter | Built and played 2026-12-30: gate opens for the player and tamed creatures, wild creatures ignore creatures in the yard |
 | E5-3 Persistence and replication with pause-offline policy (B03) | Done: 25-test suite |
 
 ## E6. Taming
@@ -120,7 +122,8 @@ Docs: `taming-system.md`, `taming-config.md`.
 | E6-4 Success feedback | Built 2026-12-22: sound and particle in `BP_TamingComponent`. A failed check shows its reason since 2026-12-22 |
 | E6-5 Companion combat | Built (ACF companion group on the player controller); a tamed Korro joined the fight in PIE 2026-12-22 |
 | E6-6 Companion orders and list | Built and played 2026-12-24: `UPangeaCompanionCommandComponent`, command wheel, HUD list; orders are saved |
-| E6-7 Mounted charge and boulders | Built 2026-12-24: `UPangeaChargeAbility`, `APangeaBreakableBoulder`, Triceratops only |
+| E6-7 Mounted charge and boulders | Built 2026-12-24: `UPangeaChargeAbility`, `APangeaBreakableBoulder`, Triceratops only. Ability bar while riding (Bite, Charge, cooldown) built and played 2026-12-30: `WBP_Pangea_CreatureAbilitySlot` |
+| E6-10 Korro as a mount | Built and played 2026-12-30: ride, gallop, bite with a rider, mount in a fight, through the farm gate, dismount |
 | E6-8 Creature helps in the mine | Built and played 2026-12-24: `UMiningSiteComponent::AssignCreature`, rows on the mine page; saved |
 
 ## E7. Dinosaur AI and creature profiles
@@ -162,4 +165,4 @@ Docs: `acf-modernization-baseline.md`. Rules: root `AGENTS.md`.
 |---|---|
 | E10-1 HUD root, notifications, widget registry, theme | Built (`WBP_PangeaHUDRoot`, `DA_PangeaWidgetRegistry`, `DA_PangeaUITheme`); notifications moved to left-middle so they no longer cover the quest tracker (2026-12-22); wrapping, stacking cards since 2026-12-24 (`UPangeaNotificationListWidget`) |
 | E10-2 Feature pages: village, breeding, mining site, chest, stockpile | Built (`WBP_Pangea*Page`, tags `UI.Widget.Pangea.*`) |
-| E10-3 Skill trees | Survival tree built and played 2026-12-29: `DA_Pangea_SkillTree_Survival`, `UPangeaSkillTreeComponent`, `WBP_Pangea_SkillTrees`. Open: five abilities, balancing, class trees |
+| E10-3 Skill trees | Survival tree built and played 2026-12-29: `DA_Pangea_SkillTree_Survival`, `UPangeaSkillTreeComponent`, `WBP_Pangea_SkillTrees`. Opens with K and as the Skills tab of the menu since 2026-12-29. Open: five abilities, balancing, class trees |

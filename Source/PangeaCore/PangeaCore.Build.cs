@@ -29,6 +29,7 @@ public class PangeaCore : ModuleRules
                 "AdvancedRPGSystem",
                 "AGSGraphRuntime",
                 "AscentUINavigationSystem",
+                "AscentUITools",
                 "CharacterController",
                 "NetCore",
                 "Slate",

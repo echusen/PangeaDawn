@@ -10,6 +10,82 @@ Every number a designer needs is in one of three places. Nothing here needs code
 
 Every value has a tooltip that says what it does in the game. The arrow next to a changed value sets it back.
 
+## Make something new: the Pangea menu
+
+The menu bar of the level editor has a **Pangea** menu. It copies something that works already, so you only set what is different. Stop the game before you use it.
+
+| Entry | Does |
+|---|---|
+| New Creature | Five pages: start, body, animation, behaviour, create |
+| New From Template | Copies a quest, dialogue, person, item, recipe, resource, nest, mine, building or effect under a new name |
+| Place In Level | Places a creature, person, resource, pickup, quest spot, mine, building and more where the level view looks |
+| Check All Creatures | Lists setup mistakes of every creature in the Message Log |
+
+### New Creature
+
+1. **Start:** pick a creature of about the same size and temper, and give the new one a name.
+2. **Body:** keep the body and change its materials for a variant, or pick another model. Capsule and bones are filled in: check them.
+3. **Animation:** only for a model with another skeleton. The clips are found by their names. Idle and walk are required. Without a run it walks faster, without a hit it does not flinch, without a death it falls as a ragdoll.
+4. **Behaviour:** temper, taming, attributes, bite damage, speeds and the text of the creature log.
+5. **Create:** shows what is missing. Then press *Create*. The page after that places the creature.
+
+The new assets are in `/Game/Yarin/<Name>`. The menu also adds the attribute row, the story flag and the entry in the creature log, so submit `DT_Pangea_CreatureAttributes`, `BPC_Pangea_CreatureLog` and `Config/DefaultGameplayTags.ini` too.
+
+Check these by hand afterwards:
+
+- The moment the bite lands, in the new attack montage.
+- Sliding feet, in the new blend space.
+- The food it wants, in the taming fragment.
+- The seat of the rider, in the new Blueprint.
+- Breeding: the new creature has none. Use *New From Template > Breeding Set* to add it.
+
+ACF gives the members of a group twice the health and stamina of a placed creature.
+
+### New From Template
+
+Pick what to make, then a template. The list only shows assets that fit. The page after *Create* says what is left to do.
+
+| Kind | Makes | You still do |
+|---|---|---|
+| Resource Node | Blueprint and harvest definition | Tool, yield, mesh |
+| Wild Nest | A nest | Pick the egg |
+| Breeding Set | The young, the egg and the nest of a creature that cannot breed yet, and its attribute row. The creature itself gets a breeding fragment | Check size and values |
+| Item | An item | Name, icon, mesh, text |
+| Recipe | A recipe | Items; add it to the crafting component of `BP_Pangea_Blacksmith` |
+| Skill Effect, Companion Bonus | A gameplay effect | Attribute and amount; add it to the skill tree or to a creature definition |
+| Villager | Data of a person and the tag `Character.<Name>` | Name and look |
+| Dialogue, Bark | A conversation or a line | Text and speakers; add it to a person or a quest |
+| Quest | A quest with its own tags `Quest.<Name>.*` and its row in `DT_Pangea_Quests` | Texts, targets, conditions, actions |
+| Construction Site, Inspect Spot | A Blueprint with story flags of its own | Meshes, times, found item |
+| Mining Site | The discovery and its site definition | Levels, costs, output |
+| Facility | Buildings with the tag `Village.Facility.<Name>` | Build it; add it to `BUD_Village` |
+
+A copied quest still has the targets, rewards and story flags of its template. Check every node before you start it.
+
+New tags are written to `Config/DefaultGameplayTags.ini`, so submit that file too.
+
+### Place In Level
+
+- A **facility** is attached to the village of the level. Without a village it is refused.
+- A **mining site** delivers to the stockpile of the level. Without a stockpile the menu tells you to place one.
+- A **villager** gets the tag `Character.<Name>` when it exists, so quests and dialogues find it.
+- An **item pickup** shows the world mesh of its item.
+- A **search area**, a **track trail** and a **nest raid** need a few settings on the placed actor. The message names them.
+
+Not in the menu: skill tree nodes, village levels, search groups and the village itself. Edit those in their own assets.
+
+## Test faster: the Dev Menu
+
+Start the game in the Editor and press **F7**, or open **Pangea Dev Menu** from the Tools menu. It is not part of the packaged game.
+
+- **Player:** god mode, endless stamina, unnoticed, level up, skill points, currency, stats, fly. To travel, pick a creature, person or place of the level and press **Go to place**; it also works for places that are not loaded yet.
+- **Selected character:** look at a creature or person in the game, then tame, provoke, heal, bring, kill or remove it. **Suspicious**, **Scared** and **Forget me** change what a wild creature thinks of you. The text shows what a creature senses.
+- **Creatures, items, quests, story flags:** pick one from the list, then spawn, give, start, complete or set it.
+- **World:** game speed, time of day, shade, wind, mining, and a save slot of its own.
+- **Debug views:** what creatures believe, how far they [see, hear and smell](creature-senses.md#see-the-ranges) and what they look at, attack traces, AI, navigation, collision, frame rate.
+
+God mode and the other player and creature checkboxes switch off when the play session ends. The debug views that are console settings and **Always in the shade** stay on until you clear them. The shortcut can be changed in Editor Preferences > Keyboard Shortcuts.
+
 ## Rules of the whole game
 
 Project Settings > Pangea has one page per topic. The values are saved in `Config/DefaultGame.ini`, so submit that file.
@@ -18,11 +94,12 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 |---|---|
 | Stats and Skills | Skill points per level, start values, and what one point does: taming, loot, tracking, stealth, intimidation, running, husbandry |
 | Stealth and Noise | Speeds that count as walking or running, how well a crouching or lying player hides, how far steps, chopping, smashing and fights are heard |
-| Companions | Reach of orders, catching up, going down and reviving, affection |
-| Creature Senses | Sight, hearing, scent, wind, darkness, fear. What one species can sense is in its definition |
+| Companions | Reach of orders, catching up, going down and reviving, affection, farm levels: places and costs |
+| Creature Senses | Sight, head turning, hearing, scent, wind, darkness, fear. What one species can sense is in its definition |
 | Taming | How a round gets harder with every hit |
 | Tracking | Highest skill, when scents become visible, how tracks fade, bait |
-| Breeding | How strongly young take after a parent, how much they vary |
+| Breeding | How strongly young take after a parent, how much they vary, how often a creature at the farm walks to another spot |
+| Mining | How a convoy walks: distances, turning circle, places of the escorts, pace. How close the player must be to a mine and its chest. All texts of the mines |
 
 ## I want to ...
 
@@ -40,9 +117,24 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 | Leave a fallen companion on the ground longer | Companions > *Collapse Seconds* |
 | Change what revives it on the spot | Companions > *Revive Item*, *Revive Item Count*, *Revive Item Health* |
 | Make steps quieter | Stealth and Noise |
+| Make creatures notice the player faster or slower | Creature Senses: Creature Notice Speed, Expected Notice Bonus |
+| Change how far and how fast creatures turn their heads to the player | Creature Senses: Max Head Turn, Max Head Tilt, Head Turn Seconds |
+| Change how long a calm creature looks up | `GlanceSeconds` in the Senses fragment of its definition |
 | Make a boulder easier to break or its pieces fly further | `BP_Pangea_*Boulder` > Pangea > Boulder |
+| Change the size of the farm, or move its gate | Select the farm in the level and use the scale tool, or Farm > *Farm Size*, *Gate Position*. See [Breeding](breeding-system.md#the-farm-in-the-level) |
+| Change how many creatures travel along or fit at the farm, or what an upgrade costs | Companions > *Farm Levels* |
+| Make creatures of the farm more or less watchful while they are outside the yard | Companions > *Farm Guard Distance* |
+| Make the gate of the farm open earlier or swing slower | Select the farm > *Gate Open Distance*, *Gate Swing Seconds* |
+| Let players ride a species | See [Mounts](dinosaur-ai.md#mounts-and-charge) |
+| Make a species tameable only from an egg | Creature definition > taming fragment > *Only Raised* |
+| Change how long an egg takes, or the wait after breeding | Creature definition > breeding fragment |
 | Change the charge of the Triceratops | `GA_Pangea_Charge` > Pangea > Charge |
 | Change how far from a mine a creature can be assigned | The mining site definition > Mining > Creature > *Creature Assign Range* |
+| Change output, crew size, costs, shipments or travel speed of a mine level | The mining site definition > *Levels* |
+| Change what a mine, its chest or the stockpile says | Mining > *Texts*: signs, prompts and menus. Keep the words in curly brackets, such as `{Level}`; the game fills them in, and the tooltip lists the ones a text can use. The prompt of an undiscovered mine is *Interaction Text* in the discovery Blueprint |
+| Move the places where miners, guards and the convoy stand | The markers in the mine Blueprint (`WorkerRouteA_*`, `GuardRouteA_*`, `CourierRouteA`, `SiteChestMarker`), and the slots of `SO_MiningWorker_Test` and `SO_MiningGuard_Test` for the second stop and the direction they face |
+| Move the place where a convoy unloads | *Courier Unload Marker* in the stockpile Blueprint |
+| Fit another cart behind the draft animal | Mine Blueprint > convoy component > *Draft Cart Relative Transform*: X is the length of the tow, Z the height |
 | Show a dialogue answer only to a persuasive player | The arrow that leads to the answer > *Activation Conditions* > **Pangea Stat**. Not on the answer itself: ACF ignores conditions there |
 | Change what a persuaded or threatened villager hands over | The answer > *Activation Actions* > `ACF_AddItemToLocalPlayer_BP`, see [Quests](quest-system.md) |
 

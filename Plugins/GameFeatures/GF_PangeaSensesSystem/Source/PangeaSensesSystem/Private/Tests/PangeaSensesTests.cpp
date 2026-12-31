@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Engine/SkeletalMesh.h"
 #include "Logic/PangeaSenseMath.h"
 #include "Settings/PangeaSensesSettings.h"
 
@@ -31,6 +32,15 @@ bool FPangeaSensesSightTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A standing person in plain view is noticed"), Standing > 0.0f);
 	TestTrue(TEXT("Closer is faster"), Rate([](FPangeaSightInput& Input) { Input.Distance = 300.0f; }) > Standing);
 	TestTrue(TEXT("Running is faster"), Rate([](FPangeaSightInput& Input) { Input.Speed = 600.0f; }) > Standing);
+	const float Expected = Rate([](FPangeaSightInput& Input) { Input.bExpected = true; });
+	TestTrue(TEXT("Somebody it has smelled or heard is recognized much faster"), Expected > 1.5f * Standing);
+	TestEqual(TEXT("Expecting somebody does not see through walls"),
+		Rate([](FPangeaSightInput& Input)
+		{
+			Input.bExpected = true;
+			Input.VisibleShare = 0.0f;
+		}),
+		0.0f);
 	TestTrue(TEXT("Darkness helps"), Rate([](FPangeaSightInput& Input) { Input.Light = 0.3f; }) < Standing);
 	TestTrue(TEXT("The corner of the eye is slower"), Rate([](FPangeaSightInput& Input) { Input.Angle = 80.0f; }) < Standing);
 	const float HeadOnly = Rate([](FPangeaSightInput& Input) { Input.VisibleShare = 0.2f; });
@@ -131,6 +141,38 @@ bool FPangeaSensesBeliefTest::RunTest(const FString& Parameters)
 	PangeaSensesTests::Sense(Gone, EPangeaSense::Smell, 0.4f);
 	TestNotEqual(TEXT("Hearsay does not find anybody"), GetNextState(Lost, Fuse(Gone), true, Limits), Tracked);
 
+	// The nose has warned it: now the eyes only have to confirm.
+	FPangeaBelief Warned;
+	Warned.Target = GetMutableDefault<AActor>();
+	Warned.State = Suspected;
+	Warned.StrongestSense = EPangeaSense::Smell;
+	TestFalse(TEXT("Nothing has warned it yet"), Warned.IsExpected(Limits.Suspect));
+	PangeaSensesTests::Sense(Warned, EPangeaSense::Smell, 0.4f);
+	TestTrue(TEXT("A scent warns it"), Warned.IsExpected(Limits.Suspect));
+	PangeaSensesTests::Sense(Warned, EPangeaSense::Hearing, 0.3f);
+	TestTrue(TEXT("A sound does not show who smells"), Warned.IsOnlySmelled());
+	PangeaSensesTests::Sense(Warned, EPangeaSense::Sight, 0.1f);
+	TestFalse(TEXT("The first glimpse does"), Warned.IsOnlySmelled());
+
+	FPangeaBelief Heard;
+	PangeaSensesTests::Sense(Heard, EPangeaSense::Smell, 0.45f);
+	TestEqual(TEXT("A scent is no sound"), Heard.GetHeardUnseen(), 0.0f);
+	PangeaSensesTests::Sense(Heard, EPangeaSense::Hearing, 0.3f);
+	TestEqual(TEXT("Steps are heard through a stronger scent"), Heard.GetHeardUnseen(), 0.3f);
+	PangeaSensesTests::Sense(Heard, EPangeaSense::Sight, 0.1f);
+	TestEqual(TEXT("Whoever is in view is seen, not heard"), Heard.GetHeardUnseen(), 0.0f);
+
+	FPangeaBelief Seen;
+	Seen.State = Suspected;
+	PangeaSensesTests::Sense(Seen, EPangeaSense::Sight, 0.4f);
+	TestFalse(TEXT("The eyes do not warn themselves"), Seen.IsExpected(Limits.Suspect));
+	Seen.State = Lost;
+	TestTrue(TEXT("Whoever got away is expected"), Seen.IsExpected(Limits.Suspect));
+
+	TestTrue(TEXT("A calm creature looks up at somebody new"), IsWorthAGlance(0.0f, 2000.0f));
+	TestFalse(TEXT("It does not stare"), IsWorthAGlance(2000.0f, 1500.0f));
+	TestTrue(TEXT("It looks again when they come much closer"), IsWorthAGlance(2000.0f, 900.0f));
+
 	const float Timid = 800.0f;
 	TestEqual(TEXT("Far away nobody scares it"), GetUneaseRate(Timid, Timid, 1.0f), 0.0f);
 	TestTrue(TEXT("Strong nerves buy time"), GetUneaseRate(400.0f, Timid, 4.0f) < GetUneaseRate(400.0f, Timid, 1.0f));
@@ -143,6 +185,64 @@ bool FPangeaSensesBeliefTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("So is whoever comes running"), GetThreat(Belief, 0.0f, 600.0f) > Calm);
 	Belief.Relation = EPangeaRelation::Friend;
 	TestEqual(TEXT("Friends are no threat"), GetThreat(Belief, 1.0f, 600.0f), 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesHeadTest, "Pangea.Senses.Head", PangeaSensesTests::Flags)
+bool FPangeaSensesHeadTest::RunTest(const FString& Parameters)
+{
+	const TPair<const TCHAR*, const TCHAR*> Heads[] = {
+		{ TEXT("/Game/Entities/Creatures/Mount/Cerato/SK_Creat_Ceratosaurus_M_AA"), TEXT("Head") },
+		{ TEXT("/Game/Entities/Creatures/Companion/Doro/SK_Creat_Doro_M_AA"), TEXT("Head") },
+		{ TEXT("/Game/Entities/Creatures/Mount/Korro/SK_Creat_Korro_M_AA"), TEXT("Head") },
+		{ TEXT("/Game/Entities/Creatures/Familiar/Meddylos/SK_Creat_Meddylos_M_AA"), TEXT("Head") },
+		{ TEXT("/Game/Entities/Creatures/Familiar/Taco/SK_Creat_Psittacosaurus_M_AA"), TEXT("M_Head_Joint_01_FS_jnt") },
+		{ TEXT("/Game/Entities/Creatures/Mount/Triceratops/SK_Creat_Triceratops_Prorsus_M_AA"), TEXT("Head_M") },
+	};
+	for (const TPair<const TCHAR*, const TCHAR*>& Head : Heads)
+	{
+		const USkeletalMesh* const Mesh = LoadObject<USkeletalMesh>(nullptr, Head.Key);
+		if (TestNotNull(Head.Key, Mesh))
+		{
+			const int32 Bone = PangeaSenseMath::FindHeadBone(Mesh->GetRefSkeleton());
+			TestEqual(Head.Key, Bone != INDEX_NONE ? Mesh->GetRefSkeleton().GetBoneName(Bone) : NAME_None, FName(Head.Value));
+
+			// A head without a neck would turn like an owl.
+			const TArray<int32> Neck = PangeaSenseMath::FindNeck(Mesh->GetRefSkeleton());
+			TestTrue(Head.Key, Neck.Num() >= 3 && Neck.Last() == Bone);
+		}
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesLookTest, "Pangea.Senses.Look", PangeaSensesTests::Flags)
+bool FPangeaSensesLookTest::RunTest(const FString& Parameters)
+{
+	using namespace PangeaSenseMath;
+	const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+	const float Closest = 50.0f;
+	FRotator Look;
+	TestTrue(TEXT("Looks ahead"), GetLook(FVector(500.0, 0.0, 0.0), Closest, Look) && Look.IsNearlyZero());
+	TestTrue(TEXT("Looks to the side"), GetLook(FVector(0.0, 500.0, 0.0), Closest, Look));
+	TestEqual(TEXT("Not farther than the neck allows"), static_cast<float>(Look.Yaw), Settings->MaxHeadTurn);
+	TestFalse(TEXT("Not at somebody behind"), GetLook(FVector(-500.0, 50.0, 0.0), Closest, Look));
+	TestFalse(TEXT("Not at its own feet"), GetLook(FVector(10.0, 10.0, -200.0), Closest, Look));
+
+	const FRotator Aim(10.0, 40.0, 0.0);
+	const int32 Bones = 3;
+	const auto Turn = [&Aim](const FVector& Facing, const float Weight)
+	{
+		const FQuat Step = GetNeckStep(Facing, Aim, Weight, Bones);
+		return (Step * Step * Step).RotateVector(Facing);
+	};
+
+	const FVector Aside = FRotator(-20.0, -30.0, 0.0).Vector();
+	TestTrue(TEXT("The steps add up to the look"), Turn(Aside, 1.0f).Equals(Aim.Vector(), UE_KINDA_SMALL_NUMBER));
+	TestTrue(TEXT("Without weight the animation stays"), Turn(Aside, 0.0f).Equals(Aside, UE_KINDA_SMALL_NUMBER));
+
+	const FVector Grazing = Turn(FRotator(-89.0, 170.0, 0.0).Vector(), 1.0f);
+	TestTrue(TEXT("A hanging head comes up to the front"), Grazing.X > 0.5 && Grazing.Y > 0.0);
 	return true;
 }
 

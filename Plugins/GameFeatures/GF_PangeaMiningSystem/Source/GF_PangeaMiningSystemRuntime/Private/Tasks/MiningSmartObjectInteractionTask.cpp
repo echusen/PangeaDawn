@@ -132,6 +132,13 @@ bool UMiningSmartObjectInteractionTask::StartInteraction()
 		return false;
 	}
 
+	// Work and stand guard in the authored direction of the slot, not in the direction of arrival.
+	if (const TOptional<FTransform> Slot = Subsystem->GetSlotTransform(ClaimedHandle);
+		Slot.IsSet() && !IsFinished() && OwnerController->GetFocusActorForPriority(EAIFocusPriority::Gameplay) == nullptr)
+	{
+		OwnerController->SetFocalPoint(InteractionPawn->GetActorLocation() + Slot->GetRotation().GetForwardVector() * 1000.);
+	}
+
 	return !IsFinished();
 }
 
@@ -248,6 +255,12 @@ void UMiningSmartObjectInteractionTask::OnDestroy(bool bInOwnerFinished)
 		UAITask_MoveTo* const PendingMove = MoveToTask;
 		MoveToTask = nullptr;
 		PendingMove->ExternalCancel();
+	}
+
+	// Leave the focus alone when combat has taken it over with a focus actor.
+	if (bContextActivated && IsValid(OwnerController) && OwnerController->GetFocusActorForPriority(EAIFocusPriority::Gameplay) == nullptr)
+	{
+		OwnerController->ClearFocus(EAIFocusPriority::Gameplay);
 	}
 
 	if (bContextActivated)

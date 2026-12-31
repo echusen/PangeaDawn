@@ -13,6 +13,7 @@ class APDDinosaurBase;
 class UPangeaCreatureState;
 class UPangeaSensesFragment;
 class UPangeaSensesSubsystem;
+class USkeletalMesh;
 struct FACFDamageEvent;
 struct FPangeaPlace;
 
@@ -22,7 +23,7 @@ enum class EPangeaInstinct : uint8
 {
 	/** Nothing, or a fight. */
 	None,
-	/** Stand still and look to where a scent comes from. */
+	/** Stand still and look to where a scent or a noise comes from, or at somebody it has noticed. */
 	Watch,
 	/** Look at a suspicious sign and walk there, or follow a scent. */
 	Investigate,
@@ -97,6 +98,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Senses")
 	void Tell(AActor* Target, FVector Location, float Certainty = 0.8f);
 
+	/** Makes the creature run from the character Target at once. It keeps away until it has calmed down. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Senses")
+	void Frighten(AActor* Target);
+
 	/** The creature forgets Target and what it did. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Senses")
 	void Forget(AActor* Target);
@@ -104,6 +109,17 @@ public:
 	/** Plain English lines on what the creature believes and why, for debugging. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Senses")
 	FString Explain() const;
+
+	/**
+	 * Where the eyes are and where they look: from the head, to where it turns. The view stays level, so a creature that
+	 * grazes still sees what comes. Off screen, where nothing moves the head, it looks where the body points.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Senses")
+	void GetView(FVector& OutEyes, FVector& OutDirection) const;
+
+	/** What the head should turn to: whom or what the creature has noticed. Returns false when nothing holds its attention. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Senses")
+	bool GetLookTarget(FVector& OutLocation) const;
 
 	/** Broadcast when the creature becomes more or less sure about someone. */
 	UPROPERTY(BlueprintAssignable, Category = "Pangea|Senses")
@@ -115,6 +131,12 @@ public:
 
 	/** Called by the senses subsystem for each noise in the world. */
 	void HearNoise(AActor* Source, const FVector& Location, float Range);
+
+	/** Draws how far each sense reaches for Hero as they move right now. Hero may be null. For Pangea.Senses.Ranges. */
+	void DrawRanges(const AACFCharacter* Hero) const;
+
+	/** Draws a line from the eyes to what the creature looks at. For Pangea.Senses.Look. */
+	void DrawLook() const;
 
 	// The AI states below work with these.
 
@@ -148,6 +170,9 @@ private:
 
 	/** Finds rules and controller again and returns whether the creature senses for itself right now. */
 	bool UpdateSensing();
+
+	/** Finds the head again after the creature got another mesh. */
+	void UpdateHead();
 
 	/** The engine's senses would find targets on their own, so they are off while this component works. */
 	void SetEngineSenses(bool bEnabled) const;
@@ -186,8 +211,12 @@ private:
 	bool IsFightingWith(const AActor& Target) const;
 	bool ShouldStalk(const FPangeaBelief& Belief) const;
 
+	/** A calm creature looks up at somebody it notices and at loud noises. */
+	bool ShouldGlance(const FPangeaBelief& Belief) const;
+
 	void UpdateEmotions(float DeltaTime);
 	void UpdateInstinct(float DeltaTime);
+	void SetInstinct(EPangeaInstinct NewInstinct);
 	EPangeaInstinct ChooseInstinct(int32& OutFocus) const;
 	bool ShouldFlee(int32& OutFocus) const;
 
@@ -218,6 +247,15 @@ private:
 	TSet<TWeakObjectPtr<const AActor>> SeenEvidence;
 
 	TWeakObjectPtr<AACFAIController> SensingController;
+
+	/** The mesh the head below belongs to. */
+	TWeakObjectPtr<const USkeletalMesh> HeadMesh;
+
+	/** None when the mesh has no head. */
+	FName HeadBone;
+
+	/** Where the head looks in the rest pose, in the space of its bone. */
+	FVector HeadForward = FVector::ForwardVector;
 	FPangeaEmotions Emotions;
 	EPangeaInstinct Instinct = EPangeaInstinct::None;
 	int32 FocusIndex = INDEX_NONE;

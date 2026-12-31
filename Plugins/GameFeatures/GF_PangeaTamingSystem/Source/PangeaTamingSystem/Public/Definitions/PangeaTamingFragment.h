@@ -73,6 +73,10 @@ public:
 	// --- Tame Requirements ---
 	// ------------------------------------------------------------
 
+	/** Nobody can tame it in the wild. It is tame only when it hatched on the player's farm and grew up there. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Requirements")
+	bool bOnlyRaised = false;
+
 	/** Item the tamer must carry to attempt a tame. It is consumed on success. Leave empty for no item requirement. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Requirements")
 	TSubclassOf<UACFItem> RequiredTamingItem;

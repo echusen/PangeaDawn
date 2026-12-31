@@ -26,6 +26,7 @@
 #include "Components/PangeaCharacterInitializerComponent.h"
 #include "Components/PangeaGASStatisticsComponent.h"
 #include "Components/PangeaCompanionCommandComponent.h"
+#include "Progression/PangeaProgressionLibrary.h"
 #include "Settings/PangeaCompanionSettings.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
@@ -39,9 +40,8 @@
 namespace PangeaDinosaurBase
 {
 /** Puts the creature on open ground near Place, where its body fits. Falls back to Place itself. */
-static void PlaceNear(APDDinosaurBase& Creature, const FVector& Place)
+static void PlaceNear(APDDinosaurBase& Creature, const FVector& Place, const float Radius)
 {
-	const float Radius = GetDefault<UPangeaCompanionSettings>()->ReturnDistance;
 	const int32 MaxAttempts = 40;
 	const FVector ToCenter = FVector::UpVector * Creature.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 
@@ -258,7 +258,60 @@ void APDDinosaurBase::SetCompanionOrder(const EPangeaCompanionOrder NewOrder, co
 
 FVector APDDinosaurBase::GetOrderDestination() const
 {
-	return IsAtWork() ? WorkplaceSpot : OrderedPlace;
+	if (IsAtWork())
+	{
+		return WorkplaceSpot;
+	}
+
+	return bAtFarm ? FarmSpot : OrderedPlace;
+}
+
+void APDDinosaurBase::SetAtFarm(const bool bNewAtFarm, const FVector& Spot)
+{
+	if (!HasAuthority() || !IsTamed())
+	{
+		return;
+	}
+
+	bAtFarm = bNewAtFarm;
+	FarmSpot = Spot;
+	if (!bAtFarm)
+	{
+		CompanionOrder = EPangeaCompanionOrder::Follow;
+	}
+
+	++OrderRevision;
+}
+
+void APDDinosaurBase::SetSheltered(const bool bNewSheltered)
+{
+	if (bSheltered == bNewSheltered)
+	{
+		return;
+	}
+
+	bSheltered = bNewSheltered;
+	++OrderRevision; // The companion component gives the controller another range to fight in.
+
+	AACFAIController* const AIController = Cast<AACFAIController>(GetController());
+	if (bSheltered && AIController != nullptr && AIController->HasTarget())
+	{
+		AIController->SetTarget(nullptr);
+	}
+}
+
+void APDDinosaurBase::DefendAgainst(AActor& Intruder)
+{
+	AACFAIController* const AIController = Cast<AACFAIController>(GetController());
+	if (AIController != nullptr && IsAlive() && !AIController->HasValidEnemyTarget())
+	{
+		AIController->SetTarget(&Intruder);
+	}
+}
+
+void APDDinosaurBase::PlaceAt(const FVector& Place, const float Radius)
+{
+	PangeaDinosaurBase::PlaceNear(*this, Place, Radius);
 }
 
 void APDDinosaurBase::SetWorkplace(AActor* NewWorkplace, const FVector WorkSpot)
@@ -361,7 +414,7 @@ void APDDinosaurBase::Unpack(const FVector Place, const float HealthShare)
 	GetCharacterMovement()->SetComponentTickEnabled(true);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); // The ragdoll gives it back only a moment later.
 	SetActorEnableCollision(true);
-	PangeaDinosaurBase::PlaceNear(*this, Place); // Needs the collision, to see whether the body fits.
+	PangeaDinosaurBase::PlaceNear(*this, Place, GetDefault<UPangeaCompanionSettings>()->ReturnDistance); // Needs the collision, to see whether the body fits.
 	SetActorHiddenInGame(false);
 
 	if (GetController() == nullptr)
@@ -530,6 +583,15 @@ void APDDinosaurBase::OnInteractedByPawn_Implementation(APawn* Pawn, const FStri
 		}
 		else
 		{
+			// Riding a creature of the farm takes it along, so it needs a free place among the companions.
+			UPangeaCompanionCommandComponent* const Companions = UPangeaCompanionCommandComponent::FindCommander(this);
+			FText Reason;
+			if (IsAtFarm() && Companions != nullptr && !Companions->TakeAlong(this, Reason))
+			{
+				UPangeaProgressionLibrary::ShowNotification(Pawn, Reason);
+				return;
+			}
+
 			ACFCharacter->TriggerAction(MountTag, EActionPriority::EHigh, false);
 		}
 	}
@@ -553,7 +615,7 @@ FText APDDinosaurBase::GetInteractableName_Implementation()
 	
 	if (Tameable->GetTameState() == ETameState::Wild)
 	{
-		return FText::FromString("Tame");
+		return Tameable->IsTooWild() ? NSLOCTEXT("PangeaTaming", "TooWildPrompt", "Too wild to tame") : FText::FromString("Tame");
 	}
 	
 	if (Tameable->GetTameState() == ETameState::Tamed)

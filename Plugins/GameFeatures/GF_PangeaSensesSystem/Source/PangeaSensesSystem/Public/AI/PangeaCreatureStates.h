@@ -6,6 +6,7 @@
 #include "PangeaCreatureStates.generated.h"
 
 class APDDinosaurBase;
+class UACFCharacterMovementComponent;
 class UPangeaSensesComponent;
 enum class ELocomotionState : uint8;
 
@@ -42,12 +43,13 @@ protected:
 	bool GoTo(const FVector& Destination, ELocomotionState Pace);
 	void Halt();
 	bool IsMoving() const;
+	double GetDistanceLeft() const;
 
 	/** Like IsMoving, but gives up a walk that something blocks. */
 	bool IsUnderway(float DeltaTime);
 
-	/** Lets a standing creature turn to Location. For more than a glance it takes a few steps in a curve. */
-	void Face(const FVector& Location);
+	/** Lets a standing creature turn to Location, faster when something alarmed it. For more than a glance it takes a few steps in a curve. */
+	void Face(const FVector& Location, bool bAlarmed = false);
 
 	/** Looks left and right around Forward. */
 	void LookAround(const FVector& Forward, float Seconds);
@@ -57,6 +59,7 @@ protected:
 private:
 	bool StartWalk() const;
 	void SetPace(ELocomotionState Pace) const;
+	UACFCharacterMovementComponent& GetMovement() const;
 
 	FVector CurrentDestination = FVector::ZeroVector;
 	float SecondsBlocked = 0.0f;
@@ -66,6 +69,7 @@ private:
 	float TurnSpeed = 0.0f;
 	bool bTurning = false;
 	bool bStepping = false;
+	bool bTurnAlarmed = false;
 
 	/** The walk that starts once the creature has turned far enough. */
 	bool bWalkAfterTurn = false;
@@ -90,6 +94,9 @@ private:
 	float SecondsThere = 0.0f;
 	float TrailTime = 0.0f;
 	bool bGoing = false;
+
+	/** It walks although it could not see anybody yet; at first sight it speeds up. */
+	bool bStrolling = false;
 };
 
 /** Runs to where the enemy probably went, follows its scent, then looks at places nearby. */

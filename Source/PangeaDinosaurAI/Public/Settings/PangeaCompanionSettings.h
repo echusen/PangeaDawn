@@ -7,7 +7,26 @@
 
 class UACFItem;
 
-/** Rules for tamed creatures: orders, distances, going down and affection. Edit it in the Project Settings under Pangea; every value applies at once. */
+/** One level of the player's farm. */
+USTRUCT(BlueprintType)
+struct PANGEADINOSAURAI_API FPangeaFarmLevel
+{
+	GENERATED_BODY()
+
+	/** Most tamed creatures that travel with the player. Those that work in a mine or are down count too. The list on the HUD shows six. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm", meta = (ClampMin = "1"))
+	int32 CompanionSlots = 3;
+
+	/** Most creatures at the farm. Eggs and hatchlings count too, so a pair and its egg need three. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm", meta = (ClampMin = "3"))
+	int32 FarmSlots = 4;
+
+	/** Items the player pays to reach this level. Not used for the first level. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm")
+	TMap<TSoftClassPtr<UACFItem>, int32> Cost;
+};
+
+/** Rules for tamed creatures: the farm and its limits, orders, distances, going down and affection. Edit it in the Project Settings under Pangea; every value applies at once. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Companions"))
 class PANGEADINOSAURAI_API UPangeaCompanionSettings : public UDeveloperSettings
 {
@@ -19,6 +38,10 @@ public:
 		return TEXT("Pangea");
 	}
 
+	/** Levels of the farm, starting with the first. The player pays for the next one on the farm page. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm")
+	TArray<FPangeaFarmLevel> FarmLevels = { FPangeaFarmLevel() };
+
 	/** Orders to everyone reach companions this close to the player. A companion within it also gives its bonus. An order to one chosen creature always reaches it. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
 	float CommandRange = 8000.0f;
@@ -26,6 +49,10 @@ public:
 	/** A following companion that falls this far behind appears next to the player. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
 	float CatchUpDistance = 7000.0f;
+
+	/** A creature at the farm only fights what comes this close. It does not go hunting. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
+	float FarmGuardDistance = 1200.0f;
 
 	/** How far away the player can point out a place or a target. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))

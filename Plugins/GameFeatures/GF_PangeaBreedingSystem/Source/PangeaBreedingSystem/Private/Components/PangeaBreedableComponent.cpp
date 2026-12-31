@@ -1014,8 +1014,8 @@ void UPangeaBreedableComponent::BecomeAdult(const UPangeaGrowthFragment& Fragmen
 		{
 			Tameable->BecomeTame(Keeper);
 
-			// It stays where it grew up until it is called.
-			AdultCreature->SetCompanionOrder(EPangeaCompanionOrder::Stay);
+			// It lives where it grew up until the player takes it along. It keeps the place its egg already had.
+			AdultCreature->SetAtFarm(true, AdultCreature->GetActorLocation());
 		}
 	}
 
@@ -1023,7 +1023,7 @@ void UPangeaBreedableComponent::BecomeAdult(const UPangeaGrowthFragment& Fragmen
 	{
 		const float MessageSeconds = 5.0f;
 		UPangeaProgressionLibrary::ShowNotification(Keeper,
-			FText::Format(NSLOCTEXT("PangeaBreeding", "GrownUp", "Your {0} is fully grown"), AdultCreature != nullptr ? AdultCreature->GetCharacterName() : FText::GetEmpty()),
+			FText::Format(NSLOCTEXT("PangeaBreeding", "GrownUp", "Your {0} is fully grown and lives at the farm"), AdultCreature != nullptr ? AdultCreature->GetCharacterName() : FText::GetEmpty()),
 			MessageSeconds);
 	}
 

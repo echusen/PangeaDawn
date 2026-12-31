@@ -2,6 +2,7 @@
 
 #include "Components/FacilitySlotComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "UObject/ObjectSaveContext.h"
 
 UFacilitySlotComponent::UFacilitySlotComponent()
 {
@@ -15,6 +16,8 @@ UFacilitySlotComponent::UFacilitySlotComponent()
 	EditorActorPreview->SetVisibility(true);
 	EditorActorPreview->SetMobility(EComponentMobility::Movable);
 	EditorActorPreview->bHiddenInGame = true;
+	// Without this the previews are cooked, and BeginPlay below cannot destroy them in a packaged game.
+	EditorActorPreview->bIsEditorOnly = true;
 
 	// Static mesh preview (Decoration)
 	EditorStaticPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticPreview"));
@@ -22,6 +25,7 @@ UFacilitySlotComponent::UFacilitySlotComponent()
 	EditorStaticPreview->SetVisibility(false);
 	EditorStaticPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	EditorStaticPreview->bHiddenInGame = true;
+	EditorStaticPreview->bIsEditorOnly = true;
 
 	// Skeletal mesh preview (Decoration)
 	EditorSkeletalPreview = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("SkeletalPreview"));
@@ -29,6 +33,7 @@ UFacilitySlotComponent::UFacilitySlotComponent()
 	EditorSkeletalPreview->SetVisibility(false);
 	EditorSkeletalPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	EditorSkeletalPreview->bHiddenInGame = true;
+	EditorSkeletalPreview->bIsEditorOnly = true;
 
 #endif
 }
@@ -56,6 +61,29 @@ void UFacilitySlotComponent::BeginPlay()
 }
 
 #if WITH_EDITOR
+
+void UFacilitySlotComponent::OnRegister()
+{
+	Super::OnRegister();
+
+	MarkPreviewActorEditorOnly();
+}
+
+void UFacilitySlotComponent::PreSave(FObjectPreSaveContext SaveContext)
+{
+	MarkPreviewActorEditorOnly();
+
+	Super::PreSave(SaveContext);
+}
+
+void UFacilitySlotComponent::MarkPreviewActorEditorOnly() const
+{
+	// Levels saved before the preview was editor-only hold a preview actor without the flag, and the engine only sets it on new ones.
+	if (AActor* PreviewActor = EditorActorPreview != nullptr ? EditorActorPreview->GetChildActor() : nullptr)
+	{
+		PreviewActor->bIsEditorOnlyActor = true;
+	}
+}
 
 void UFacilitySlotComponent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {

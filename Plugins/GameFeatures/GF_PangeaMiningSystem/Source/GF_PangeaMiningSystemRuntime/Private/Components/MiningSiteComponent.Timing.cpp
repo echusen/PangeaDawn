@@ -86,7 +86,8 @@ void UMiningSiteComponent::AccountElapsedTime()
 
 void UMiningSiteComponent::OnComponentSaved()
 {
-	if (!IsTimingReady() || bTimingOperationInProgress || bUpgradeInProgress)
+	// ALS saves the world on a worker thread. Production changes the storage and informs the UI, so there the last tick has to do.
+	if (!IsInGameThread() || !IsTimingReady() || bTimingOperationInProgress || bUpgradeInProgress)
 	{
 		return;
 	}

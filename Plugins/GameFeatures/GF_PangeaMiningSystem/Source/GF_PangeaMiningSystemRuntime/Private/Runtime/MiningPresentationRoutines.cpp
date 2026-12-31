@@ -1,6 +1,7 @@
 #include "Components/MiningSitePresentationCoordinatorComponent.h"
 
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 
 #include "ACFAIController.h"
@@ -124,6 +125,12 @@ AActor* UMiningSitePresentationCoordinatorComponent::SpawnConfiguredPresentation
 	if (ControllerClass != nullptr)
 	{
 		APawn* const Pawn = CastChecked<APawn>(Actor);
+
+		// The ACF controller already steers with the Detour crowd. RVO on top of it pushes the pawns back and forth.
+		if (UCharacterMovementComponent* const Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+		{
+			Movement->SetAvoidanceEnabled(false);
+		}
 
 		// The reusable controller inherits a sample schedule. Create a fresh controller
 		// and replace that schedule on THIS INSTANCE before possession starts its BT.

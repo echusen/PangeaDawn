@@ -13,6 +13,7 @@
 #include "Components/ACFInventoryComponent.h"
 #include "Components/ACFStorageComponent.h"
 #include "Items/ACFItem.h"
+#include "Settings/PangeaMiningSettings.h"
 #include "UI/MiningSettlementStockpileRowWidget.h"
 #include "UI/MiningUIPresentation.h"
 
@@ -58,7 +59,7 @@ void UMiningSettlementStockpileWidget::BuildWidgetTree()
 	}
 
 	RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RootBox"));
-	FMiningUIPresentation::ScrollContent(WidgetTree, FMiningUIPresentation::Screen(WidgetTree), RootBox);
+	FMiningUIPresentation::ScrollContent(WidgetTree, FMiningUIPresentation::Screen(WidgetTree, 880.0f), RootBox);
 
 	auto AddText = [this](const TCHAR* Name, int32 FontSize) -> UTextBlock*
 	{
@@ -88,9 +89,9 @@ void UMiningSettlementStockpileWidget::BuildWidgetTree()
 
 	TitleText = AddText(TEXT("TitleText"), 28);
 	StatusText = AddText(TEXT("StatusText"), 18);
-	PlayerInventoryTitleText = AddText(TEXT("PlayerInventoryTitleText"), 16);
+	PlayerInventoryTitleText = AddText(TEXT("PlayerInventoryTitleText"), 22);
 	PlayerItemsBox = AddBox(TEXT("PlayerItemsBox"));
-	StockpileInventoryTitleText = AddText(TEXT("StockpileInventoryTitleText"), 16);
+	StockpileInventoryTitleText = AddText(TEXT("StockpileInventoryTitleText"), 22);
 	StockpileItemsBox = AddBox(TEXT("StockpileItemsBox"));
 
 	// Keep deposit and withdrawal choices side by side, rather than pushing
@@ -100,7 +101,7 @@ void UMiningSettlementStockpileWidget::BuildWidgetTree()
 	auto AddInventoryColumn = [this, Inventories](const TCHAR* Name, UTextBlock* Heading, UVerticalBox* Items)
 	{
 		UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), Name);
-		UHorizontalBoxSlot* ColumnSlot = Inventories->AddChildToHorizontalBox(Column);
+		UHorizontalBoxSlot* ColumnSlot = Inventories->AddChildToHorizontalBox(FMiningUIPresentation::Card(WidgetTree, Column));
 		ColumnSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		ColumnSlot->SetPadding(FMargin(8.f));
 		Heading->RemoveFromParent();
@@ -119,9 +120,8 @@ void UMiningSettlementStockpileWidget::BuildWidgetTree()
 
 	CloseButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseButton"));
 	FMiningUIPresentation::Button(CloseButton);
-	CloseButtonText = FMiningUIPresentation::Text(WidgetTree, TEXT("CloseButtonText"));
-	CloseButtonText->SetText(FText::FromString(TEXT("Close")));
-	CloseButtonText->SetJustification(ETextJustify::Center);
+	CloseButtonText = FMiningUIPresentation::ButtonLabel(WidgetTree, TEXT("CloseButtonText"));
+	CloseButtonText->SetText(GetDefault<UPangeaMiningSettings>()->CloseButtonText);
 	CloseButton->AddChild(CloseButtonText);
 	if (UVerticalBoxSlot* VerticalBoxSlot = RootBox->AddChildToVerticalBox(CloseButton))
 	{
@@ -142,10 +142,11 @@ void UMiningSettlementStockpileWidget::RefreshUI()
 		return;
 	}
 
-	TitleText->SetText(FText::FromString(TEXT("Settlement Stockpile")));
+	const UPangeaMiningSettings* const Settings = GetDefault<UPangeaMiningSettings>();
+	TitleText->SetText(Settings->StockpileTitleText);
 	StatusText->SetText(BuildStatusText());
-	PlayerInventoryTitleText->SetText(FText::FromString(TEXT("Player Inventory")));
-	StockpileInventoryTitleText->SetText(FText::FromString(TEXT("Stockpile")));
+	PlayerInventoryTitleText->SetText(Settings->PlayerColumnText);
+	StockpileInventoryTitleText->SetText(Settings->StockpileColumnText);
 
 	PlayerItemsBox->ClearChildren();
 	StockpileItemsBox->ClearChildren();
@@ -168,10 +169,12 @@ void UMiningSettlementStockpileWidget::RebuildSection(UVerticalBox* Container, c
 		return;
 	}
 
+	const UPangeaMiningSettings* const Settings = GetDefault<UPangeaMiningSettings>();
+
 	if (Items.IsEmpty())
 	{
 		UTextBlock* const EmptyText = FMiningUIPresentation::Text(WidgetTree, bFromPlayerInventory ? TEXT("EmptyPlayerText") : TEXT("EmptyStockpileText"));
-		EmptyText->SetText(FText::FromString(TEXT("Empty")));
+		EmptyText->SetText(Settings->NoItemsText);
 		if (UVerticalBoxSlot* VerticalBoxSlot = Container->AddChildToVerticalBox(EmptyText))
 		{
 			VerticalBoxSlot->SetPadding(FMargin(4.0f));
@@ -187,10 +190,14 @@ void UMiningSettlementStockpileWidget::RebuildSection(UVerticalBox* Container, c
 			continue;
 		}
 
-		const FString ItemName = Item.ItemClass->GetDefaultObject<UACFItem>() != nullptr
-			? Item.ItemClass->GetDefaultObject<UACFItem>()->GetItemName().ToString()
-			: Item.ItemClass->GetName();
-		const FString Label = FString::Printf(TEXT("%s %s x%d"), bFromPlayerInventory ? TEXT("Deposit") : TEXT("Withdraw"), *ItemName, Item.Count);
+		const FText ItemName = Item.ItemClass->GetDefaultObject<UACFItem>() != nullptr
+			? Item.ItemClass->GetDefaultObject<UACFItem>()->GetItemName()
+			: FText::FromString(Item.ItemClass->GetName());
+		const FText Label = FText::FormatNamed(bFromPlayerInventory ? Settings->DepositButtonText : Settings->WithdrawButtonText,
+			TEXT("Item"),
+			ItemName,
+			TEXT("Count"),
+			FText::AsNumber(Item.Count));
 
 		UMiningSettlementStockpileRowWidget* const RowWidget =
 			CreateWidget<UMiningSettlementStockpileRowWidget>(GetOwningPlayer(), UMiningSettlementStockpileRowWidget::StaticClass());
@@ -211,7 +218,7 @@ FText UMiningSettlementStockpileWidget::BuildStatusText() const
 {
 	if (!IsValid(StockpileActor) || StockpileActor->StorageComponent == nullptr)
 	{
-		return FText::FromString(TEXT("No stockpile storage."));
+		return NSLOCTEXT("PangeaMining", "NoStockpile", "No stockpile storage.");
 	}
 
 	int32 StoredCount = 0;
@@ -221,7 +228,7 @@ FText UMiningSettlementStockpileWidget::BuildStatusText() const
 		StoredCount += Item.Count;
 	}
 
-	return FText::FromString(FString::Printf(TEXT("Stored item count: %d"), StoredCount));
+	return FText::FormatNamed(GetDefault<UPangeaMiningSettings>()->StockpileCountText, TEXT("Count"), FText::AsNumber(StoredCount));
 }
 
 void UMiningSettlementStockpileWidget::CloseMenu()

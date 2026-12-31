@@ -414,7 +414,8 @@ void APangeaEggActor::OnSaved_Implementation()
 {
 	Super::OnSaved_Implementation();
 
-	if (HasAuthority())
+	// ALS saves the world on a worker thread and the timer manager asserts off the game thread; there, keep the value TickIncubation refreshes.
+	if (HasAuthority() && IsInGameThread())
 	{
 		IncubationRemaining = GetIncubationRemaining();
 	}

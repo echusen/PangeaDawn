@@ -47,14 +47,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Pangea|Notifications", meta = (ClampMin = "8"))
 	int32 FontSize = 15;
 
-	/** Background of a card. */
-	UPROPERTY(EditAnywhere, Category = "Pangea|Notifications")
-	FLinearColor CardColor = FLinearColor(0.015f, 0.018f, 0.022f, 0.82f);
-
-	/** Outline of a card. New cards flash in this color. */
-	UPROPERTY(EditAnywhere, Category = "Pangea|Notifications")
-	FLinearColor AccentColor = FLinearColor(0.85f, 0.58f, 0.2f, 1.0f);
-
 	/** Played when a card appears. Optional. */
 	UPROPERTY(EditAnywhere, Category = "Pangea|Notifications")
 	TObjectPtr<USoundBase> AppearSound;
@@ -73,6 +65,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> List;
+
+	/** Card background of the UI theme. New cards flash in its outline color. */
+	UPROPERTY(Transient)
+	FSlateBrush CardBrush;
 
 	TArray<FCard> Cards;
 };

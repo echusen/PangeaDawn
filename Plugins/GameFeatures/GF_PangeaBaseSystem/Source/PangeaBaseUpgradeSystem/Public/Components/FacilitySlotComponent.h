@@ -25,6 +25,8 @@ public:
 	UFacilitySlotComponent();
 	virtual void BeginPlay() override;
 #if WITH_EDITOR
+	virtual void OnRegister() override;
+	virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 #endif
 
@@ -72,5 +74,11 @@ public:
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> EditorSkeletalPreview;
 
+#endif
+
+#if WITH_EDITOR
+private:
+	/** Keeps the spawned preview actor out of packaged games. */
+	void MarkPreviewActorEditorOnly() const;
 #endif
 };

@@ -44,6 +44,23 @@
 - Update the matching index row when adding a module, reflected type, project
   asset, gameplay tag or quest.
 
+# Packaging the game
+
+- Package with `pwsh -File Scripts/Package-PangeaGame.ps1`. It waits until the
+  user closes the Editor, builds, runs the base tests, packages `SC_Demo` and
+  checks the result. Only a passed check counts as a working package.
+- `Scripts/Test-PangeaPackage.ps1` checks an existing package. Run it with
+  `-PathsOnly` after adding or changing an asset path in C++ or config.
+- The cook cannot see an asset that is only named in C++. Put its folder in
+  `DirectoriesToAlwaysCook` in `Config/DefaultGame.ini`, or refer to the asset
+  from a cooked asset.
+- Components that only help in the Editor (previews, icons) need
+  `bIsEditorOnly = true`. `WITH_EDITORONLY_DATA` or `bHiddenInGame` alone does
+  not keep them out of the package, and cleanup code inside
+  `WITH_EDITORONLY_DATA` never runs there.
+- Keep `EnableLoadingScreen=False` in `Config/DefaultPlugins.ini`. The ACF
+  loading screen crashes the packaged game when it leaves `SC_Demo`.
+
 # Coding standards
 
 - Before writing or reviewing Unreal C++, read

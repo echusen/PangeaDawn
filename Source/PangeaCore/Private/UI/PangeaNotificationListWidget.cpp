@@ -1,7 +1,6 @@
 #include "UI/PangeaNotificationListWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -10,6 +9,9 @@
 #include "Kismet/GameplayStatics.h"
 
 #include "ANSUIPlayerSubsystem.h"
+#include "AUTUIFunctionLibrary.h"
+#include "AUTUIStyleTags.h"
+#include "Widgets/AUTTextBlock.h"
 
 namespace PangeaNotificationTiming
 {
@@ -35,6 +37,7 @@ void UPangeaNotificationListWidget::NativeOnInitialized()
 
 	List = WidgetTree->ConstructWidget<UVerticalBox>();
 	WidgetTree->RootWidget = List;
+	UAUTUIFunctionLibrary::TryGetBackgroundStyle(FAUTStyleTag::UIStyle_Background_ItemSlot, CardBrush);
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
@@ -83,18 +86,15 @@ void UPangeaNotificationListWidget::AddNotification(const FText& Message, const 
 		}
 	}
 
-	UTextBlock* const Label = WidgetTree->ConstructWidget<UTextBlock>();
-	FSlateFontInfo Font = Label->GetFont();
-	Font.Size = FontSize;
-	Label->SetFont(Font);
+	UAUTTextBlock* const Label = WidgetTree->ConstructWidget<UAUTTextBlock>();
+	Label->SetStyle(FAUTStyleTag::UIStyle_Text_Default);
+	Label->SetFontSize(FontSize);
 	Label->SetAutoWrapText(true);
 	Label->SetText(Message);
 	Label->SetShadowOffset(FVector2D(1.0, 1.0));
 
 	UBorder* const Border = WidgetTree->ConstructWidget<UBorder>();
-	const float CornerRadius = 6.0f;
-	const float OutlineWidth = 1.5f;
-	Border->SetBrush(FSlateRoundedBoxBrush(CardColor, CornerRadius, AccentColor, OutlineWidth));
+	Border->SetBrush(CardBrush);
 	Border->SetPadding(FMargin(16.0f, 10.0f));
 	Border->SetContent(Label);
 	Border->SetRenderOpacity(0.0f);
@@ -148,6 +148,9 @@ void UPangeaNotificationListWidget::NativeTick(const FGeometry& MyGeometry, cons
 		const float Flash = 1.0f - FMath::Min(1.0f, Card.Age / FlashSeconds);
 		Border->SetRenderOpacity(Appear * Remain);
 		Border->SetRenderTranslation(FVector2D((Appear - 1.0f) * SlideDistance, 0.0));
-		Border->SetBrushColor(FMath::Lerp(FLinearColor::White, AccentColor * 6.0f, Flash));
+
+		FSlateBrush Brush = CardBrush;
+		Brush.TintColor = FMath::Lerp(CardBrush.TintColor.GetSpecifiedColor(), CardBrush.OutlineSettings.Color.GetSpecifiedColor(), Flash);
+		Border->SetBrush(Brush);
 	}
 }

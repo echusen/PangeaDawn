@@ -7,6 +7,7 @@
 #include "Components/MiningSiteComponent.h"
 #include "Components/PangeaMiningConvoyComponent.h"
 #include "Components/PangeaMiningTransportStorageComponent.h"
+#include "Components/SceneComponent.h"
 #include "DataAssets/MiningSiteDefinition.h"
 #include "DataAssets/MiningSitePresentationConfig.h"
 #include "Engine/World.h"
@@ -14,6 +15,29 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/ACFItem.h"
 #include "Net/UnrealNetwork.h"
+
+namespace PangeaMiningTransportComponentHelpers
+{
+/** The authored courier marker beside the mine, or the centre of the mine when the site has none. */
+FVector GetLoadingLocation(const AActor& Site, const UMiningSitePresentationConfig& Config)
+{
+	if (!Config.CourierRole.Stations.IsEmpty())
+	{
+		const FName MarkerName = Config.CourierRole.Stations[0].PrimaryMarkerName;
+		const TInlineComponentArray<USceneComponent*> Components(&Site);
+
+		for (const USceneComponent* Component : Components)
+		{
+			if (IsValid(Component) && Component->GetFName() == MarkerName)
+			{
+				return Component->GetComponentLocation();
+			}
+		}
+	}
+
+	return Site.GetActorLocation();
+}
+} // namespace PangeaMiningTransportComponentHelpers
 
 UPangeaMiningTransportComponent::UPangeaMiningTransportComponent()
 {
@@ -200,7 +224,7 @@ bool UPangeaMiningTransportComponent::TryDispatch()
 	Shipment.Cargo.ItemTag = Cargo.ItemTag;
 	Shipment.Cargo.Quantity = Cargo.Quantity;
 	Shipment.DestinationActor = DestinationActor;
-	Shipment.Origin = GetOwner()->GetActorLocation();
+	Shipment.Origin = Actor->GetActorLocation();
 	Shipment.Destination = DestinationActor->GetActorLocation();
 
 	if (const AMiningSettlementStockpileActor* Stockpile = Cast<AMiningSettlementStockpileActor>(DestinationActor))
@@ -208,7 +232,6 @@ bool UPangeaMiningTransportComponent::TryDispatch()
 		Shipment.Destination = Stockpile->GetCourierUnloadLocation();
 	}
 
-	Shipment.Position = Shipment.Origin;
 	Shipment.Speed = Level.TransportTravelSpeed;
 	Shipment.LossChance = Level.ShipmentLossChance;
 	Shipment.CourierClass = Level.CourierClass;
@@ -219,6 +242,9 @@ bool UPangeaMiningTransportComponent::TryDispatch()
 
 	if (const UMiningSitePresentationConfig* Config = Cast<UMiningSitePresentationConfig>(Site->SiteDefinition->PresentationConfig.LoadSynchronous()))
 	{
+		// Load beside the mine. The convoy does not fit between the rock and its crew.
+		Shipment.Origin = PangeaMiningTransportComponentHelpers::GetLoadingLocation(*Actor, *Config);
+
 		if (!Config->CourierRole.ActorClassOverride.IsNull())
 		{
 			Shipment.CourierClass = Config->CourierRole.ActorClassOverride;
@@ -230,6 +256,7 @@ bool UPangeaMiningTransportComponent::TryDispatch()
 		}
 	}
 
+	Shipment.Position = Shipment.Origin;
 	Shipment.PlannedOutboundSeconds = FMath::Max(.001, FVector::Distance(Shipment.Origin, Shipment.Destination) / Shipment.Speed);
 	RiskSample = FMath::FRand(); // One saved server-only sample per manifest; never rolled on spawning/loading.
 	Publish();

@@ -13,13 +13,25 @@ class APlayerController;
 enum class EPangeaNotice : uint8
 {
 	Senses,
+	/** An enemy hears the player, or feels the steps, and does not see anybody. */
+	Sound,
+	/** An enemy has lost the player and looks for them. */
+	Searching,
 	/** An enemy smells the player and knows nothing more. */
 	Scent,
 	/** A calm creature smells the player. It is no danger, but it may leave or come to look. */
 	CalmScent,
+	/** A calm creature hears the player, or feels the steps, and does not see anybody. It is no danger. */
+	CalmSound,
 	/** A timid creature sees the player and is about to run. It is no danger. */
 	Shy
 };
+
+/** The creature noticed the player but is no danger. */
+constexpr bool IsHarmless(const EPangeaNotice Notice)
+{
+	return Notice == EPangeaNotice::CalmScent || Notice == EPangeaNotice::CalmSound || Notice == EPangeaNotice::Shy;
+}
 
 /** What one enemy can tell about the player at a moment. */
 struct FPangeaExposure

@@ -32,7 +32,7 @@ AMiningDiscoveryNodeActor::AMiningDiscoveryNodeActor()
 	InteractionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 
 	SiteSpawnTransform = FTransform::Identity;
-	InteractionText = FText::FromString(TEXT("Establish Mining Site"));
+	InteractionText = NSLOCTEXT("PangeaMining", "EstablishMine", "Establish Mining Site");
 }
 
 void AMiningDiscoveryNodeActor::BeginPlay()

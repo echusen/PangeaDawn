@@ -14,6 +14,7 @@
 #include "Components/MiningSiteComponent.h"
 #include "DataAssets/MiningSiteDefinition.h"
 #include "Items/ACFItem.h"
+#include "Settings/PangeaMiningSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogPangeaMiningSiteActorInteraction, Log, All);
 
@@ -105,10 +106,13 @@ void AMiningSiteActor::UpdateStatusText()
 		return;
 	}
 
-	StatusText->SetText(FText::FromString(FString::Printf(TEXT("Mining Site L%d\nStored %d / %d"),
-		MiningSiteComponent->GetCurrentLevel(),
-		MiningSiteComponent->GetStoredUnits(),
-		MiningSiteComponent->GetStorageCapacity())));
+	StatusText->SetText(FText::FormatNamed(GetDefault<UPangeaMiningSettings>()->MineSignText,
+		TEXT("Level"),
+		FText::AsNumber(MiningSiteComponent->GetCurrentLevel()),
+		TEXT("Stored"),
+		FText::AsNumber(MiningSiteComponent->GetStoredUnits()),
+		TEXT("Capacity"),
+		FText::AsNumber(MiningSiteComponent->GetStorageCapacity())));
 }
 
 void AMiningSiteActor::OnInteractableRegisteredByPawn_Implementation(APawn* Pawn)
@@ -128,12 +132,10 @@ FText AMiningSiteActor::GetInteractableName_Implementation()
 		return FText::GetEmpty();
 	}
 
-	if (MiningSiteComponent->CanUpgradeSite())
-	{
-		return FText::Format(FText::FromString(TEXT("Upgrade Mining Site (Level {0})")), FText::AsNumber(MiningSiteComponent->GetCurrentLevel()));
-	}
+	const UPangeaMiningSettings* const Settings = GetDefault<UPangeaMiningSettings>();
+	const FText& Prompt = MiningSiteComponent->CanUpgradeSite() ? Settings->UpgradePromptText : Settings->MinePromptText;
 
-	return FText::Format(FText::FromString(TEXT("Mining Site (Level {0})")), FText::AsNumber(MiningSiteComponent->GetCurrentLevel()));
+	return FText::FormatNamed(Prompt, TEXT("Level"), FText::AsNumber(MiningSiteComponent->GetCurrentLevel()));
 }
 
 bool AMiningSiteActor::CanBeInteracted_Implementation(APawn* Pawn)

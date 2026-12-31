@@ -7,7 +7,11 @@
 #include "Actors/VillageBase.h"
 #include "ALSSaveTypes.h"
 #include "Components/ACFInventoryComponent.h"
+#include "Components/ChildActorComponent.h"
 #include "Components/FacilityManagerComponent.h"
+#include "Components/FacilitySlotComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/UpgradeSystemComponent.h"
 #include "DataAssets/BaseUpgradeDefinition.h"
 #include "Definitions/Fragments/BaseProgressionFragment.h"
@@ -376,6 +380,42 @@ bool FPangeaUpgradeValidationTest::RunTest(const FString& Parameters)
 	F.Progression->Levels.Add(DuplicateLevel);
 	F.Definition->GetConfigurationErrors(Errors);
 	TestFalse(TEXT("Duplicate level/milestone rejected"), Errors.IsEmpty());
+
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaFacilityPreviewTest,
+	"Pangea.ACF.Base.FacilityPreviewsStayOutOfPackagedGames",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPangeaFacilityPreviewTest::RunTest(const FString& Parameters)
+{
+	PangeaUpgradeSafetyTestsHelpers::FUpgradeFixture F;
+
+	if (!TestNotNull(TEXT("Facility group"), F.Group))
+	{
+		return false;
+	}
+
+	UFacilitySlotComponent* Slot = NewObject<UFacilitySlotComponent>(F.Group);
+	Slot->RegisterComponent();
+	Slot->EditorActorPreview->RegisterComponent();
+	TestTrue(TEXT("Actor preview is editor-only"), Slot->EditorActorPreview->IsEditorOnly());
+	TestTrue(TEXT("Static mesh preview is editor-only"), Slot->EditorStaticPreview->IsEditorOnly());
+	TestTrue(TEXT("Skeletal mesh preview is editor-only"), Slot->EditorSkeletalPreview->IsEditorOnly());
+
+	Slot->EditorActorPreview->SetChildActorClass(APawn::StaticClass());
+	AActor* PreviewActor = Slot->EditorActorPreview->GetChildActor();
+	if (!TestNotNull(TEXT("Preview actor"), PreviewActor))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("New preview actor is editor-only"), PreviewActor->IsEditorOnly());
+
+	// Levels saved before the fix load a preview actor without the flag.
+	PreviewActor->bIsEditorOnlyActor = false;
+	Slot->ReregisterComponent();
+	TestTrue(TEXT("Preview actor from an old level is marked editor-only"), PreviewActor->IsEditorOnly());
 
 	return !HasAnyErrors();
 }

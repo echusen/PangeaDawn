@@ -12,12 +12,14 @@
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
-#include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 
 #include "Actors/PangeaTamingStruggle.h"
 #include "ANSUIPlayerSubsystem.h"
+#include "AUTUIFunctionLibrary.h"
+#include "AUTUIStyleTags.h"
 #include "CommonInputSubsystem.h"
+#include "Widgets/AUTTextBlock.h"
 
 namespace PangeaTamingWidgetNames
 {
@@ -125,14 +127,21 @@ void UTamingWidget::StartStruggle(const FPangeaStruggleRound& InRound, APangeaTa
 	UCanvasPanel* const Canvas = Bar != nullptr ? Cast<UCanvasPanel>(Bar->GetParent()) : nullptr;
 	if (KeyCard == nullptr && Canvas != nullptr)
 	{
-		KeyLabel = WidgetTree->ConstructWidget<UTextBlock>();
+		UAUTTextBlock* const KeyText = WidgetTree->ConstructWidget<UAUTTextBlock>();
 		const int32 FontSize = 44;
-		KeyLabel->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", FontSize));
-		KeyLabel->SetColorAndOpacity(FLinearColor(0.02f, 0.02f, 0.02f));
+		KeyText->SetStyle(FAUTStyleTag::UIStyle_Text_BigOutline);
+		KeyText->SetFontSize(FontSize);
+		KeyLabel = KeyText;
 
 		KeyCard = WidgetTree->ConstructWidget<UBorder>();
-		const float CornerRadius = 14.0f;
-		KeyCard->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, CornerRadius));
+		FAUTButtonStyle Plate;
+		if (UAUTUIFunctionLibrary::TryGetButtonStyle(FAUTStyleTag::UIStyle_Button_Default, Plate))
+		{
+			// UpdateKeyPrompt colors the plate by the time left and by the answer.
+			Plate.ButtonStyle.Normal.TintColor = FLinearColor::White;
+			KeyCard->SetBrush(Plate.ButtonStyle.Normal);
+		}
+
 		KeyCard->SetPadding(FMargin(26.0f, 8.0f));
 		KeyCard->SetContent(KeyLabel);
 		KeyCard->SetVisibility(ESlateVisibility::Hidden);

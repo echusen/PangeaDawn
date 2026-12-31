@@ -136,7 +136,7 @@ struct PANGEASENSESSYSTEM_API FPangeaBelief
 	float SenseConfidence[SenseCount] = {};
 	float SecondsSinceSense[SenseCount] = { 1000.0f, 1000.0f, 1000.0f, 1000.0f, 1000.0f, 1000.0f, 1000.0f };
 
-	/** Time the target has been in view without a break; decides about the reaction time. */
+	/** Time the target has been in view; runs back while something hides it. Decides about the reaction time. */
 	float SecondsInView = 0.0f;
 
 	/** Seconds since the location was exact, and since it was changed at all. */
@@ -157,6 +157,10 @@ struct PANGEASENSESSYSTEM_API FPangeaBelief
 	float StalkSeconds = 0.0f;
 	float WatchedSeconds = 0.0f;
 
+	/** Distance at which a calm creature last looked up at this target, 0 when it has not yet, and how long it has looked this time. */
+	float GlancedFrom = 0.0f;
+	float GlancedSeconds = 0.0f;
+
 	/** Last results of the sight check. */
 	EPangeaLossReason SightProblem = EPangeaLossReason::OutOfRange;
 	float LastVisibleShare = 0.0f;
@@ -176,8 +180,14 @@ struct PANGEASENSESSYSTEM_API FPangeaBelief
 	 */
 	bool HasContact() const;
 
+	/** The creature searches for the target, or another sense than sight has told it that someone is there. SuspectAt is the border of its species. */
+	bool IsExpected(float SuspectAt) const;
+
 	/** Nothing but a scent tells the creature that someone is there. */
 	bool IsOnlySmelled() const;
+
+	/** How clearly the creature hears the target, or feels its steps, right now. 0 while it sees the target. */
+	float GetHeardUnseen() const;
 
 	/**
 	 * True when no sense says anything. Looks at the senses themselves: Confidence lags behind a sign that has just arrived,

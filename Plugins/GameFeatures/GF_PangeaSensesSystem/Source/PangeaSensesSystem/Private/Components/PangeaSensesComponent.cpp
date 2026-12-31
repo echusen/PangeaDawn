@@ -2,7 +2,9 @@
 
 #include "BrainComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -13,6 +15,7 @@
 #include "ACFAIController.h"
 #include "ACFGASStatisticsComponent.h"
 #include "Actors/ACFCharacter.h"
+#include "Animation/PangeaHeadTurnInstance.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/ACFAIStateManagerComponent.h"
 #include "Components/ACFGroupAIComponent.h"
@@ -49,6 +52,13 @@ namespace PangeaSenses
 		return Carrier != nullptr ? *Carrier : Target;
 	}
 
+	/** A creature of the farm behind its closed fence is no prey and no enemy. */
+	bool IsSheltered(const AACFCharacter& Target)
+	{
+		const APDDinosaurBase* const Creature = Cast<APDDinosaurBase>(&Target);
+		return Creature != nullptr && Creature->IsSheltered();
+	}
+
 	bool IsProne(const AACFCharacter& Target)
 	{
 		for (FConstPlayerControllerIterator Iterator = Target.GetWorld()->GetPlayerControllerIterator(); Iterator; ++Iterator)
@@ -63,6 +73,48 @@ namespace PangeaSenses
 
 		return false;
 	}
+
+#if ENABLE_DRAW_DEBUG
+	/** Thick lines: this sense notices somebody right now. */
+	float GetLineThickness(const bool bNotices)
+	{
+		return bNotices ? 12.0f : 4.0f;
+	}
+
+	void DrawLabel(AActor& Creature, const FVector& Location, const FString& Text, const FColor& Color)
+	{
+		// The creature owns its labels, because the HUD limits the number of texts for each actor.
+		const float OneFrame = 0.001f;
+		DrawDebugString(Creature.GetWorld(), Location - Creature.GetActorLocation(), Text, &Creature, Color, OneFrame, true);
+	}
+
+	void DrawRing(AActor& Creature, const float Radius, const FColor& Color, const bool bNotices, const TCHAR* const Label)
+	{
+		if (Radius <= 0.0f)
+		{
+			return;
+		}
+
+		const int32 Segments = 48;
+		const FVector Center = Creature.GetActorLocation();
+		DrawDebugCircle(Creature.GetWorld(), Center, Radius, Segments, Color, false, -1.0f, SDPG_Foreground, GetLineThickness(bNotices),
+			FVector::ForwardVector, FVector::RightVector, false);
+		DrawLabel(Creature, Center + Radius * FVector::ForwardVector, FString::Printf(TEXT("%s %.0f m"), Label, Radius / 100.0f), Color);
+	}
+
+	/** A slice of a circle around Middle, HalfAngle degrees to each side. */
+	void DrawSlice(
+		const UWorld& World, const FVector& Eyes, const FRotator& Middle, const float HalfAngle, const float Radius, const FColor& Color, const float Thickness)
+	{
+		const int32 Segments = 24;
+		DrawDebugCircleArc(&World, Eyes, Radius, Middle.Quaternion(), FMath::DegreesToRadians(HalfAngle), Segments, Color, false, -1.0f, SDPG_Foreground, Thickness);
+		for (const float Side : { -HalfAngle, HalfAngle })
+		{
+			const FVector Edge = Eyes + Radius * (Middle + FRotator(0.0, Side, 0.0)).Vector();
+			DrawDebugLine(&World, Eyes, Edge, Color, false, -1.0f, SDPG_Foreground, Thickness);
+		}
+	}
+#endif
 } // namespace PangeaSenses
 
 UPangeaSensesComponent::UPangeaSensesComponent()
@@ -84,6 +136,13 @@ void UPangeaSensesComponent::BeginPlay()
 
 	Creature->OnDamageReceived.AddUniqueDynamic(this, &UPangeaSensesComponent::HandleDamageReceived);
 	GetWorldSenses()->AddCreature(this);
+
+	// Starting only what is new keeps the animation layers and montages that already run.
+	if (UClass* const HeadTurn = GetDefault<UPangeaSensesSettings>()->HeadTurnAnimation.LoadSynchronous())
+	{
+		Creature->GetMesh()->SetOverridePostProcessAnimBP(HeadTurn, false);
+		Creature->GetMesh()->InitializeAnimScriptInstance(false);
+	}
 
 	// Creatures that were loaded together must not all think in the same frame.
 	SetComponentTickInterval(FMath::FRandRange(0.05f, 0.15f));
@@ -211,7 +270,7 @@ bool UPangeaSensesComponent::UpdateSensing()
 	const UPangeaCreatureDefinition* const Definition = IPDDefinitionProviderInterface::Execute_GetCreatureDefinition(Creature);
 	Rules = Definition != nullptr ? Definition->GetFragment<UPangeaSensesFragment>() : nullptr;
 
-	const bool bShouldSense = Rules != nullptr && Controller != nullptr && Creature->IsAlive() && !Creature->IsTamed();
+	const bool bShouldSense = Rules != nullptr && Controller != nullptr && Creature->IsAlive() && !Creature->IsTamed() && !Creature->bDomestic;
 	if (!bShouldSense || Controller != SensingController)
 	{
 		Stop();
@@ -224,6 +283,7 @@ bool UPangeaSensesComponent::UpdateSensing()
 
 	SensingController = Controller;
 	bSensing = true;
+	UpdateHead();
 	SetEngineSenses(false);
 	if (Rules->AIStates != nullptr && Controller->GetStateManager()->GetAIStatesConfig() != Rules->AIStates)
 	{
@@ -310,6 +370,11 @@ void UPangeaSensesComponent::UpdateTickInterval()
 
 EPangeaRelation UPangeaSensesComponent::GetRelation(const AACFCharacter& Other) const
 {
+	if (PangeaSenses::IsSheltered(Other))
+	{
+		return EPangeaRelation::Neutral;
+	}
+
 	const FGameplayTag OwnTeam = IACFEntityInterface::Execute_GetEntityCombatTeam(GetOwner());
 	const FGameplayTag OtherTeam = IACFEntityInterface::Execute_GetEntityCombatTeam(&Other);
 	if (UACFFunctionLibrary::AreEnemyTeams(GetWorld(), OwnTeam, OtherTeam))
@@ -407,6 +472,12 @@ void UPangeaSensesComponent::SenseCharacters(const float DeltaTime)
 			continue;
 		}
 
+		if (PangeaSenses::IsSheltered(*Target))
+		{
+			Forget(Target); // Also ends a fight through the fence.
+			continue;
+		}
+
 		const EPangeaRelation Relation = GetRelation(*Target);
 		const bool bStranger = Relation == EPangeaRelation::Neutral && bMindsStrangers && GetWorldSenses()->IsHero(*Target);
 		if (Relation != EPangeaRelation::Enemy && !bStranger)
@@ -477,8 +548,7 @@ void UPangeaSensesComponent::SenseTarget(AACFCharacter& Target, FPangeaBelief& B
 	float CarrierRadius;
 	float CarrierHalfHeight;
 	Carrier.GetSimpleCollisionCylinder(CarrierRadius, CarrierHalfHeight);
-	const float PersonRadius = 34.0f;
-	const float VibrationRange = Rules->VibrationRange * FMath::Clamp(CarrierRadius / PersonRadius, 1.0f, 4.0f);
+	const float VibrationRange = PangeaSenseMath::GetVibrationRange(Rules->VibrationRange, CarrierRadius);
 	if (Speed > GetDefault<UPangeaSensesSettings>()->VibrationSpeed && Distance < VibrationRange)
 	{
 		const float VibrationRate = 0.8f;
@@ -511,27 +581,31 @@ void UPangeaSensesComponent::SenseTarget(AACFCharacter& Target, FPangeaBelief& B
 float UPangeaSensesComponent::GetSightRate(const AACFCharacter& Target, const FPangeaPlace& Place, FPangeaBelief& Belief, const float DeltaTime)
 {
 	const AActor& Carrier = PangeaSenses::GetCarrier(Target);
-	const FVector ToTarget = Target.GetActorLocation() - GetOwner()->GetActorLocation();
+	FVector Eyes;
+	FVector View;
+	GetView(Eyes, View);
+	const FVector ToTarget = Target.GetActorLocation() - Eyes;
 
 	FPangeaSightInput Input;
 	Input.Distance = static_cast<float>(ToTarget.Size());
 	// Eyes that already follow someone lose them later than they would find them.
 	const float FollowingRange = GetDefault<UPangeaSensesSettings>()->FollowingRange;
 	Input.SightRange = Rules->SightRange * Place.SightScale * (Belief.State == EPangeaBeliefState::Tracked ? FollowingRange : 1.0f);
-	Input.Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(GetOwner()->GetActorForwardVector() | ToTarget.GetSafeNormal()), -1.0f, 1.0f)));
+	Input.Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(View | ToTarget.GetSafeNormal()), -1.0f, 1.0f)));
 	Input.FocalHalfAngle = Rules->FocalHalfAngle;
 	Input.PeripheralHalfAngle = Rules->PeripheralHalfAngle;
 	Input.Light = FMath::Lerp(Rules->SightInDarkness, 1.0f, Place.Light);
 	Input.Speed = static_cast<float>(Carrier.GetVelocity().Size());
 	Input.bCrouched = &Carrier == &Target && Target.IsCrouched();
 	Input.bProne = &Carrier == &Target && PangeaSenses::IsProne(Target);
+	Input.bExpected = Belief.IsExpected(Rules->SuspectAt);
 
 	// Traces only when everything else lets the creature see.
 	if (PangeaSenseMath::GetSightRate(Input) <= 0.0f)
 	{
 		const bool bInRange = Input.Distance < PangeaSenseMath::GetVisibleRange(Input);
 		Belief.SightProblem = bInRange ? EPangeaLossReason::OutOfView : EPangeaLossReason::OutOfRange;
-		Belief.SecondsInView = 0.0f;
+		Belief.SecondsInView = FMath::Max(0.0f, Belief.SecondsInView - DeltaTime);
 		return 0.0f;
 	}
 
@@ -540,26 +614,41 @@ float UPangeaSensesComponent::GetSightRate(const AACFCharacter& Target, const FP
 	Belief.LastVisibleShare = Input.VisibleShare;
 	if (Input.VisibleShare <= 0.0f)
 	{
+		// A leaf or a post in between must not start the reaction time again.
 		Belief.SightProblem = EPangeaLossReason::ViewBlocked;
-		Belief.SecondsInView = 0.0f;
+		Belief.SecondsInView = FMath::Max(0.0f, Belief.SecondsInView - DeltaTime);
 		return 0.0f;
 	}
 
-	Belief.SecondsInView += DeltaTime;
-	const bool bRecognized = Belief.SecondsInView >= Rules->ReactionSeconds || Belief.State == EPangeaBeliefState::Tracked;
+	Belief.SecondsInView = FMath::Min(Rules->ReactionSeconds, Belief.SecondsInView + DeltaTime);
+	const bool bRecognized = Belief.SecondsInView >= Rules->ReactionSeconds || Belief.State == EPangeaBeliefState::Tracked || Input.bExpected;
 	return bRecognized ? PangeaSenseMath::GetSightRate(Input) : 0.0f;
 }
 
 float UPangeaSensesComponent::GetVisibleShare(const AACFCharacter& Target) const
 {
 	const int32 SampleCount = 5;
-	if (!GetWorldSenses()->UseTraces(SampleCount))
+	if (!GetWorldSenses()->UseTraces(SampleCount + 1))
 	{
 		return -1.0f;
 	}
 
 	const APawn* const Body = GetController()->GetPawn();
-	const FVector Eyes = Body->GetPawnViewLocation();
+	FVector Eyes;
+	FVector View;
+	GetView(Eyes, View);
+
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(PangeaSight), true, Body);
+	Query.AddIgnoredActor(&Target);
+	Query.AddIgnoredActor(&PangeaSenses::GetCarrier(Target));
+
+	// A long neck reaches through walls, because only the body collides. The eyes must not see from the other side.
+	const FVector BodyEyes = Body->GetPawnViewLocation();
+	if (GetWorld()->LineTraceTestByChannel(BodyEyes, Eyes, ECC_Visibility, Query))
+	{
+		Eyes = BodyEyes;
+	}
+
 	const FVector Middle = Target.GetActorLocation();
 	const float HalfHeight = Target.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	const float Radius = Target.GetCapsuleComponent()->GetScaledCapsuleRadius();
@@ -567,9 +656,6 @@ float UPangeaSensesComponent::GetVisibleShare(const AACFCharacter& Target) const
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, (Middle - Eyes).GetSafeNormal2D()) * 0.8 * Radius;
 	const FVector Samples[SampleCount] = { Middle + 0.8 * Up, Middle + 0.35 * Up + Side, Middle + 0.35 * Up - Side, Middle, Middle - 0.6 * Up };
 
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(PangeaSight), true, Body);
-	Query.AddIgnoredActor(&Target);
-	Query.AddIgnoredActor(&PangeaSenses::GetCarrier(Target));
 	int32 Visible = 0;
 	for (const FVector& Sample : Samples)
 	{
@@ -605,11 +691,14 @@ void UPangeaSensesComponent::SenseEvidence(const float DeltaTime)
 		const float Interest = 0.4f;
 		AddSign(FindOrAddBelief(Thing, EPangeaRelation::Evidence), Sense, Interest, Thing.GetActorLocation(), 0.0f);
 	};
-	const auto Sees = [this, Here](const AActor& Thing, const double Range)
+	FVector Eyes;
+	FVector View;
+	GetView(Eyes, View);
+	const auto Sees = [this, Eyes, View](const AActor& Thing, const double Range)
 	{
-		const FVector ToThing = Thing.GetActorLocation() - Here;
+		const FVector ToThing = Thing.GetActorLocation() - Eyes;
 		const double Cosine = FMath::Cos(FMath::DegreesToRadians(Rules->FocalHalfAngle));
-		return ToThing.SizeSquared() < FMath::Square(Range) && (GetOwner()->GetActorForwardVector() | ToThing.GetSafeNormal()) > Cosine
+		return ToThing.SizeSquared() < FMath::Square(Range) && (View | ToThing.GetSafeNormal()) > Cosine
 			&& !IsMuffled(Thing.GetActorLocation(), &Thing);
 	};
 
@@ -673,12 +762,7 @@ void UPangeaSensesComponent::HearNoise(AActor* const Source, const FVector& Loca
 		return;
 	}
 
-	if (!Rules->bHunts)
-	{
-		return;
-	}
-
-	// The creature does not know who that was; it only wants to see what goes on there.
+	// The creature does not know who that was. A hunter goes to see what goes on there, a calm one only looks up.
 	const double SameNoiseDistance = 800.0;
 	FPangeaBelief* const Known = Beliefs.FindByPredicate([&Location, SameNoiseDistance](const FPangeaBelief& Belief)
 	{
@@ -869,6 +953,14 @@ void UPangeaSensesComponent::SetState(FPangeaBelief& Belief, const EPangeaBelief
 		return;
 	}
 
+	// Somebody who only went behind a tree is not worth another look.
+	const float NewAgainSeconds = 30.0f;
+	if (NewState == EPangeaBeliefState::Unaware || (Previous == EPangeaBeliefState::Remembered && Belief.SecondsInState > NewAgainSeconds))
+	{
+		Belief.GlancedFrom = 0.0f;
+		Belief.GlancedSeconds = 0.0f;
+	}
+
 	Belief.State = NewState;
 	Belief.SecondsInState = 0.0f;
 	if (NewState == EPangeaBeliefState::Lost)
@@ -946,6 +1038,41 @@ float UPangeaSensesComponent::GetFlank() const
 	return Hunters > 1 ? 2.0f * Place / (Hunters - 1) - 1.0f : 0.0f;
 }
 
+bool UPangeaSensesComponent::GetLookTarget(FVector& OutLocation) const
+{
+	const AACFAIController* const Controller = GetController();
+	const UBrainComponent* const Brain = Controller != nullptr ? Controller->GetBrainComponent() : nullptr;
+	if (!bSensing || !IsComponentTickEnabled() || !GetCreature()->IsAlive() || Brain == nullptr || !Brain->IsRunning() || Brain->IsPaused())
+	{
+		return false;
+	}
+
+	// Without a focus, as in a fight or after a glance, the head stays on the most dangerous one it still senses.
+	const FPangeaBelief* Best = Beliefs.IsValidIndex(FocusIndex) ? &Beliefs[FocusIndex] : nullptr;
+	if (Best == nullptr)
+	{
+		for (const FPangeaBelief& Belief : Beliefs)
+		{
+			const bool bNoticed = Belief.State == EPangeaBeliefState::Suspected || Belief.State == EPangeaBeliefState::Detected
+				|| Belief.State == EPangeaBeliefState::Tracked;
+			const bool bIgnored = Belief.bScentSettled && Belief.IsOnlySmelled();
+			if (bNoticed && !bIgnored && Belief.HasContact() && (Best == nullptr || Belief.Threat > Best->Threat))
+			{
+				Best = &Belief;
+			}
+		}
+	}
+
+	if (Best == nullptr)
+	{
+		return false;
+	}
+
+	const APawn* const Seen = Best->IsActive(EPangeaSense::Sight) ? Cast<APawn>(Best->Target.Get()) : nullptr;
+	OutLocation = Seen != nullptr ? Seen->GetPawnViewLocation() : Best->LastKnownLocation;
+	return true;
+}
+
 FPangeaBelief* UPangeaSensesComponent::GetFocus()
 {
 	return Beliefs.IsValidIndex(FocusIndex) ? &Beliefs[FocusIndex] : nullptr;
@@ -970,6 +1097,31 @@ void UPangeaSensesComponent::GiveUp(FPangeaBelief& Belief)
 	if (AActor* const Target = Belief.Target.Get(); Target != nullptr && Belief.Relation != EPangeaRelation::Evidence)
 	{
 		Remember(*Target, TEXT("GaveUp"), Belief.LastKnownLocation);
+	}
+}
+
+void UPangeaSensesComponent::Frighten(AActor* const Target)
+{
+	// Without the AI states of this plugin it cannot run.
+	if (!bSensing || !SensingController.IsValid() || Rules == nullptr || Rules->AIStates == nullptr || Target == nullptr)
+	{
+		return;
+	}
+
+	Tell(Target, Target->GetActorLocation(), 1.0f);
+	const int32 Index = Beliefs.IndexOfByPredicate([Target](const FPangeaBelief& Belief) { return Belief.Target == Target; });
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+
+	Beliefs[Index].Unease = 1.0f;
+	Beliefs[Index].bShaken = true;
+	FocusIndex = Index;
+	SecondsFleeing = 0.0f;
+	if (Instinct != EPangeaInstinct::Flee)
+	{
+		SetInstinct(EPangeaInstinct::Flee);
 	}
 }
 
@@ -1098,9 +1250,11 @@ bool UPangeaSensesComponent::ShouldFlee(int32& OutFocus) const
 		const bool bBeaten = bLosing && bTracked && Belief.Relation == EPangeaRelation::Enemy && DistanceSquared < FMath::Square(Rules->FleeDistance);
 		const bool bRushed = Rules->bTimid && (bTracked || Belief.State == EPangeaBeliefState::Detected) && !Belief.bFighting && !Target->IsCrouched()
 			&& PangeaSenses::GetCarrier(*Target).GetVelocity().Size() > GetDefault<UPangeaSensesSettings>()->VibrationSpeed && DistanceSquared < FMath::Square(Rules->TimidDistance);
+		// Also when it sees who smells: that is no reason to stay.
 		const float SureOfScent = 0.3f;
-		const bool bScared = Rules->ScentReaction == EPangeaScentReaction::Flee && Belief.IsOnlySmelled() && !Belief.bScentSettled
-			&& Belief.Confidence > SureOfScent && !Trusts(*Target);
+		const bool bUnsure = Belief.State == EPangeaBeliefState::Suspected || Belief.State == EPangeaBeliefState::Detected;
+		const bool bSmells = Belief.IsActive(EPangeaSense::Smell) && Belief.SenseConfidence[static_cast<int32>(EPangeaSense::Smell)] > SureOfScent;
+		const bool bScared = Rules->ScentReaction == EPangeaScentReaction::Flee && bUnsure && bSmells && !Belief.bScentSettled && !Trusts(*Target);
 		const bool bSpooked = Belief.Unease >= 1.0f;
 		if (bBeaten || bRushed || bScared || bSpooked)
 		{
@@ -1116,6 +1270,14 @@ bool UPangeaSensesComponent::ShouldStalk(const FPangeaBelief& Belief) const
 {
 	return Rules->bStalks && Rules->AIStates != nullptr && !Belief.bStalkOver && !Belief.bFighting && Belief.Target.IsValid()
 		&& FVector::DistSquared(Belief.Target->GetActorLocation(), GetOwner()->GetActorLocation()) > FMath::Square(Rules->AmbushDistance);
+}
+
+bool UPangeaSensesComponent::ShouldGlance(const FPangeaBelief& Belief) const
+{
+	const bool bNoticed =
+		Belief.State == EPangeaBeliefState::Suspected || Belief.State == EPangeaBeliefState::Detected || Belief.State == EPangeaBeliefState::Tracked;
+	const float Distance = static_cast<float>(FVector::Dist(Belief.LastKnownLocation, GetOwner()->GetActorLocation()));
+	return bNoticed && Rules->AIStates != nullptr && Rules->GlanceSeconds > 0.0f && PangeaSenseMath::IsWorthAGlance(Belief.GlancedFrom, Distance);
 }
 
 EPangeaInstinct UPangeaSensesComponent::ChooseInstinct(int32& OutFocus) const
@@ -1163,7 +1325,13 @@ EPangeaInstinct UPangeaSensesComponent::ChooseInstinct(int32& OutFocus) const
 		}
 		else if (!Rules->bHunts || Rules->AIStates == nullptr || Belief.Relation == EPangeaRelation::Neutral || Belief.Relation == EPangeaRelation::Friend)
 		{
-			continue;
+			if (!ShouldGlance(Belief))
+			{
+				continue;
+			}
+
+			Wish = EPangeaInstinct::Watch;
+			Rank = 1;
 		}
 		else if (Belief.State == EPangeaBeliefState::Lost)
 		{
@@ -1194,12 +1362,15 @@ void UPangeaSensesComponent::UpdateInstinct(const float DeltaTime)
 	int32 NewFocus;
 	const EPangeaInstinct Wish = ChooseInstinct(NewFocus);
 	FocusIndex = NewFocus;
-	if (Wish == Instinct)
+	if (Wish != Instinct)
 	{
-		return;
+		SetInstinct(Wish);
 	}
+}
 
-	Instinct = Wish;
+void UPangeaSensesComponent::SetInstinct(const EPangeaInstinct NewInstinct)
+{
+	Instinct = NewInstinct;
 	if (Instinct == EPangeaInstinct::Flee && Rules->bTimid && !Beliefs[FocusIndex].IsOnlySmelled())
 	{
 		Beliefs[FocusIndex].bShaken = true;
@@ -1268,9 +1439,38 @@ void UPangeaSensesComponent::ReportToPlayers() const
 
 		FPangeaBelief Belief;
 		const bool bKnown = GetBelief(Hero, Belief);
-		if (GetRelation(*Hero) == EPangeaRelation::Enemy)
+		const EPangeaRelation Relation = GetRelation(*Hero);
+		float Heard = Belief.GetHeardUnseen();
+		if (Relation == EPangeaRelation::Neutral)
 		{
-			const EPangeaNotice Notice = bKnown && Belief.IsOnlySmelled() ? EPangeaNotice::Scent : EPangeaNotice::Senses;
+			// A calm creature does not know who chops or mines there. The player does.
+			const double OwnNoiseDistance = 800.0;
+			for (const FPangeaBelief& Noise : Beliefs)
+			{
+				const bool bOwnNoise = Noise.Relation == EPangeaRelation::Evidence
+					&& FVector::DistSquared(Noise.LastKnownLocation, Hero->GetActorLocation()) < FMath::Square(OwnNoiseDistance);
+				Heard = FMath::Max(Heard, bOwnNoise ? Noise.GetHeardUnseen() : 0.0f);
+			}
+		}
+
+		// Before the scent: it hangs around the player all the time, while a noise is news.
+		const bool bHeard = Heard >= Rules->SuspectAt;
+		if (Relation == EPangeaRelation::Enemy)
+		{
+			EPangeaNotice Notice = EPangeaNotice::Senses;
+			if (bKnown && Belief.State == EPangeaBeliefState::Lost)
+			{
+				Notice = EPangeaNotice::Searching;
+			}
+			else if (bHeard)
+			{
+				Notice = EPangeaNotice::Sound;
+			}
+			else if (bKnown && Belief.IsOnlySmelled())
+			{
+				Notice = EPangeaNotice::Scent;
+			}
+
 			// While it searches it is not sure of anything, but still as dangerous.
 			const float Searching = bKnown && Belief.State == EPangeaBeliefState::Lost ? 0.75f : 0.0f;
 			Stealth->ReportAwareness(*GetController(), bKnown ? FMath::Max(Belief.Confidence, Searching) : 0.0f, bKnown && Belief.bFighting, Notice);
@@ -1278,6 +1478,11 @@ void UPangeaSensesComponent::ReportToPlayers() const
 		else if (bKnown && Belief.Unease > PangeaSenses::VisibleUnease)
 		{
 			Stealth->ReportAwareness(*GetController(), Belief.Unease, false, EPangeaNotice::Shy);
+		}
+		else if (bHeard)
+		{
+			const float Share = Heard / PangeaSenseMath::GetSenseLimit(EPangeaSense::Hearing);
+			Stealth->ReportAwareness(*GetController(), FMath::Min(1.0f, Share), false, EPangeaNotice::CalmSound);
 		}
 		else if (bKnown && Belief.IsOnlySmelled() && !Belief.bScentSettled)
 		{
@@ -1313,6 +1518,154 @@ FString UPangeaSensesComponent::Explain() const
 	}
 
 	return Text;
+}
+
+void UPangeaSensesComponent::UpdateHead()
+{
+	const ACharacter* const Creature = GetCreature();
+	const USkeletalMesh* const Mesh = Creature->GetMesh()->GetSkeletalMeshAsset();
+	if (HeadMesh == Mesh)
+	{
+		return;
+	}
+
+	HeadMesh = Mesh;
+	HeadBone = NAME_None;
+	const int32 Bone = Mesh != nullptr ? PangeaSenseMath::FindHeadBone(Mesh->GetRefSkeleton()) : INDEX_NONE;
+	if (Bone != INDEX_NONE)
+	{
+		HeadBone = Mesh->GetRefSkeleton().GetBoneName(Bone);
+		HeadForward = PangeaSenseMath::GetHeadForward(*Mesh, Bone, Creature->GetBaseRotationOffset());
+	}
+}
+
+void UPangeaSensesComponent::GetView(FVector& OutEyes, FVector& OutDirection) const
+{
+	const APDDinosaurBase* const Creature = GetCreature();
+	if (Creature == nullptr)
+	{
+		OutEyes = FVector::ZeroVector;
+		OutDirection = FVector::ForwardVector;
+		return;
+	}
+
+	OutEyes = Creature->GetPawnViewLocation();
+	OutDirection = Creature->GetActorForwardVector();
+
+	const USkeletalMeshComponent* const Mesh = Creature->GetMesh();
+	const bool bHeadMoves = Mesh->WasRecentlyRendered() || Mesh->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	if (HeadBone.IsNone() || !bHeadMoves)
+	{
+		return;
+	}
+
+	OutEyes = Mesh->GetSocketLocation(HeadBone);
+	const FVector Direction = Mesh->GetSocketQuaternion(HeadBone).RotateVector(HeadForward);
+
+	// A head that hangs straight down points nowhere.
+	const double SmallestLevelShare = 0.3;
+	if (Direction.SizeSquared2D() > FMath::Square(SmallestLevelShare))
+	{
+		OutDirection = Direction.GetSafeNormal2D();
+	}
+}
+
+void UPangeaSensesComponent::DrawLook() const
+{
+#if ENABLE_DRAW_DEBUG
+	FVector Target;
+	if (!GetLookTarget(Target))
+	{
+		return;
+	}
+
+	FVector Eyes;
+	FVector View;
+	GetView(Eyes, View);
+	const float TargetRadius = 15.0f;
+	const int32 Segments = 8;
+	const float Thickness = 3.0f;
+	DrawDebugLine(GetWorld(), Eyes, Target, FColor::Yellow, false, -1.0f, SDPG_Foreground, Thickness);
+	DrawDebugSphere(GetWorld(), Target, TargetRadius, Segments, FColor::Yellow, false, -1.0f, SDPG_Foreground, Thickness);
+#endif
+}
+
+void UPangeaSensesComponent::DrawRanges(const AACFCharacter* const Hero) const
+{
+#if ENABLE_DRAW_DEBUG
+	APDDinosaurBase* const Creature = GetCreature();
+	if (Creature == nullptr || Rules == nullptr || !bSensing || !IsComponentTickEnabled())
+	{
+		return;
+	}
+
+	const auto Notices = [this](const EPangeaSense Sense)
+	{
+		return Beliefs.ContainsByPredicate([Sense](const FPangeaBelief& Belief) { return Belief.IsActive(Sense); });
+	};
+
+	// The same numbers SenseTarget uses for the hero. Without a hero: somebody who stands upright in the open.
+	FPangeaPlace Place;
+	FPangeaSightInput Input;
+	Input.SightRange = Rules->SightRange;
+	Input.FocalHalfAngle = Rules->FocalHalfAngle;
+	float StepNoise = 0.0f;
+	float CarrierRadius = 0.0f;
+	if (Hero != nullptr)
+	{
+		const AActor& Carrier = PangeaSenses::GetCarrier(*Hero);
+		const bool bOnFoot = &Carrier == Hero;
+		float CarrierHalfHeight;
+		Carrier.GetSimpleCollisionCylinder(CarrierRadius, CarrierHalfHeight);
+		Place = GetWorldSenses()->GetPlace(*Hero);
+		Input.bCrouched = bOnFoot && Hero->IsCrouched();
+		Input.bProne = bOnFoot && PangeaSenses::IsProne(*Hero);
+		StepNoise = PangeaSenseMath::GetStepNoise(static_cast<float>(Carrier.GetVelocity().Size()), Input.bCrouched, Input.bProne);
+
+		FPangeaBelief Belief;
+		const bool bFollows = GetBelief(Hero, Belief) && Belief.State == EPangeaBeliefState::Tracked;
+		Input.SightRange *= Place.SightScale * (bFollows ? GetDefault<UPangeaSensesSettings>()->FollowingRange : 1.0f);
+	}
+
+	FVector Eyes;
+	FVector View;
+	GetView(Eyes, View);
+	const UWorld& World = *GetWorld();
+	const FRotator Middle = View.Rotation();
+	const FColor SightColor = FColor::Green;
+	const FColor SideColor(0, 120, 0);
+	const float SightThickness = PangeaSenses::GetLineThickness(Notices(EPangeaSense::Sight));
+	const float FocalRange = PangeaSenseMath::GetVisibleRange(Input);
+	PangeaSenses::DrawSlice(World, Eyes, Middle, Rules->FocalHalfAngle, FocalRange, SightColor, SightThickness);
+	PangeaSenses::DrawLabel(*Creature, Eyes + FocalRange * View, FString::Printf(TEXT("sees %.0f m"), FocalRange / 100.0f), SightColor);
+	if (Rules->PeripheralHalfAngle > Rules->FocalHalfAngle)
+	{
+		Input.Angle = Rules->PeripheralHalfAngle;
+		const float SideRange = PangeaSenseMath::GetVisibleRange(Input);
+		const float SideHalfAngle = 0.5f * (Rules->PeripheralHalfAngle - Rules->FocalHalfAngle);
+		for (const float Side : { -1.0f, 1.0f })
+		{
+			const FRotator SideMiddle = Middle + FRotator(0.0, Side * (Rules->FocalHalfAngle + SideHalfAngle), 0.0);
+			PangeaSenses::DrawSlice(World, Eyes, SideMiddle, SideHalfAngle, SideRange, SideColor, SightThickness);
+		}
+	}
+
+	// Somebody who stands still makes no noise, so a dark ring shows how far a sprint is heard.
+	const float Hearing = Rules->Hearing * Place.HearingScale;
+	PangeaSenses::DrawRing(*Creature, GetDefault<UPangeaStealthSettings>()->SprintingNoise * Hearing, FColor(0, 120, 200), false, TEXT("hears a sprint"));
+	PangeaSenses::DrawRing(*Creature, StepNoise * Hearing, FColor::Cyan, Notices(EPangeaSense::Hearing), TEXT("hears you"));
+	PangeaSenses::DrawRing(*Creature, PangeaSenseMath::GetVibrationRange(Rules->VibrationRange, CarrierRadius), FColor::Orange,
+		Notices(EPangeaSense::Vibration), TEXT("feels running steps"));
+	if (Notices(EPangeaSense::Smell))
+	{
+		const float AroundTheBody = 1.5f * Creature->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		PangeaSenses::DrawRing(*Creature, AroundTheBody, FColor::Purple, true, TEXT("smells somebody,"));
+	}
+
+	PangeaSenses::DrawRing(*Creature, Rules->bTimid ? Rules->TimidDistance : 0.0f, FColor::Yellow, false, TEXT("gets nervous"));
+	PangeaSenses::DrawRing(*Creature, Rules->bStalks ? Rules->AmbushDistance : 0.0f, FColor::Red, false, TEXT("attacks from ambush"));
+	PangeaSenses::DrawRing(*Creature, Rules->PackRange, FColor::White, false, TEXT("calls its pack"));
+#endif
 }
 
 void UPangeaSensesComponent::DrawDebug() const

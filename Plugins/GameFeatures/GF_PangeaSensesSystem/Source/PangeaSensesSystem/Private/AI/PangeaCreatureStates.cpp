@@ -71,13 +71,14 @@ bool UPangeaCreatureState::GoTo(const FVector& Destination, const ELocomotionSta
 	const AACFCharacter& Creature = *GetControlledCharacter();
 	const double Yaw = (Destination - Creature.GetActorLocation()).Rotation().Yaw;
 	const double SharpAngle = 60.0;
-	const double Standing = 50.0;
+	// ACF slows a sprint to a jog when the body faces sideways, so a flight out of a walk also starts with a turn.
+	const double Standing = Pace == ELocomotionState::ESprint ? 1.1 * GetMovement().GetCharacterMaxSpeedByState(ELocomotionState::EWalk) : 50.0;
 	if ((bTurnsFirst || Creature.GetVelocity().Size2D() < Standing) && FMath::Abs(FMath::FindDeltaAngleDegrees(Creature.GetActorRotation().Yaw, Yaw)) > SharpAngle)
 	{
 		// It turns in small steps. At a run it would first run towards what it flees from.
 		GetAIController()->StopMovement();
 		SetPace(ELocomotionState::EWalk);
-		Face(Destination);
+		Face(Destination, Pace != ELocomotionState::EWalk);
 		bWalkAfterTurn = true;
 	}
 	else
@@ -91,11 +92,12 @@ bool UPangeaCreatureState::GoTo(const FVector& Destination, const ELocomotionSta
 
 void UPangeaCreatureState::SetPace(const ELocomotionState Pace) const
 {
-	UACFCharacterMovementComponent* const Movement = GetControlledCharacter()->GetACFCharacterMovementComponent();
-	if (Movement->GetCurrentLocomotionState() != Pace)
-	{
-		Movement->SetLocomotionState(Pace);
-	}
+	GetMovement().SetLocomotionState(Pace);
+}
+
+UACFCharacterMovementComponent& UPangeaCreatureState::GetMovement() const
+{
+	return *GetControlledCharacter()->GetACFCharacterMovementComponent();
 }
 
 bool UPangeaCreatureState::StartWalk() const
@@ -123,6 +125,11 @@ bool UPangeaCreatureState::IsMoving() const
 	return bWalkAfterTurn || GetAIController()->GetMoveStatus() != EPathFollowingStatus::Idle;
 }
 
+double UPangeaCreatureState::GetDistanceLeft() const
+{
+	return FVector::Dist2D(CurrentDestination, GetControlledCharacter()->GetActorLocation());
+}
+
 bool UPangeaCreatureState::IsUnderway(const float DeltaTime)
 {
 	if (!IsMoving())
@@ -143,8 +150,9 @@ bool UPangeaCreatureState::IsUnderway(const float DeltaTime)
 	return false;
 }
 
-void UPangeaCreatureState::Face(const FVector& Location)
+void UPangeaCreatureState::Face(const FVector& Location, const bool bAlarmed)
 {
+	bTurnAlarmed = bAlarmed;
 	const AACFCharacter& Creature = *GetControlledCharacter();
 	TurnYaw = (Location - Creature.GetActorLocation()).Rotation().Yaw;
 	const double Facing = 3.0;
@@ -168,10 +176,11 @@ void UPangeaCreatureState::Turn(const float DeltaTime)
 	const double Left = FMath::FindDeltaAngleDegrees(Current.Yaw, TurnYaw);
 
 	// Swings in and out instead of starting and stopping at full speed. A heavy species has a low rotation rate.
-	const bool bHurries = bWalkAfterTurn && WalkPace == ELocomotionState::ESprint;
-	const float Calm = bHurries ? 1.0f : 0.5f;
-	const float Fastest = Calm * static_cast<float>(Creature.GetCharacterMovement()->RotationRate.Yaw);
-	const float SlowDown = 3.0f;
+	const bool bFlees = bWalkAfterTurn && WalkPace == ELocomotionState::ESprint;
+	const float Haste = bFlees ? GetDefault<UPangeaSensesSettings>()->FleeTurnSpeed : 1.0f;
+	const float Calm = bTurnAlarmed || bFlees ? 1.0f : 0.5f;
+	const float Fastest = Haste * Calm * static_cast<float>(Creature.GetCharacterMovement()->RotationRate.Yaw);
+	const float SlowDown = 3.0f * Haste;
 	const float SpeedUp = 4.0f;
 	const float Wanted = FMath::Clamp(static_cast<float>(Left) * SlowDown, -Fastest, Fastest);
 	TurnSpeed = FMath::FInterpConstantTo(TurnSpeed, Wanted, DeltaTime, SpeedUp * Fastest);
@@ -181,7 +190,14 @@ void UPangeaCreatureState::Turn(const float DeltaTime)
 	const double Glance = 35.0;
 	const double Settled = 12.0;
 	bStepping = FMath::Abs(Left) > (bStepping ? Settled : Glance);
-	if (bStepping)
+	const double Sideways = 90.0;
+	if (bFlees && FMath::Abs(Left) < Sideways)
+	{
+		// The danger is behind it now: it runs through the rest of the curve.
+		SetPace(ELocomotionState::ESprint);
+		Creature.AddMovementInput(Creature.GetActorForwardVector());
+	}
+	else if (bStepping)
 	{
 		const float SmallSteps = 0.7f;
 		Creature.AddMovementInput(Creature.GetActorForwardVector(), SmallSteps);
@@ -221,6 +237,7 @@ void UPangeaInvestigateState::OnStateEnter_Implementation(const FGameplayTag Pre
 	SecondsThere = 0.0f;
 	TrailTime = 0.0f;
 	bGoing = false;
+	bStrolling = false;
 }
 
 void UPangeaInvestigateState::Think(UPangeaSensesComponent& Senses, const float DeltaTime)
@@ -231,28 +248,47 @@ void UPangeaInvestigateState::Think(UPangeaSensesComponent& Senses, const float 
 		return;
 	}
 
+	// A scent makes it curious. Somebody it sees or hears makes it turn at once.
 	SecondsInState += DeltaTime;
+	const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+	const bool bSees = Focus->IsActive(EPangeaSense::Sight);
+	const bool bAlarmed = !Focus->IsOnlySmelled();
 	if (Senses.GetInstinct() == EPangeaInstinct::Watch)
 	{
 		Halt();
-		Face(Focus->LastKnownLocation);
-		Focus->bScentSettled |= SecondsInState > Senses.GetRules()->WatchSeconds;
+		Face(Focus->LastKnownLocation, bAlarmed);
+		if (!bAlarmed)
+		{
+			Focus->bScentSettled |= SecondsInState > Senses.GetRules()->WatchSeconds;
+			return;
+		}
+
+		Focus->GlancedSeconds += DeltaTime;
+		if (Focus->GlancedSeconds > Senses.GetRules()->GlanceSeconds)
+		{
+			const float Closest = 1.0f;
+			Focus->GlancedSeconds = 0.0f;
+			Focus->GlancedFrom = FMath::Max(Closest, static_cast<float>(FVector::Dist(Focus->LastKnownLocation, GetControlledCharacter()->GetActorLocation())));
+		}
+
 		return;
 	}
 
-	if (SecondsInState < Senses.GetRules()->HesitationSeconds)
+	if (SecondsInState < Senses.GetRules()->HesitationSeconds * (bSees ? Settings->HesitationInView : 1.0f))
 	{
-		Face(Focus->LastKnownLocation);
+		Face(Focus->LastKnownLocation, bAlarmed);
 		return;
 	}
 
 	// A new sign from somewhere else starts the walk again.
 	const double NewSignDistance = 200.0;
-	if (!bGoing || FVector::DistSquared(Goal, Focus->LastKnownLocation) > FMath::Square(NewSignDistance))
+	const bool bHurries = bSees || Focus->State == EPangeaBeliefState::Detected;
+	if (!bGoing || (bStrolling && bHurries) || FVector::DistSquared(Goal, Focus->LastKnownLocation) > FMath::Square(NewSignDistance))
 	{
 		Goal = Focus->LastKnownLocation;
 		SecondsThere = 0.0f;
-		bGoing = GoTo(Goal, Focus->State == EPangeaBeliefState::Detected ? ELocomotionState::EJog : ELocomotionState::EWalk);
+		bStrolling = !bHurries;
+		bGoing = GoTo(Goal, bHurries ? ELocomotionState::EJog : ELocomotionState::EWalk);
 		if (bGoing)
 		{
 			return;
@@ -268,9 +304,9 @@ void UPangeaInvestigateState::Think(UPangeaSensesComponent& Senses, const float 
 	}
 
 	// The air led it here; from here on the ground smells of the target.
-	const float NoseReach = GetDefault<UPangeaSensesSettings>()->TrailReach;
+	const float NoseReach = Settings->TrailReach;
 	FVector Place;
-	const bool bSmells = Focus->StrongestSense == EPangeaSense::Smell && Focus->Target.IsValid();
+	const bool bSmells = !bSees && Focus->StrongestSense == EPangeaSense::Smell && Focus->Target.IsValid();
 	if (bSmells && GetWorld()->GetSubsystem<UPangeaSensesSubsystem>()->FollowTrail(*Focus->Target, GetControlledCharacter()->GetActorLocation(), NoseReach, TrailTime, Place, TrailTime)
 		&& GoTo(Place, Focus->Relation == EPangeaRelation::Enemy ? ELocomotionState::EJog : ELocomotionState::EWalk))
 	{
@@ -417,8 +453,11 @@ void UPangeaStalkState::Think(UPangeaSensesComponent& Senses, const float DeltaT
 	const bool bWatched = (View.GetSafeNormal2D() | ToCreature.GetSafeNormal2D()) > FMath::Cos(FMath::DegreesToRadians(WatchedAngle));
 	Focus->WatchedSeconds = bWatched ? Focus->WatchedSeconds + DeltaTime : 0.0f;
 
+	// Prey that runs nearby wakes the chase in every hunter.
 	const UPangeaSensesFragment& Rules = *Senses.GetRules();
-	if (ToCreature.Size() < Rules.AmbushDistance || Focus->WatchedSeconds > Rules.StaredownSeconds || Focus->StalkSeconds > Rules.MaxStalkSeconds)
+	const double SneakDistance = 1.8 * Rules.AmbushDistance;
+	const bool bBolts = ToCreature.Size() < SneakDistance && Focus->LastKnownVelocity.Size() > GetDefault<UPangeaSensesSettings>()->VibrationSpeed;
+	if (bBolts || ToCreature.Size() < Rules.AmbushDistance || Focus->WatchedSeconds > Rules.StaredownSeconds || Focus->StalkSeconds > Rules.MaxStalkSeconds)
 	{
 		Focus->bStalkOver = true;
 		return;
@@ -435,7 +474,6 @@ void UPangeaStalkState::Think(UPangeaSensesComponent& Senses, const float DeltaT
 	const double BehindAngle = 70.0 * Senses.GetFlank();
 	const FVector Behind = -View.GetSafeNormal2D().RotateAngleAxis(BehindAngle, FVector::UpVector);
 	const FVector Goal = Prey->GetActorLocation() + Behind * 0.7 * Rules.AmbushDistance;
-	const double SneakDistance = 1.8 * Rules.AmbushDistance;
 	const ELocomotionState Pace = ToCreature.Size() > SneakDistance ? ELocomotionState::EJog : ELocomotionState::EWalk;
 	if (!GoTo(Goal, Pace) && !GoTo(Prey->GetActorLocation(), Pace))
 	{
@@ -457,12 +495,17 @@ void UPangeaFleeState::Think(UPangeaSensesComponent& Senses, const float DeltaTi
 {
 	const FPangeaBelief* const Focus = Senses.GetFocus();
 	SecondsToRepath -= DeltaTime;
-	if (Focus == nullptr || (SecondsToRepath > 0.0f && IsMoving()))
+
+	// The next stretch is planned well before the end of this one, or it would brake there and start again.
+	const double Step = 0.5 * Senses.GetRules()->FleeDistance;
+	const float RepathSeconds = 1.5f;
+	const float ShortestStretch = 0.5f;
+	const float RepathAt = GetDistanceLeft() < 0.5 * Step ? RepathSeconds - ShortestStretch : 0.0f;
+	if (Focus == nullptr || (SecondsToRepath > RepathAt && IsMoving()))
 	{
 		return;
 	}
 
-	const float RepathSeconds = 1.5f;
 	SecondsToRepath = RepathSeconds;
 	const AACFCharacter& Creature = *GetControlledCharacter();
 	const FVector Here = Creature.GetActorLocation();
@@ -474,7 +517,6 @@ void UPangeaFleeState::Think(UPangeaSensesComponent& Senses, const float DeltaTi
 
 	// Straight away first, then more and more to the side: a cliff or a wall must not stop it.
 	const UNavigationSystemV1* const Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	const double Step = 0.5 * Senses.GetRules()->FleeDistance;
 	// From a scent it runs sideways: straight away would keep it in the wind that carries the scent.
 	const bool bScent = Focus->StrongestSense == EPangeaSense::Smell;
 	const TArray<double, TInlineAllocator<5>> Angles = bScent ? TArray<double, TInlineAllocator<5>>{ 65.0, -65.0, 30.0, -30.0, 0.0 }

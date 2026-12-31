@@ -71,6 +71,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Pangea|Temper")
 	bool IsTamed() const;
 
+	/** Works for people, like the draft animal of a mining convoy: it ignores its wild senses and never hunts, flees or investigates. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pangea|Temper")
+	bool bDomestic = false;
+
 	/** Order a tamed creature follows. Attack is never kept: it ends with the fight. Saved with the creature. */
 	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
 	EPangeaCompanionOrder GetCompanionOrder() const { return CompanionOrder; }
@@ -78,7 +82,33 @@ public:
 	/** Remembers the order; UPangeaCompanionCommandComponent carries it out. Destination only matters for GoThere. */
 	void SetCompanionOrder(EPangeaCompanionOrder NewOrder, const FVector& Destination = FVector::ZeroVector);
 
-	/** Where GoThere leads: the spot at the workplace while the creature works, otherwise the ordered place. */
+	/** True for a tamed creature that lives at the farm. It takes no orders and gives no bonus until the player takes it along. Saved with the creature. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	bool IsAtFarm() const { return bAtFarm; }
+
+	/** Place in the yard where a creature of the farm stands, or walks to. */
+	FVector GetFarmSpot() const { return FarmSpot; }
+
+	/**
+	 * Server only. Moves a tamed creature to the farm, where it goes to Spot, or back to the player, whom it then follows.
+	 * Checks no limits: use the farm's SendToFarm and the companion component's TakeAlong for that.
+	 */
+	void SetAtFarm(bool bNewAtFarm, const FVector& Spot = FVector::ZeroVector);
+
+	/** True for a creature of the farm behind the closed fence while no enemy is in the yard. Wild creatures ignore it, and it ignores them. */
+	UFUNCTION(BlueprintPure, Category="Pangea|Companion")
+	bool IsSheltered() const { return bSheltered; }
+
+	/** Server only. The farm tells its creatures several times a second, so this is not saved. */
+	void SetSheltered(bool bNewSheltered);
+
+	/** Server only. Attacks Intruder, unless the creature already fights. */
+	void DefendAgainst(AActor& Intruder);
+
+	/** Puts the creature on open ground at most Radius from Place, or on Place itself when nothing around it is free. */
+	void PlaceAt(const FVector& Place, float Radius);
+
+	/** Where GoThere leads: the spot at the workplace while the creature works, its spot at the farm, otherwise the ordered place. */
 	FVector GetOrderDestination() const;
 
 	/**
@@ -209,6 +239,14 @@ private:
 
 	UPROPERTY(SaveGame)
 	FVector OrderedPlace = FVector::ZeroVector;
+
+	UPROPERTY(SaveGame)
+	bool bAtFarm = false;
+
+	UPROPERTY(SaveGame)
+	FVector FarmSpot = FVector::ZeroVector;
+
+	bool bSheltered = false;
 
 	TWeakObjectPtr<AActor> Workplace;
 	FVector WorkplaceSpot = FVector::ZeroVector;

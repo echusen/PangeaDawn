@@ -4,6 +4,7 @@
 #include "Actors/PangeaEggActor.h"
 #include "ALSFunctionLibrary.h"
 #include "ALSSaveTypes.h"
+#include "Async/Async.h"
 #include "Components/PangeaBreedableComponent.h"
 #include "Engine/World.h"
 #include "Interfaces/PDCreatureIdentityInterface.h"
@@ -374,6 +375,13 @@ bool FPangeaEggPersistenceTest::RunTest(const FString& Parameters)
 			Fixture->Remaining = Fixture->Egg->GetIncubationRemaining();
 			TestTrue(TEXT("Incubation uses actual timer remaining"), FMath::IsNearlyEqual(Fixture->Remaining, 1.75f));
 			Fixture->EggRecord = UALSFunctionLibrary::SerializeActor(Fixture->Egg);
+
+			// ALS saves the world on a worker thread, where reading a timer stops the game.
+			Async(EAsyncExecution::Thread, [Egg = Fixture->Egg]()
+			{
+				Egg->OnSaved_Implementation();
+			}).Wait();
+			TestTrue(TEXT("Saving from a worker thread keeps the incubation"), FMath::IsNearlyEqual(Fixture->Egg->GetIncubationRemaining(), Fixture->Remaining));
 
 			// Keep transient fixture definitions alive while stopping the old session's timers.
 			Timers.ClearAllTimersForObject(Fixture->Egg);

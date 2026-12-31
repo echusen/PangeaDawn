@@ -5,8 +5,11 @@
 #include "Engine/World.h"
 #include "UObject/UnrealType.h"
 
+#include "ALSLoadAndSaveComponent.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/PangeaCompanionCommandComponent.h"
+#include "Items/ACFItem.h"
+#include "Settings/PangeaCompanionSettings.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FPangeaCommandWheelTest, "Pangea.Companions.WheelDirections", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -49,9 +52,12 @@ bool FPangeaCompanionOrderTest::RunTest(const FString& Parameters)
 
 		Creature->SetWorkplace(Creature, Place);
 		TestFalse(TEXT("A wild creature cannot be put to work"), Creature->IsAtWork());
+
+		Creature->SetAtFarm(true, Place);
+		TestFalse(TEXT("A wild creature does not live at the farm"), Creature->IsAtFarm());
 	}
 
-	for (const TCHAR* const Name : { TEXT("CompanionOrder"), TEXT("OrderedPlace") })
+	for (const TCHAR* const Name : { TEXT("CompanionOrder"), TEXT("OrderedPlace"), TEXT("bAtFarm"), TEXT("FarmSpot") })
 	{
 		const FProperty* const Property = FindFProperty<FProperty>(APDDinosaurBase::StaticClass(), Name);
 		TestTrue(FString::Printf(TEXT("%s is saved"), Name), Property != nullptr && Property->HasAnyPropertyFlags(CPF_SaveGame));
@@ -59,6 +65,50 @@ bool FPangeaCompanionOrderTest::RunTest(const FString& Parameters)
 
 	World->DestroyWorld(false);
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPangeaFarmLevelTest, "Pangea.Companions.FarmLevels", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPangeaFarmLevelTest::RunTest(const FString& Parameters)
+{
+	const TArray<FPangeaFarmLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->FarmLevels;
+	TestTrue(TEXT("The farm has a level to upgrade to"), Levels.Num() > 1);
+
+	const int32 PairAndEgg = 3;
+	const int32 RowsOnHud = 6;
+	for (int32 Index = 0; Index < Levels.Num(); ++Index)
+	{
+		TestTrue(TEXT("A pair and its egg fit"), Levels[Index].FarmSlots >= PairAndEgg);
+		TestTrue(TEXT("The HUD shows every companion"), Levels[Index].CompanionSlots <= RowsOnHud);
+		if (Index > 0)
+		{
+			TestTrue(TEXT("A level brings more places"), Levels[Index].FarmSlots > Levels[Index - 1].FarmSlots);
+			TestFalse(TEXT("A level costs something"), Levels[Index].Cost.IsEmpty());
+		}
+
+		for (const TPair<TSoftClassPtr<UACFItem>, int32>& Item : Levels[Index].Cost)
+		{
+			TestNotNull(FString::Printf(TEXT("%s exists"), *Item.Key.ToString()), Item.Key.LoadSynchronous());
+			TestTrue(TEXT("Its amount is positive"), Item.Value > 0);
+		}
+	}
+
+	const FProperty* const Level = FindFProperty<FProperty>(UPangeaCompanionCommandComponent::StaticClass(), TEXT("FarmLevel"));
+	TestTrue(TEXT("The farm level is saved"), Level != nullptr && Level->HasAnyPropertyFlags(CPF_SaveGame));
+
+	// ACF saves only the components in this list, and says nothing about the others.
+	const UClass* const PlayerClass = LoadClass<AActor>(nullptr,
+		TEXT("/Game/_Game/Characters/Player/Blueprints/BP_Pangea_UltimatePlayerControllerBase.BP_Pangea_UltimatePlayerControllerBase_C"));
+	const UALSLoadAndSaveComponent* const Saver =
+		PlayerClass != nullptr ? PlayerClass->GetDefaultObject<AActor>()->FindComponentByClass<UALSLoadAndSaveComponent>() : nullptr;
+	const FArrayProperty* const List = FindFProperty<FArrayProperty>(UALSLoadAndSaveComponent::StaticClass(), TEXT("ComponentsToSave"));
+	if (TestNotNull(TEXT("Save component of the player controller"), Saver) && TestTrue(TEXT("It has a list"), List != nullptr))
+	{
+		const TArray<TSubclassOf<UActorComponent>>& Saved = *List->ContainerPtrToValuePtr<TArray<TSubclassOf<UActorComponent>>>(Saver);
+		TestTrue(TEXT("It saves the companion component"), Saved.Contains(UPangeaCompanionCommandComponent::StaticClass()));
+	}
+
+	return !HasAnyErrors();
 }
 
 #endif

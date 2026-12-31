@@ -73,7 +73,19 @@ With `bUseHybridTransport` on, a shipment is a record with a phase: outbound, wa
 
 At levels 4 and 5 a Korro pulls a cart at 450 cm/s. The cart is cosmetic: it has no trailer physics and nobody rides it. The handler walks.
 
+The handler loads at `CourierRouteA` beside the mine and leads. The Korro follows, the cart rolls behind it like a trailer, and each escort keeps a place beside the cart. Members match their pace to their distance, and the handler waits when the Korro falls behind. After unloading the handler leads them round in a half circle; where the navmesh has no room for it they turn on the spot. While the cart swings, the escorts wait on the side of the road where it does not come back: the one on the inner side first walks round the back of the standing cart. When the cart passes them they join it again, one of them by crossing behind it. This is laid out for two escorts; larger groups crowd together at the turn. The distances are under **Project Settings > Pangea > Mining**.
+
+The Korro of a convoy is marked as domestic (`bDomestic`): it ignores its wild senses, so the scent of a player does not lead it away from its work.
+
 Workers, guards and couriers use Smart Objects and ACF routine jobs.
+
+## Texts
+
+Signs, prompts and menus read their texts from **Project Settings > Pangea > Mining > Texts**. The test `Pangea.ACF.Mining.Settings.TextPlaceholders` finds a mistyped placeholder.
+
+The texts can be translated, but the project has no localization target yet. A target for them must gather the plugin `Source` folder and also `Config` with the file filter `*.ini`, because a changed text is stored in `DefaultGame.ini`.
+
+The two debug buttons (`Pangea.Mining.ShowDebugButtons`) and the messages for a mine without data stay in code.
 
 ## Set up a mine
 
@@ -85,7 +97,7 @@ Workers, guards and couriers use Smart Objects and ACF routine jobs.
 
 ## Saving
 
-Saved: level, storage, production remainder, day progress, vacancies, shipments and the working creature. The characters at the mine are not saved. The site spawns them again.
+Saved: level, storage, production remainder, day progress, vacancies, shipments and the working creature. The characters at the mine are not saved. The site spawns them again. ACF saves on a worker thread, so the mine does not count production there; the save holds the state of the last second.
 
 ## Tests
 

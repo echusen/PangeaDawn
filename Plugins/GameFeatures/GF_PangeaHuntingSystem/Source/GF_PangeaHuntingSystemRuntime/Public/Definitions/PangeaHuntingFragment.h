@@ -225,7 +225,7 @@ public:
 	/** ACF notification list widget class. Not read by the hunting C++ code. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hunting|Messages")
 	TSoftClassPtr<UUserWidget> ACFNotificationsListWidgetClass = TSoftClassPtr<UUserWidget>(
-		FSoftClassPath(TEXT("/Game/FullSample/Integrations/UIIntegrations/Widgets/ACF_NotificationsList_WB.ACF_NotificationsList_WB_C")));
+		FSoftClassPath(TEXT("/Game/FullSample/Integrations/SharedAssets/Notifications/ACF_NotificationsList_WB.ACF_NotificationsList_WB_C")));
 
 	/** Fallback on-screen message widget class. Not read by the hunting C++ code. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hunting|Messages")

@@ -18,6 +18,7 @@
 #include "Components/ACFInteractionComponent.h"
 #include "Components/ACFInventoryComponent.h"
 #include "Components/ACFTeamComponent.h"
+#include "Components/PangeaCompanionCommandComponent.h"
 #include "Data/ACFCharacterInitializerComponent.h"
 #include "Definitions/PangeaCreatureDefinition.h"
 #include "Definitions/PangeaTamingFragment.h"
@@ -169,6 +170,19 @@ bool UPangeaTamingComponent::CheckTamePrerequisites(AActor* Instigator, FText& O
 {
 	if (!IsValid(Instigator) || !CanBeTamed() || TamedState == ETameState::Tamed)
 	{
+		return false;
+	}
+
+	if (IsTooWild())
+	{
+		OutReason = NSLOCTEXT("PangeaTaming", "TooWild", "A grown one never trusts people. Steal an egg from a nest and raise it on the farm.");
+		return false;
+	}
+
+	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(this);
+	if (Commander != nullptr && !Commander->HasFreeCompanionSlot())
+	{
+		OutReason = NSLOCTEXT("PangeaTaming", "GroupFull", "You have no place for another companion. Leave one at the farm, or upgrade the farm.");
 		return false;
 	}
 
@@ -866,6 +880,11 @@ void UPangeaTamingComponent::SetTamedRole(ETamedRole NewRole)
 bool UPangeaTamingComponent::CanBeTamed() const
 {
 	return TamingRules != nullptr && (TamingRules->bCanBeMount || TamingRules->bCanBeCompanion);
+}
+
+bool UPangeaTamingComponent::IsTooWild() const
+{
+	return TamingRules != nullptr && TamingRules->bOnlyRaised && TamedState != ETameState::Tamed;
 }
 
 ETamedRole UPangeaTamingComponent::DetermineFinalRole(ETamedRole DesiredRole) const

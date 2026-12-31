@@ -113,6 +113,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Taming")
 	virtual bool CanBeTamed() const override;
 
+	virtual bool IsTooWild() const override;
+
 	virtual FPangeaTameAttemptEnded& OnTameAttemptEnded() override
 	{
 		return TameAttemptEnded;

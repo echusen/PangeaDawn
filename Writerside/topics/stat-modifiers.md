@@ -10,7 +10,7 @@ A new player starts with Persuasion 10, Dexterity 10 and Intelligence 24, and wi
 |---|---|---|
 | `Persuasion` | Taming rounds 1 percent easier: wider calm zone, more time to answer a pull. Also 0.8 intimidation | Start table, skills |
 | `Taming` | The same for taming, without the intimidation | Skills |
-| `LargeTaming` | One more mistake is forgiven in a taming round with a large creature (`bLargeCreature` in its taming fragment; only the Triceratops today) | Taco, while it is with the player |
+| `LargeTaming` | One more mistake is forgiven in a taming round with a large creature (`bLargeCreature` in its taming fragment). **Has no effect today:** the Triceratops is the only large creature, and since 2026-12-29 it is only raised from an egg | Taco, while it is with the player |
 | `Looting` | One more roll for loot, and the best roll counts. Search spots: 70 percent becomes 91 percent. Harvesting: the higher of two yields | Meddylos, while it is with the player |
 | `Tracking` | 10 points count as one level of the practiced tracking skill | Skills |
 | `Stealth` | Creatures notice the player 1 percent slower, down to 40 percent of the normal speed | Nothing yet |
@@ -36,6 +36,10 @@ A companion helps while it is tame, on its feet, not at work in a mine and withi
 ## Skill tree
 
 The player has one tree, `DA_Pangea_SkillTree_Survival`, built from the draft in the design documents: 28 skills, five of them open from the start at the bottom. `UPangeaSkillTreeComponent` differs from ACF in three ways: one learned skill below is enough to learn the next one, every new level gives a skill point, and learned skills work again after loading. A new player has 2 points.
+
+Open it with K, or with the *Skills* tab of the in-game menu (I). A gamepad has no button of its own for it and uses the tab. The K page pauses the game, the menu does not. The tab hides the row with the names of the trees, because there is only one: show it again in `WBP_Pangea_InGameMenu` when class trees are added.
+
+Locked skills stay visible, so players can plan a path. The page tints learned skills gold, shows skills that can be learned next at full brightness and dims the rest. The three colors are `LearnedColor`, `OpenColor` and `LockedColor` in the class defaults of `WBP_Pangea_SkillTrees`; alpha 0 in `LockedColor` makes locked skills invisible.
 
 Each skill gives a gameplay effect, `GE_Pangea_Skill_*`, in `/Game/_Game/Core/Skills/`.
 

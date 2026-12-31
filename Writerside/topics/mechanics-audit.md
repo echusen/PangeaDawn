@@ -20,7 +20,7 @@ The tables below include this work. Everything in this list was played in SC_Dem
 | Creature stats, creature log | Inherited stats on the farm page. Watching an identified creature with the hunter senses shows its name, health, strength and endurance. Crouching and holding the hunter senses (right click) on a creature for 10 seconds identifies it. Looking alone does nothing. It also works with a weapon drawn. |
 | Resource nodes | Stone, branches and fruit in three areas, gathered by holding E for about 4.5 seconds. |
 | Blacksmith | Own character, forge, anvil and axe recipe. |
-| Taming feedback, second experience | The game says why taming cannot start. The Triceratops is tamed with three crouched feedings. |
+| Taming feedback, second experience | The game says why taming cannot start. Since 2026-12-29 a wild Triceratops cannot be tamed; it is raised from a stolen egg. |
 | Experience for non-combat actions | Gathering 5, identifying 40, stealing an egg 60, taming 100. |
 | Resting | The hearth restores health. |
 | Saving | Items, egg, log, level, tamed creature and settlement level survive saving and loading. |
@@ -121,12 +121,12 @@ Found during this work:
 | Loop | State |
 |---|---|
 | Spot, approach, attack, kill, loot | Works with Doros. Placed wild dinosaurs do not fight back. |
-| Spot, sneak, tame | Works. The Triceratops must be approached crouched. |
+| Spot, sneak, tame | Works. Since 2026-12-29 the Triceratops is only raised from an egg. |
 | Spot egg, sneak, take, run | Works. |
 | Kill, experience, level, stats | Experience is granted, also for quests now. Level 2 gives a perk point and more strength. A message names the new level. |
 | Loot, settlement, store, upgrade | Works for two levels. |
 | Find mining site, unlock, upgrade | Prototype, played 2026-12-23. |
-| Select two tamed, breed, incubate, hatch | Works. The farm also accepts untamed creatures. |
+| Select two tamed, breed, incubate, hatch | Works. Since 2026-12-29 only tame, grown creatures can breed. |
 
 ## Tab 3: publisher vertical slice
 
@@ -215,7 +215,7 @@ Since 2026-12-29 the side quests also have Persuasion and Intimidation answers, 
 10. The village prompt says "Upgrade Village 2".
 11. "ACF Sword" still has its sample name and an almost invisible icon. The Pangea weapons have their own icons.
 12. Large creatures use a round capsule that keeps the player away from their flanks. Measured distance from the closest standing spot to the body: up to 135 cm for the Triceratops and 95 cm for the Cerato. Side attacks may miss.
-13. `BP_Pangea_Triceratops4` had no AI controller class. Fixed 2026-12-23.
+13. `BP_Pangea_Triceratops4` had no AI controller class. Fixed 2026-12-23. Removed from the level with `BP_Pangea_Triceratops3` on 2026-12-29.
 14. World state is not reset by New Game, and searched areas and felled trees are not saved. **Fixed 2026-12-23 and played.** A colourful feather left at a felled tree is still not saved.
 15. Loading a save while a tutorial or story voice-over plays crashed the Editor. ACF keeps these dialogues and their timer alive across levels, but not their speakers. The quest module now stops them when a level unloads. **Fixed 2026-12-23 and played:** loading a save and stopping Play during a voice-over both work.
 16. All miners stand and slide in the A-pose, so `Pangea.ACF.Mining.RoleLocomotionAndStationAnimationInPIE` fails correctly. The taming game feature loads `ACF_SimpleTemplate_ABP` before ACF's `AscentEditor` module exists. The graph then loses its `ACF_LookAtTarget` node and outputs the reference pose. ACF's horse and wyvern use the same template. `PangeaEditor` now loads `AscentEditor` first. **Fixed 2026-12-23 and played:** miners walk and work, and the test passes. `RemotePresentationInPIE` failed for another reason (ACF 4.6 skips poses off camera) and passes since the test forces the pose update.
@@ -232,6 +232,7 @@ Since 2026-12-29 the side quests also have Persuasion and Intimidation answers, 
 27. A rider takes no damage while mounted; only the mount does. If something still kills the rider in the saddle, the player does not respawn (seen only with a script). A tamed creature without a rider did not fight back when a Ceratosaurus bit it.
 
 28. Dinosaur feet slid over the ground, because the movement speeds were much higher than the steps in the animations. **Fixed 2026-12-24 and played:** see the speed table below. The Triceratops run still slides a little, because its feet move at different speeds inside the clip.
+29. Saving while an egg was incubating crashed the game, because the egg read a timer on the save thread of ACF. **Fixed 2026-12-29 and played:** the egg, its remaining time and the cooldown of the parents survive saving and loading, and the egg hatches afterwards.
 
 ## Creature speeds
 

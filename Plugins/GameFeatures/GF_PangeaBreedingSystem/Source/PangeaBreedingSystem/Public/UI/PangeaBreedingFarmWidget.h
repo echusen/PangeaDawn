@@ -9,6 +9,8 @@
 class APangeaEggActor;
 class UPangeaBreedableComponent;
 class UPangeaBreedingFarmComponent;
+class UButton;
+class UWidgetSwitcher;
 
 /**
  * Native base of the breeding farm screen: holds the selected parent pair, validates it every tick
@@ -45,10 +47,32 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Breeding|UI")
 	void ClearSelection();
 
+	/** The creatures that can breed here changed: one came, left or grew up. Fill the lists of males and females again. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Breeding|UI")
+	void OnParentsChanged();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	/** Holds the two views of the page: first the creatures, then breeding. */
+	UPROPERTY(BlueprintReadOnly, Category = "Breeding|UI", meta = (BindWidgetOptional))
+	TObjectPtr<UWidgetSwitcher> Views;
+
+	/** Shows who is at the farm and who travels with the player. */
+	UPROPERTY(BlueprintReadOnly, Category = "Breeding|UI", meta = (BindWidgetOptional))
+	TObjectPtr<UButton> CreaturesTab;
+
+	/** Shows the parents and the eggs. */
+	UPROPERTY(BlueprintReadOnly, Category = "Breeding|UI", meta = (BindWidgetOptional))
+	TObjectPtr<UButton> BreedingTab;
+
+	UFUNCTION()
+	void ShowCreatures();
+
+	UFUNCTION()
+	void ShowBreeding();
 
 	/** Callback for when an egg is spawned from the farm */
 	UFUNCTION()
@@ -56,4 +80,16 @@ protected:
 
 	/** Validates that both selected parents are breedable and belong to the same species */
 	bool ValidateParentPair(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female, FString& OutReason) const;
+
+	/** The line above the breed button: what is missing for a pair, or that it is ready. Reason comes from ValidateParentPair. */
+	FText GetHint(bool bValidPair, const FString& Reason) const;
+
+private:
+	void ShowView(int32 Index);
+
+	/** Announces OnParentsChanged when needed, and forgets a selected parent that left. */
+	void WatchParents();
+
+	/** Creatures in the lists of males and females. */
+	TArray<TWeakObjectPtr<UPangeaBreedableComponent>> ShownParents;
 };

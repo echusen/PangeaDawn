@@ -27,6 +27,7 @@ public class GF_PangeaMiningSystemRuntime : ModuleRules
 			{
 				"Core",
 				"CoreUObject",
+				"DeveloperSettings",
 				"Engine",
 				"GameplayTags",
 				"SmartObjectsModule",

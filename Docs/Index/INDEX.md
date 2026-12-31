@@ -47,6 +47,7 @@ Each tag maps to code, assets and docs. Subtags narrow to one folder or one conc
 | `#maps` | `demo`, `menu`, `mining-test` | none | `Content/Maps/`, `Plugins/GameFeatures/GF_PangeaMiningSystem/Content/Mining/Maps/` | none |
 | `#tests` | `core`, `dino`, `base`, `breeding`, `hunting`, `harvesting`, `mining`, `taming` | `**/Private/Tests/` | none | `acf-modernization-baseline.md` |
 | `#vendor` | `acf`, `fullsample`, `protection` | `Plugins/ACFU*/` | `Content/FullSample/` | `acf-modernization-baseline.md` |
+| `#devtools` | `dev-menu`, `cheats`, `debug-views`, `creator-menu`, `new-creature`, `new-from-template`, `placement` | `Source/PangeaEditor/Private/DevMenu/`, `Source/PangeaEditor/*/Creator/` | none | `designer-guide.md` |
 | `#docs` | `systems`, `checkpoints`, `backlog` | `Writerside/` (`pd.tree`, `topics/*.md`) | none | `overview.md`, `mechanics-audit.md` |
 
 ## Quick routes
@@ -61,6 +62,7 @@ Each tag maps to code, assets and docs. Subtags narrow to one folder or one conc
 | What does the Miro board say for node N? | `Saved/Yarin/Quests/miro_export/quest_graph.json`, key on `id` (board codes repeat) |
 | Which map has the demo content? | `Content/Maps/SC_Demo.umap` |
 | Vendor file protection | `Scripts/Protect-PangeaVendor.ps1 -Action Check` (run with `pwsh`) |
+| Package the game, check a package | `Scripts/Package-PangeaGame.ps1`, `Scripts/Test-PangeaPackage.ps1`; rules in root `AGENTS.md` |
 | C++ coding standards, UE5 Python editor guardrails | `.agents/rules/cpp-coding-standards.md`, `.agents/skills/ue5/SKILL.md`; project overrides in root `AGENTS.md` |
 
 ## Keeping this current

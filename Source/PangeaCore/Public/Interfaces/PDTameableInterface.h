@@ -51,6 +51,13 @@ public:
 	}
 
 	virtual bool CanBeTamed() const = 0;
+
+	/** True for a wild creature that no feeding can win over. Only one that hatched on the player's farm becomes tame. */
+	virtual bool IsTooWild() const
+	{
+		return false;
+	}
+
 	virtual void StartTameAttempt(AActor* Instigator) = 0;
 	virtual void HandleLoadedActor() = 0;
 

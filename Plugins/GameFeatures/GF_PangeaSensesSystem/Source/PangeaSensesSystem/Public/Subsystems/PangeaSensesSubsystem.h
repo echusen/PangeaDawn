@@ -144,6 +144,7 @@ private:
 
 	void HandleNoise(const UWorld& NoiseWorld, AActor* Source, const FVector& Location, float Range);
 	void RefreshCharacters();
+	void FindSun();
 	void UpdateWind();
 	void UpdateTrails();
 	void UpdateScent();
@@ -153,6 +154,9 @@ private:
 	float GetScentStrength(const AACFCharacter& Character) const;
 	FVector GetPuffLocation(const FScentPuff& Puff) const;
 	float GetSunlight(const AActor& Target) const;
+
+	/** Draws the reach of every sense near the camera, the scent of the player and the wind. For Pangea.Senses.Ranges and Pangea.Senses.Look. */
+	void DrawRanges() const;
 
 	TArray<TWeakObjectPtr<AACFCharacter>> Characters;
 	TArray<TWeakObjectPtr<UPangeaSensesComponent>> Creatures;

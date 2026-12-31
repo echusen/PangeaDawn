@@ -1,5 +1,8 @@
 #include "Logic/PangeaSenseMath.h"
 
+#include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
+
 #include "Settings/PangeaSensesSettings.h"
 #include "Settings/PangeaStealthSettings.h"
 
@@ -26,7 +29,77 @@ namespace PangeaSenseMath
 		// A head above a wall is enough to be seen, only slower.
 		const float ShareRate = FMath::Lerp(Settings->PartlyHiddenRate, 1.0f, Input.VisibleShare);
 
-		return NoticeRate * AngleRate * ShareRate * Input.Light;
+		const float Expectation = Input.bExpected ? Settings->ExpectedNoticeBonus : 1.0f;
+
+		return NoticeRate * AngleRate * ShareRate * Input.Light * Settings->CreatureNoticeSpeed * Expectation;
+	}
+
+	int32 FindHeadBone(const FReferenceSkeleton& Skeleton)
+	{
+		// Bones are sorted from the root outwards, so a bone on the head never comes first.
+		return Skeleton.GetRawRefBoneInfo().IndexOfByPredicate([](const FMeshBoneInfo& Bone) { return Bone.Name.ToString().Contains(TEXT("head")); });
+	}
+
+	TArray<int32> FindNeck(const FReferenceSkeleton& Skeleton)
+	{
+		TArray<int32> Neck;
+		int32 Bone = FindHeadBone(Skeleton);
+		while (Bone != INDEX_NONE && (Neck.IsEmpty() || Skeleton.GetBoneName(Bone).ToString().Contains(TEXT("neck"))))
+		{
+			Neck.Insert(Bone, 0);
+			Bone = Skeleton.GetParentIndex(Bone);
+		}
+
+		return Neck;
+	}
+
+	FVector GetHeadForward(const USkeletalMesh& Mesh, const int32 HeadBone, const FQuat& BodyFromMesh)
+	{
+		const FVector BodyForward = BodyFromMesh.UnrotateVector(FVector::ForwardVector);
+		return FTransform(Mesh.GetComposedRefPoseMatrix(HeadBone)).GetRotation().UnrotateVector(BodyForward);
+	}
+
+	bool GetLook(const FVector& ToTarget, const float Closest, FRotator& OutLook)
+	{
+		const double FarthestBack = 130.0;
+		const FRotator Direction = ToTarget.Rotation();
+		if (ToTarget.SizeSquared2D() < FMath::Square(Closest) || FMath::Abs(Direction.Yaw) > FarthestBack)
+		{
+			return false;
+		}
+
+		const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+		OutLook.Yaw = FMath::Clamp(Direction.Yaw, -Settings->MaxHeadTurn, Settings->MaxHeadTurn);
+		OutLook.Pitch = FMath::Clamp(Direction.Pitch, -Settings->MaxHeadTilt, Settings->MaxHeadTilt);
+		OutLook.Roll = 0.0;
+		return true;
+	}
+
+	FQuat GetNeckStep(const FVector& Facing, const FRotator& Look, const float Weight, const int32 Bones)
+	{
+		// The nearer a head hangs to straight down, the less it says about left and right.
+		const double SureLevelShare = 0.3;
+		FRotator From = Facing.Rotation();
+		From.Yaw *= FMath::Min(1.0, Facing.Size2D() / SureLevelShare);
+
+		// An idle animation may already look the other way; a neck does not bend farther than this from any pose.
+		const double MaxBend = UE_DOUBLE_HALF_PI;
+		FQuat Total = Look.Quaternion() * From.Quaternion().Inverse();
+		Total.EnforceShortestArcWith(FQuat::Identity);
+		const double Share = Weight * MaxBend / FMath::Max(MaxBend, Total.GetAngle());
+		return FQuat::Slerp(FQuat::Identity, Total, Share / Bones);
+	}
+
+	float GetVibrationRange(const float SpeciesRange, const float BodyRadius)
+	{
+		const float PersonRadius = 34.0f;
+		const float HeaviestShare = 4.0f;
+		return SpeciesRange * FMath::Clamp(BodyRadius / PersonRadius, 1.0f, HeaviestShare);
+	}
+
+	bool IsWorthAGlance(const float GlancedFrom, const float Distance)
+	{
+		return GlancedFrom <= 0.0f || Distance < 0.5f * GlancedFrom;
 	}
 
 	float GetUneaseRate(const float Distance, const float TimidDistance, const float Nerve)
@@ -224,11 +297,45 @@ bool FPangeaBelief::HasContact() const
 	return false;
 }
 
+bool FPangeaBelief::IsExpected(const float SuspectAt) const
+{
+	if (State == EPangeaBeliefState::Lost)
+	{
+		return true;
+	}
+
+	for (int32 Index = 0; Index < SenseCount; ++Index)
+	{
+		if (static_cast<EPangeaSense>(Index) != EPangeaSense::Sight && SenseConfidence[Index] >= SuspectAt)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool FPangeaBelief::IsOnlySmelled() const
 {
 	// Detected as well: a faint sound on top of the scent does not tell the creature who is there.
 	const bool bUnsure = State == EPangeaBeliefState::Suspected || State == EPangeaBeliefState::Detected;
-	return bUnsure && StrongestSense == EPangeaSense::Smell && Target.IsValid();
+	return bUnsure && StrongestSense == EPangeaSense::Smell && !IsActive(EPangeaSense::Sight) && Target.IsValid();
+}
+
+float FPangeaBelief::GetHeardUnseen() const
+{
+	if (IsActive(EPangeaSense::Sight))
+	{
+		return 0.0f;
+	}
+
+	float Heard = 0.0f;
+	for (const EPangeaSense Sense : { EPangeaSense::Hearing, EPangeaSense::Vibration })
+	{
+		Heard = FMath::Max(Heard, IsActive(Sense) ? SenseConfidence[static_cast<int32>(Sense)] : 0.0f);
+	}
+
+	return Heard;
 }
 
 bool FPangeaBelief::IsEmpty() const

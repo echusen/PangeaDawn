@@ -26,6 +26,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> RecipientText;
 
+	/** Button plates of the UI theme for the other orders and for the one the player points at. */
+	UPROPERTY(Transient)
+	FSlateBrush IdleBrush;
+
+	UPROPERTY(Transient)
+	FSlateBrush PointedBrush;
+
 	/** Runs from 0 (closed) to 1 (open), so the wheel grows instead of popping up. */
 	float Openness = 0.0f;
 };

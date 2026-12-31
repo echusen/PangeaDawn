@@ -6,6 +6,7 @@
 
 class UACFItem;
 class UButton;
+class UImage;
 class UMiningSettlementStockpileWidget;
 class UTextBlock;
 
@@ -21,7 +22,7 @@ class MININGSYSTEMUI_API UMiningSettlementStockpileRowWidget : public UUserWidge
 public:
 	/** Stores the stack this row transfers and the direction of the transfer, and sets the button label. */
 	void InitializeRow(
-		UMiningSettlementStockpileWidget* InOwnerWidget, TSubclassOf<UACFItem> InItemClass, int32 InCount, bool bInFromPlayerInventory, const FString& InLabel);
+		UMiningSettlementStockpileWidget* InOwnerWidget, TSubclassOf<UACFItem> InItemClass, int32 InCount, bool bInFromPlayerInventory, const FText& InLabel);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -45,10 +46,13 @@ private:
 	bool bFromPlayerInventory = false;
 
 	UPROPERTY(Transient)
-	FString LabelText;
+	FText LabelText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> TransferButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> ItemIcon;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> TransferButtonText;

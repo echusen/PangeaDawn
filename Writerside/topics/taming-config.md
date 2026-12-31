@@ -8,11 +8,13 @@ Read from the assets on 2026-12-28.
 
 | Species | Role | Cost | Feedings | Hits | Mistakes | Zone | Marker speed | Time | Flees on failure |
 |---|---|---|---|---|---|---|---|---|---|
-| Triceratops | Mount | 1 fruit each feeding | 3 | 3 | 2 | 0.24 | 0.9 | 10 s | No |
+| Triceratops | Mount | Only raised from an egg | - | - | - | - | - | - | - |
 | Taco | Companion | 1 fruit each feeding | 2 | 2 | 3 | 0.32 | 0.7 | 10 s | No |
 | Meddylos | Companion | 1 fruit | 1 | 6 | 2 | struggle | struggle | 1.4 s for each pull | Yes, always |
 | Korro | Companion | 1 fruit each feeding | 2 | 3 | 2 | 0.30 | 0.7 | 10 s | No |
 | Doro | Companion | 1 fruit each feeding | 2 | 3 | 2 | 0.30 | 0.7 | 10 s | No |
+
+**A wild Triceratops cannot be tamed.** The prompt says "Too wild to tame", and trying it tells the player to steal an egg and raise it on the [farm](breeding-system.md). A Triceratops that hatched there is tame when it is grown. Its definition still holds the numbers of the old feeding rounds (3 feedings, 3 hits, zone 0.24); they work again when `bOnlyRaised` is turned off.
 
 The Ceratosaurus cannot be tamed. Neither can the Doros of a quest raid: they use the definition `CD_Pangea_DoroRaider`, which has no taming fragment. Wild Doros use `CD_Pangea_Doro`.
 
@@ -22,6 +24,7 @@ The Ceratosaurus cannot be tamed. Neither can the Doros of a quest raid: they us
 |---|---|---|
 | `bCanBeMount`, `bCanBeCompanion` | on | Allowed roles |
 | `TamedMountAIController`, `TamedCompanionAIController` | none | AI controller for each role |
+| `bOnlyRaised` | off | On: wild ones cannot be tamed, only raised from an egg. On for the Triceratops |
 | `RequiredTamingItem`, `RequiredItemCount` | none, 1 | Item consumed for each success |
 | `StatRequirements` | empty | Minimum attribute values of the tamer |
 | `FeedingsToTame` | 0 | Successful feedings needed; 0 means one round is enough |
