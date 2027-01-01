@@ -19,6 +19,8 @@ public class PangeaCore : ModuleRules
                 "GameplayAbilities",
                 "DeveloperSettings",
                 "AscentSkillTree",
+                "AscentUINavigationSystem",
+                "CommonUI",
             }
         );
 
@@ -28,9 +30,9 @@ public class PangeaCore : ModuleRules
                 "ActionsSystem",
                 "AdvancedRPGSystem",
                 "AGSGraphRuntime",
-                "AscentUINavigationSystem",
                 "AscentUITools",
                 "CharacterController",
+                "InputCore",
                 "NetCore",
                 "Slate",
                 "SlateCore"

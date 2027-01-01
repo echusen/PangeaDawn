@@ -27,6 +27,7 @@ public class MiningSystemUI : ModuleRules
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
+                "InputCore",
                 "Slate",
                 "SlateCore",
                 "AscentUINavigationSystem",

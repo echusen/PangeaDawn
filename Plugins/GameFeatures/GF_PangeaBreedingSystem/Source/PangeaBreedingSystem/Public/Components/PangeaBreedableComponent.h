@@ -14,7 +14,7 @@ class APangeaEggActor;
 class UAbilitySystemComponent;
 class UACFCharacterDataAsset;
 class UACFGASStatisticsComponent;
-class UPangeaBreedingFarmComponent;
+class UPangeaBreedingStableComponent;
 class UPangeaBreedingFragment;
 class UPangeaCreatureDefinition;
 class UPangeaGrowthFragment;
@@ -169,13 +169,13 @@ public:
 	UFUNCTION(BlueprintCallable)
 	FParentSnapshot BuildParentSnapshot() const;
 
-	/** The stats this creature passes on, as text for the farm screen, for example "Health 450   Strength 10". Empty without inheritance rules. */
+	/** The stats this creature passes on, as text for the stable screen, for example "Health 450   Strength 10". Empty without inheritance rules. */
 	UFUNCTION(BlueprintPure, Category = "Breeding|Stats")
 	FText GetInheritableStatsText() const;
 
-	/** Server only. Breeds this creature with OtherParent in Farm. Returns the spawned egg, or null when breeding is not possible. */
+	/** Server only. Breeds this creature with OtherParent in Stable. Returns the spawned egg, or null when breeding is not possible. */
 	UFUNCTION(BlueprintCallable)
-	APangeaEggActor* BreedWith(UPangeaBreedableComponent* OtherParent, UPangeaBreedingFarmComponent* Farm);
+	APangeaEggActor* BreedWith(UPangeaBreedableComponent* OtherParent, UPangeaBreedingStableComponent* Stable);
 
 	/** Reads the species' inheritable color parameters from the owner's skeletal mesh material. */
 	UFUNCTION(BlueprintCallable)

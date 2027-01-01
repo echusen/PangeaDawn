@@ -10,7 +10,7 @@ Targets: `Source/Pangea_Dawn.Target.cs` (Game), `Source/Pangea_DawnEditor.Target
 
 | Module | Location | Type | Project dependencies | ACF and engine dependencies of note |
 |---|---|---|---|---|
-| `PangeaCore` | `Source/PangeaCore/` | Runtime | none | GameplayTags, UMG, AscentGASRuntime, AscentUINavigationSystem |
+| `PangeaCore` | `Source/PangeaCore/` | Runtime | none | GameplayTags, UMG, CommonUI, AscentGASRuntime, AscentUINavigationSystem |
 | `PangeaDinosaurAI` | `Source/PangeaDinosaurAI/` | Runtime | PangeaCore | AscentCombatFramework, AscentSaveSystem, AscentCoreInterfaces, AdvancedRPGSystem, AscentGASRuntime, MountSystem, CharacterController, CollisionsManager, InventorySystem, ModularGameplay, AIFramework, ActionsSystem, AscentTargetingSystem, UMG |
 | `Pangea_Dawn` | `Source/Pangea_Dawn/` | Runtime (primary) | GF_PangeaMiningSystemRuntime (dynamic) | AscentCombatFramework, ActionsSystem, CraftingSystem, AscentQuestSystem, AscentDialogueSystem, AGSGraphRuntime, AIFramework, CommonUI, StateTree, AdvancedRPGSystem, AscentGASRuntime, InventorySystem, MountSystem |
 | `PangeaBaseUpgradeSystem` | `Plugins/GameFeatures/GF_PangeaBaseSystem/Source/` | Runtime | none | InventorySystem, AscentQuestSystem, AscentMapsSystem, AscentSaveSystem, AdvancedRPGSystem, AscentUINavigationSystem, CommonUI |
@@ -42,7 +42,7 @@ Blueprint entry points (GameMode, PlayerController, HUD) are in `content.md` sec
 
 ## 3. `#core`: `Source/PangeaCore/Public/`
 
-- `Definitions/PangeaCreatureDefinition.h:11` `UPangeaCreatureDefinition` : UPrimaryDataAsset. Creature definition; holds fragments and the `Icon` shown on the farm page.
+- `Definitions/PangeaCreatureDefinition.h:11` `UPangeaCreatureDefinition` : UPrimaryDataAsset. Creature definition; holds fragments and the `Icon` shown on the stable page.
 - `Definitions/PangeaDefinitionFragment.h:9` `UPangeaDefinitionFragment` : UObject. Abstract base for every system fragment.
 - `Interfaces/PDBreedableInterface.h:8` `UPDBreedableInterface`
 - `Interfaces/PDCreatureIdentityInterface.h:7` `UPDCreatureIdentityInterface`
@@ -58,6 +58,7 @@ Blueprint entry points (GameMode, PlayerController, HUD) are in `content.md` sec
 - `Settings/PangeaProgressionSettings.h:10` `UPangeaProgressionSettings`, `Settings/PangeaStealthSettings.h:10` `UPangeaStealthSettings` : UDeveloperSettings. Project Settings > Pangea. The same kind of page: `UPangeaCompanionSettings` (PangeaDinosaurAI), `UPangeaTamingSettings`, `UPangeaHuntingSettings`, `UPangeaBreedingSettings`, `UPangeaSensesSettings`, `UPangeaMiningSettings` (`Public/Settings/` of each module).
 - `Attributes/PangeaAttributeSet.h:15` `UPangeaAttributeSet` : UACFBaseAttributeSet. Player attributes `Persuasion`, `Taming`, `LargeTaming`, `Looting`, `Tracking`, `Stealth`, `Intimidation`, `Husbandry`, `Running`; rules in `Writerside/topics/stat-modifiers.md`. Test: `Private/Tests/PangeaBonusTests.cpp`.
 - `Types/PangeaChargeDamageType.h` `UPangeaChargeDamageType` : UDamageType. Marks the impact of a charging creature; only this smashes a boulder.
+- `UI/PangeaNavPageWidget.h` `UPangeaNavPageWidget` : UANSNavPageWidget, abstract. Parent for menu pages without an ACF navigation bar: focus starts in the content, arrow keys and Tab move freely, Backspace, Escape or the gamepad right face button closes the page. Test: `Pangea.ACF.UI.PageKeysInPIE` in `MiningSystemUI/Private/Tests/PangeaUINavigationTests.cpp`.
 - `UI/PangeaNotificationListWidget.h` `UPangeaNotificationListWidget` : UUserWidget. HUD notifications as cards that wrap, stack and stay long enough to be read. Test: `Private/Tests/PangeaNotificationTests.cpp`.
 
 Fragment subclasses in other modules: `UPangeaBreedingFragment`, `UPangeaGrowthFragment`, `UPangeaHuntingFragment`, `UPangeaCreatureLogFragment`, `UPangeaMiningFragment`, `UPangeaTamingFragment`, `UPangeaSensesFragment`, `UPangeaMovementFragment`. The ACF part of a creature (team, stats, abilities, mesh) is in the definition itself, which is a `UACFCharacterDataAsset`.
@@ -66,10 +67,10 @@ Fragment subclasses in other modules: `UPangeaBreedingFragment`, `UPangeaGrowthF
 
 ## 4. `#dino`: `Source/PangeaDinosaurAI/Public/`
 
-- `Characters/PDDinosaurBase.h:21` `APDDinosaurBase` : AACFCharacter. Base for every dinosaur. `Provoke` makes a wild creature fight an offender on `ProvokedTeam`; it calms down 8 s after it loses the target. Keeps the companion order (saved) and the workplace of a tamed creature. `IsSheltered`: safe in the closed yard of the farm.
+- `Characters/PDDinosaurBase.h:21` `APDDinosaurBase` : AACFCharacter. Base for every dinosaur. `Provoke` makes a wild creature fight an offender on `ProvokedTeam`; it calms down 8 s after it loses the target. Keeps the companion order (saved) and the workplace of a tamed creature. `IsSheltered`: safe in the closed yard of the stable.
 - `Definitions/PangeaMovementFragment.h` `UPangeaMovementFragment` : UPangeaDefinitionFragment. Speeds, turn rate, acceleration and braking of a species; applied when ACF initializes the creature.
 - `Commands/PangeaCompanionOrder.h` `EPangeaCompanionOrder` (Follow, GoThere, Stay, Attack); `Commands/PangeaCompanionCommands.h` `UPangeaCompanionCommand` : UACFBaseCommand and its four children, which carry out the orders through ACF's command manager.
-- `Components/PangeaCompanionCommandComponent.h` `UPangeaCompanionCommandComponent` : UActorComponent. On the player controller: list of companions, command wheel, orders, companions joining the player's fights and catching up. `PangeaCompanionCommandComponent.Farm.cpp`: who lives at the farm, places, farm level and upgrade (`FPangeaFarmLevel` in `Settings/PangeaCompanionSettings.h`).
+- `Components/PangeaCompanionCommandComponent.h` `UPangeaCompanionCommandComponent` : UActorComponent. On the player controller: list of companions, command wheel, orders, companions joining the player's fights and catching up. `PangeaCompanionCommandComponent.Stable.cpp`: who lives at the stable, places, stable level and upgrade (`FPangeaStableLevel` in `Settings/PangeaCompanionSettings.h`).
 - `UI/PangeaCompanionListWidget.h` `UPangeaCompanionListWidget`, `UI/PangeaCommandWheelWidget.h` `UPangeaCommandWheelWidget` : UUserWidget. HUD parts of that component.
 - `Abilities/PangeaChargeAbility.h` `UPangeaChargeAbility` : UACFActionAbility. Charge of a ridden creature: knocks enemies aside, smashes boulders, stops at walls.
 - `Actors/PangeaDangerZone.h` `APangeaDangerZone` : AActor. Box that damages the player after a grace time, except on a mount of `SafeMounts`.
@@ -153,19 +154,19 @@ Tests: `Source/Pangea_Dawn/Private/Tests/` (3 files).
 
 ## 7. `#breeding`: `Plugins/GameFeatures/GF_PangeaBreedingSystem/Source/PangeaBreedingSystem/Public/` (22 types)
 
-- `Actors/PangeaBreedingFarmActor.h:12` `APangeaBreedingFarmActor` : AActor. Fenced farm; fence, gate, nest and zone follow `FarmSize` (`RebuildFence`). The gate opens for the player and tamed creatures only (`UpdateGate`)
+- `Actors/PangeaBreedingStableActor.h:12` `APangeaBreedingStableActor` : AActor. Fenced stable; fence, gate, nest and zone follow `StableSize` (`RebuildFence`). The gate opens for the player and tamed creatures only (`UpdateGate`)
 - `Actors/PangeaWildNest.h:27` `APangeaWildNest` : AActor, IACFInteractableInterface, IALSSavableInterface. Gives one egg item and provokes the parents nearby. Saves whether the egg is there; the respawn wait starts over after loading.
-- `Items/PangeaEggItem.h:21` `UPangeaEggItem` : UACFItem. A carried egg; `UPangeaBreedingFarmComponent::IncubateCarriedEggs` turns it into an incubating egg.
+- `Items/PangeaEggItem.h:21` `UPangeaEggItem` : UACFItem. A carried egg; `UPangeaBreedingStableComponent::IncubateCarriedEggs` turns it into an incubating egg.
 - `Actors/PangeaEggActor.h`: `EPangeaEggState` :13, `APangeaEggActor` :26 : AACFWorldItem
 - `Components/PangeaBreedableComponent.h:25` `UPangeaBreedableComponent` : UActorComponent, IPDBreedableInterface
-- `Components/PangeaBreedingFarmComponent.h:19` `UPangeaBreedingFarmComponent` : UActorComponent, IPangeaFarmInterface
+- `Components/PangeaBreedingStableComponent.h:19` `UPangeaBreedingStableComponent` : UActorComponent, IPangeaStableInterface
 - `Definitions/PangeaBreedingFragment.h`: `EPangeaInheritedStatType` :16, `FPangeaInheritedStatRule` :24, `FPangeaInheritedStatValue` :54, `FPangeaInheritedStatProfile` :69, `FMaterialColorGeneticGroup` :83, `FMaterialScalarGeneticGroup` :95, `UPangeaBreedingFragment` :107
 - `Definitions/PangeaGrowthFragment.h` `UPangeaGrowthFragment` : UPangeaDefinitionFragment. Marks a hatchling: what it grows into, how long it takes, share of the inherited stats at birth. The growing itself is in `UPangeaBreedableComponent`.
 - `Helpers/PangeaBreedingLibrary.h:16` `UPangeaBreedingLibrary` : UBlueprintFunctionLibrary
-- `Interfaces/PangeaFarmInterface.h:10` `UPangeaFarmInterface`
+- `Interfaces/PangeaStableInterface.h:10` `UPangeaStableInterface`
 - `Objects/PangeaGeneticStrategy.h:13` `UPangeaGeneticStrategy` : UObject
-- `UI/PangeaBreedingFarmWidget.h:17` `UPangeaBreedingFarmWidget` : UUserWidget. Farm page with the tabs Creatures and Breeding
-- `UI/PangeaFarmRosterWidget.h` `UPangeaFarmRosterWidget`, `UPangeaFarmRosterEntryWidget` : UUserWidget. Creatures tab: companions and farm creatures, a button to move each one, farm upgrade
+- `UI/PangeaBreedingStableWidget.h:17` `UPangeaBreedingStableWidget` : UUserWidget. Stable page with the tabs Creatures and Breeding
+- `UI/PangeaStableRosterWidget.h` `UPangeaStableRosterWidget`, `UPangeaStableRosterEntryWidget` : UUserWidget. Creatures tab: companions and creatures of the stable, a button to move each one, stable upgrade
 - Tests: `Private/Tests/` (compatibility, persistence, hatching)
 
 ## 8. `#taming`: `Plugins/GameFeatures/GF_PangeaTamingSystem/Source/PangeaTamingSystem/Public/` (7 types)

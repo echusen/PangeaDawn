@@ -263,19 +263,19 @@ FVector APDDinosaurBase::GetOrderDestination() const
 		return WorkplaceSpot;
 	}
 
-	return bAtFarm ? FarmSpot : OrderedPlace;
+	return bAtStable ? StableSpot : OrderedPlace;
 }
 
-void APDDinosaurBase::SetAtFarm(const bool bNewAtFarm, const FVector& Spot)
+void APDDinosaurBase::SetAtStable(const bool bNewAtStable, const FVector& Spot)
 {
 	if (!HasAuthority() || !IsTamed())
 	{
 		return;
 	}
 
-	bAtFarm = bNewAtFarm;
-	FarmSpot = Spot;
-	if (!bAtFarm)
+	bAtStable = bNewAtStable;
+	StableSpot = Spot;
+	if (!bAtStable)
 	{
 		CompanionOrder = EPangeaCompanionOrder::Follow;
 	}
@@ -583,10 +583,10 @@ void APDDinosaurBase::OnInteractedByPawn_Implementation(APawn* Pawn, const FStri
 		}
 		else
 		{
-			// Riding a creature of the farm takes it along, so it needs a free place among the companions.
+			// Riding a creature of the stable takes it along, so it needs a free place among the companions.
 			UPangeaCompanionCommandComponent* const Companions = UPangeaCompanionCommandComponent::FindCommander(this);
 			FText Reason;
-			if (IsAtFarm() && Companions != nullptr && !Companions->TakeAlong(this, Reason))
+			if (IsAtStable() && Companions != nullptr && !Companions->TakeAlong(this, Reason))
 			{
 				UPangeaProgressionLibrary::ShowNotification(Pawn, Reason);
 				return;

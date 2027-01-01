@@ -94,11 +94,11 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 |---|---|
 | Stats and Skills | Skill points per level, start values, and what one point does: taming, loot, tracking, stealth, intimidation, running, husbandry |
 | Stealth and Noise | Speeds that count as walking or running, how well a crouching or lying player hides, how far steps, chopping, smashing and fights are heard |
-| Companions | Reach of orders, catching up, going down and reviving, affection, farm levels: places and costs |
+| Companions | Reach of orders, catching up, going down and reviving, affection, stable levels: places and costs |
 | Creature Senses | Sight, head turning, hearing, scent, wind, darkness, fear. What one species can sense is in its definition |
 | Taming | How a round gets harder with every hit |
 | Tracking | Highest skill, when scents become visible, how tracks fade, bait |
-| Breeding | How strongly young take after a parent, how much they vary, how often a creature at the farm walks to another spot |
+| Breeding | How strongly young take after a parent, how much they vary, how often a creature at the stable walks to another spot |
 | Mining | How a convoy walks: distances, turning circle, places of the escorts, pace. How close the player must be to a mine and its chest. All texts of the mines |
 
 ## I want to ...
@@ -121,10 +121,10 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 | Change how far and how fast creatures turn their heads to the player | Creature Senses: Max Head Turn, Max Head Tilt, Head Turn Seconds |
 | Change how long a calm creature looks up | `GlanceSeconds` in the Senses fragment of its definition |
 | Make a boulder easier to break or its pieces fly further | `BP_Pangea_*Boulder` > Pangea > Boulder |
-| Change the size of the farm, or move its gate | Select the farm in the level and use the scale tool, or Farm > *Farm Size*, *Gate Position*. See [Breeding](breeding-system.md#the-farm-in-the-level) |
-| Change how many creatures travel along or fit at the farm, or what an upgrade costs | Companions > *Farm Levels* |
-| Make creatures of the farm more or less watchful while they are outside the yard | Companions > *Farm Guard Distance* |
-| Make the gate of the farm open earlier or swing slower | Select the farm > *Gate Open Distance*, *Gate Swing Seconds* |
+| Change the size of the stable, or move its gate | Select the stable in the level and use the scale tool, or Stable > *Stable Size*, *Gate Position*. See [Breeding](breeding-system.md#the-stable-in-the-level) |
+| Change how many creatures travel along or fit at the stable, or what an upgrade costs | Companions > *Stable Levels* |
+| Make creatures of the stable more or less watchful while they are outside the yard | Companions > *Stable Guard Distance* |
+| Make the gate of the stable open earlier or swing slower | Select the stable > *Gate Open Distance*, *Gate Swing Seconds* |
 | Let players ride a species | See [Mounts](dinosaur-ai.md#mounts-and-charge) |
 | Make a species tameable only from an egg | Creature definition > taming fragment > *Only Raised* |
 | Change how long an egg takes, or the wait after breeding | Creature definition > breeding fragment |

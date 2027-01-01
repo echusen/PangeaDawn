@@ -23,33 +23,33 @@ Rank 0 and the game contradict each other. Decided on 2026-12-29: Korro can be r
 The publisher sheet and the story board are newer than Rank 0 in places. The publisher asks for a creature that opens a dangerous region and for one that helps in the mine. The board has the Meddylos taming. In the game the Triceratops does the first and is the best at the second. Following Rank 0 therefore also means giving those jobs to Korro, or dropping them.
 
 Rank 0 also contradicts itself: it asks for a breeding area ("only demo") but allows no farm animals, and only Triceratops has breeding data.
-The reviewed GDD does not settle this: it names the Triceratops as an example of a companion that is also a mount, and refers to Rank 0 for the demo. The proposal under [Farm and breeding area](#farm-and-breeding-area) satisfies most of both.
+The reviewed GDD does not settle this: it names the Triceratops as an example of a companion that is also a mount, and refers to Rank 0 for the demo. The proposal under [Stable and breeding area](#stable-and-breeding-area) satisfies most of both.
 
-## Farm and breeding area
+## Stable and breeding area
 
 Checked on 2026-12-29 against the reviewed GDD (chapters 10.7, 13, 14, 15 and 18), Rank 0 and SC_Demo.
 
-**Works and was played:** steal an egg, the parents attack, a Ceratosaurus raids the nest, carry the egg to the farm, incubate, hatch, grow up into a tame adult, breed a pair with inherited stats and colors, send creatures to the farm and take them along, upgrade the farm, saving.
+**Works and was played:** steal an egg, the parents attack, a Ceratosaurus raids the nest, carry the egg to the stable, incubate, hatch, grow up into a tame adult, breed a pair with inherited stats and colors, send creatures to the stable and take them along, upgrade the stable, saving.
 
 **Missing or different:**
 
 | Item | Documents | Game today |
 |---|---|---|
 | The place | A breeding area in the camp | **Done 2026-12-29:** a fenced yard with a gate, a sign, a nest and a stand to use it |
-| How the player gets there | Upgradable, like the other buildings | Open from the first minute. **Changed 2026-12-29:** three farm levels, paid with wood and stone. Not part of the settlement levels |
+| How the player gets there | Upgradable, like the other buildings | Open from the first minute. **Changed 2026-12-29:** three stable levels, paid with wood and stone. Not part of the settlement levels |
 | Who may breed | Tamed creatures with enough level and affection | Tame, grown creatures. Level and affection do not count. **Changed 2026-12-29** |
-| Number of creatures | One male and one female (Rank 0) | **Changed 2026-12-29:** 4, 6 or 8 at the farm and 3, 4 or 5 with the player, by farm level |
-| A reason to steal an egg | One of the three ways of taming | It is the only way to a Triceratops, since 2026-12-29. No quest mentions the nest or the farm |
+| Number of creatures | One male and one female (Rank 0) | **Changed 2026-12-29:** 4, 6 or 8 at the stable and 3, 4 or 5 with the player, by stable level |
+| A reason to steal an egg | One of the three ways of taming | It is the only way to a Triceratops, since 2026-12-29. No quest mentions the nest or the stable |
 | Times | Depend on the species | Egg 60 seconds, cooldown 120 seconds. Growing up takes 10 minutes; a skilled player shortens it, but caring for the hatchling does not |
 | Species | Several | Triceratops only |
-| Stable | Creature slots, revival for a price | The farm does the job of the slots since 2026-12-29. Resting at the camp revives for free |
+| Stable | Creature slots, revival for a price | Gives the slots since 2026-12-29. Resting at the camp revives for free |
 | Nesting grounds | Separate areas | One open nest. The chapter in the GDD stops in the middle of a sentence |
 
 **Decided on 2026-12-29: the egg is how the player gets the mount.** Steps 1 and 2 are built. Steps 3 and 4 and the feeding in step 5 are still proposals.
 
 1. A wild Triceratops can no longer be tamed. One that hatched from an egg is tame and can be ridden. The GDD says that most creatures only accept people when they are raised from a very early age.
 2. Build the place: fence, gate, nest and feeding spot. Remove the two free Triceratops.
-3. The settlement unlocks it as a facility with a cost. The farm has its own paid levels now; the settlement does not know them.
+3. The settlement unlocks it as a facility with a cost. The stable has its own paid levels now; the settlement does not know them.
 4. A short side quest: find the nest, steal the egg, bring it home, see it hatch, ride the adult.
 5. Only tamed creatures can breed. Set real times. Feeding a hatchling makes it grow faster.
 

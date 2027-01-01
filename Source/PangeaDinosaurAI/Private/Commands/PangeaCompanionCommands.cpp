@@ -70,7 +70,7 @@ bool UPangeaGoThereCommand::Apply(AACFAIController& Controller, const UPangeaCom
 
 	// Entering the state sets its own pace, so the pace for the way comes after it.
 	const double StrollDistance = 1500.0;
-	const bool bStroll = Creature->IsAtFarm() && FVector::Dist2D(Creature->GetActorLocation(), Creature->GetOrderDestination()) < StrollDistance;
+	const bool bStroll = Creature->IsAtStable() && FVector::Dist2D(Creature->GetActorLocation(), Creature->GetOrderDestination()) < StrollDistance;
 	Creature->GetACFCharacterMovementComponent()->SetLocomotionState(bStroll ? ELocomotionState::EWalk : ELocomotionState::EJog);
 	const float AcceptanceRadius = 120.0f;
 	return Controller.MoveToLocation(Creature->GetOrderDestination(), AcceptanceRadius) != EPathFollowingRequestResult::Failed;

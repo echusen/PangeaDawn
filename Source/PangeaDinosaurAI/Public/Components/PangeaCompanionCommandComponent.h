@@ -21,7 +21,7 @@ struct FACFDamageEvent;
 
 /**
  * The player's side of companion control: it keeps the list of tamed creatures, runs the command wheel, carries out
- * orders through ACF's AI commands and decides how many creatures travel with the player or live at the farm. Put it on the player controller, so it keeps working while riding.
+ * orders through ACF's AI commands and decides how many creatures travel with the player or live at the stable. Put it on the player controller, so it keeps working while riding.
  * Its distances and rules are in the Project Settings under Pangea > Companions.
  */
 UCLASS(ClassGroup = (Pangea), Blueprintable, meta = (BlueprintSpawnableComponent))
@@ -70,7 +70,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions", meta = (WorldContext = "WorldContext"))
 	static UPangeaCompanionCommandComponent* FindCommander(const UObject* WorldContext);
 
-	/** Living tamed creatures that travel with the player, in the order they were first seen. Without those at the farm. */
+	/** Living tamed creatures that travel with the player, in the order they were first seen. Without those at the stable. */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	TArray<APDDinosaurBase*> GetCompanions() const;
 
@@ -90,41 +90,41 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
 	bool IsHelping(const APDDinosaurBase* Creature) const;
 
-	/** Every tamed creature at the farm, or every one with the player. Also those that are down, because they keep their place. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
-	TArray<APDDinosaurBase*> GetHerd(bool bAtFarm) const;
+	/** Every tamed creature at the stable, or every one with the player. Also those that are down, because they keep their place. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
+	TArray<APDDinosaurBase*> GetHerd(bool bAtStable) const;
 
-	/** Level of the player's farm, from 1. It decides how many creatures fit at the farm and how many travel with the player. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
-	int32 GetFarmLevel() const;
+	/** Level of the player's stable, from 1. It decides how many creatures fit at the stable and how many travel with the player. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
+	int32 GetStableLevel() const;
 
-	/** Limits of the current farm level. The levels are in the Project Settings under Pangea > Companions. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
-	FPangeaFarmLevel GetFarmLevelRules() const;
+	/** Limits of the current stable level. The levels are in the Project Settings under Pangea > Companions. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
+	FPangeaStableLevel GetStableLevelRules() const;
 
-	/** False when as many creatures travel with the player as the farm level allows. Then the player can tame no other one. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	/** False when as many creatures travel with the player as the stable level allows. Then the player can tame no other one. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
 	bool HasFreeCompanionSlot() const;
 
 	/** Checks whether TakeAlong would work. OutReason says why not. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
 	bool CanTakeAlong(const APDDinosaurBase* Creature, FText& OutReason) const;
 
-	/** Takes Creature from the farm to the companions; it comes to the player and follows. Returns false with a reason when it cannot. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Farm")
+	/** Takes Creature from the stable to the companions; it comes to the player and follows. Returns false with a reason when it cannot. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Stable")
 	bool TakeAlong(APDDinosaurBase* Creature, FText& OutReason);
 
-	/** True when there is a next farm level and the player carries what it costs. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
-	bool CanUpgradeFarm() const;
+	/** True when there is a next stable level and the player carries what it costs. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
+	bool CanUpgradeStable() const;
 
-	/** Pays for the next farm level and reaches it. Returns false, and takes nothing, when the player cannot pay. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Farm")
-	bool UpgradeFarm();
+	/** Pays for the next stable level and reaches it. Returns false, and takes nothing, when the player cannot pay. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Pangea|Stable")
+	bool UpgradeStable();
 
-	/** What the next farm level brings and costs, with what the player has of it. */
-	UFUNCTION(BlueprintPure, Category = "Pangea|Farm")
-	FText GetFarmUpgradeText() const;
+	/** What the next stable level brings and costs, with what the player has of it. */
+	UFUNCTION(BlueprintPure, Category = "Pangea|Stable")
+	FText GetStableUpgradeText() const;
 
 	/** What Creature does right now, for example "Following". */
 	UFUNCTION(BlueprintPure, Category = "Pangea|Companions")
@@ -179,7 +179,7 @@ private:
 		/** Order revision that BriefedController carries out. */
 		int32 Revision = INDEX_NONE;
 
-		/** How often in a row a creature of the farm stood idle away from its spot. */
+		/** How often in a row a creature of the stable stood idle away from its spot. */
 		int32 IdleChecks = 0;
 	};
 
@@ -197,14 +197,14 @@ private:
 
 	void UpdateCompanion(FCompanion& Companion) const;
 
-	/** Sends a creature of the farm back to its spot, for example after a fight, and puts it there when it finds no way. */
-	void KeepAtFarm(FCompanion& Companion, const AACFAIController& AIController) const;
+	/** Sends a creature of the stable back to its spot, for example after a fight, and puts it there when it finds no way. */
+	void KeepAtStable(FCompanion& Companion, const AACFAIController& AIController) const;
 
 	/** ACF puts every follower that catches up on the same point. Bodies inside each other cannot walk, so this one moves beside. */
 	void StepApart(APDDinosaurBase& Creature) const;
 
-	/** Next farm level, or null at the highest one. */
-	const FPangeaFarmLevel* GetNextFarmLevel() const;
+	/** Next stable level, or null at the highest one. */
+	const FPangeaStableLevel* GetNextStableLevel() const;
 	int32 CountCarried(const TSoftClassPtr<UACFItem>& Item) const;
 	void JoinFight(AActor* Enemy);
 	void SetWheelOpen(bool bOpen);
@@ -222,7 +222,7 @@ private:
 	TArray<FVector> CompanionHomes;
 
 	UPROPERTY(SaveGame)
-	int32 FarmLevel = 1;
+	int32 StableLevel = 1;
 
 	TArray<FCompanion> Companions;
 	TArray<TWeakObjectPtr<APDDinosaurBase>> Packed;

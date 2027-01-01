@@ -4,28 +4,28 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "PangeaBreedingFarmWidget.generated.h"
+#include "PangeaBreedingStableWidget.generated.h"
 
 class APangeaEggActor;
 class UPangeaBreedableComponent;
-class UPangeaBreedingFarmComponent;
+class UPangeaBreedingStableComponent;
 class UButton;
 class UWidgetSwitcher;
 
 /**
- * Native base of the breeding farm screen: holds the selected parent pair, validates it every tick
- * to drive the breed button and summary text, sends breeding requests to the farm and forwards spawned eggs to Blueprint.
+ * Native base of the breeding stable screen: holds the selected parent pair, validates it every tick
+ * to drive the breed button and summary text, sends breeding requests to the stable and forwards spawned eggs to Blueprint.
  */
 UCLASS()
-class PANGEABREEDINGSYSTEM_API UPangeaBreedingFarmWidget : public UUserWidget
+class PANGEABREEDINGSYSTEM_API UPangeaBreedingStableWidget : public UUserWidget
 {
 	GENERATED_BODY()
 public:
-	UPangeaBreedingFarmWidget(const FObjectInitializer& ObjectInitializer);
+	UPangeaBreedingStableWidget(const FObjectInitializer& ObjectInitializer);
 
-	/** The farm this UI represents */
+	/** The stable this UI represents */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Breeding|References", meta = (ExposeOnSpawn = true))
-	TObjectPtr<UPangeaBreedingFarmComponent> CurrentFarm;
+	TObjectPtr<UPangeaBreedingStableComponent> CurrentStable;
 
 	/** Currently selected male creature */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Breeding|Selection")
@@ -60,7 +60,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Breeding|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UWidgetSwitcher> Views;
 
-	/** Shows who is at the farm and who travels with the player. */
+	/** Shows who is at the stable and who travels with the player. */
 	UPROPERTY(BlueprintReadOnly, Category = "Breeding|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UButton> CreaturesTab;
 
@@ -74,7 +74,7 @@ protected:
 	UFUNCTION()
 	void ShowBreeding();
 
-	/** Callback for when an egg is spawned from the farm */
+	/** Callback for when an egg is spawned from the stable */
 	UFUNCTION()
 	void OnEggSpawned(APangeaEggActor* NewEgg);
 

@@ -9,7 +9,7 @@ These pages describe the gameplay systems that the project adds on top of ACF: h
 |---|---|---|
 | [Dinosaurs and companions](dinosaur-ai.md) | Creature base class, definitions, temper, mounts, companion orders, charge, levels | `Source/PangeaDinosaurAI/`, `Source/PangeaCore/` |
 | [Taming](taming-system.md) | Requirements, feeding, timing minigame, mount and companion roles | `Plugins/GameFeatures/GF_PangeaTamingSystem/` |
-| [Breeding](breeding-system.md) | Breeding farm, eggs, inheritance, wild nests | `Plugins/GameFeatures/GF_PangeaBreedingSystem/` |
+| [Breeding](breeding-system.md) | Breeding stable, eggs, inheritance, wild nests | `Plugins/GameFeatures/GF_PangeaBreedingSystem/` |
 | [Hunting and tracking](hunting-system.md) | Tracks, clues, hunter senses, creature log | `Plugins/GameFeatures/GF_PangeaHuntingSystem/` |
 | [Harvesting](harvesting-system.md) | Trees, resource nodes, spawners, boulders | `Plugins/GameFeatures/GF_PangeaHarvestingSystem/` |
 | [Base upgrades](base-upgrade-system.md) | Settlement levels, costs, milestones, facilities | `Plugins/GameFeatures/GF_PangeaBaseSystem/` |

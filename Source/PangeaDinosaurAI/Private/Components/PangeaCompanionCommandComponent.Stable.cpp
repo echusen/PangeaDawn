@@ -19,13 +19,13 @@ UPangeaCompanionCommandComponent* UPangeaCompanionCommandComponent::FindCommande
 	return Player != nullptr ? Player->FindComponentByClass<UPangeaCompanionCommandComponent>() : nullptr;
 }
 
-TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetHerd(const bool bAtFarm) const
+TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetHerd(const bool bAtStable) const
 {
 	// From the world instead of the list, which is up to half a second old: two creatures must not take the same place.
 	TArray<APDDinosaurBase*> Result;
 	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
 	{
-		if (Creature->IsTamed() && Creature->IsAtFarm() == bAtFarm)
+		if (Creature->IsTamed() && Creature->IsAtStable() == bAtStable)
 		{
 			Result.Add(Creature);
 		}
@@ -34,38 +34,38 @@ TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetHerd(const bool bA
 	return Result;
 }
 
-int32 UPangeaCompanionCommandComponent::GetFarmLevel() const
+int32 UPangeaCompanionCommandComponent::GetStableLevel() const
 {
-	return FMath::Clamp(FarmLevel, 1, FMath::Max(1, GetDefault<UPangeaCompanionSettings>()->FarmLevels.Num()));
+	return FMath::Clamp(StableLevel, 1, FMath::Max(1, GetDefault<UPangeaCompanionSettings>()->StableLevels.Num()));
 }
 
-FPangeaFarmLevel UPangeaCompanionCommandComponent::GetFarmLevelRules() const
+FPangeaStableLevel UPangeaCompanionCommandComponent::GetStableLevelRules() const
 {
-	const TArray<FPangeaFarmLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->FarmLevels;
-	return Levels.IsEmpty() ? FPangeaFarmLevel() : Levels[GetFarmLevel() - 1];
+	const TArray<FPangeaStableLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->StableLevels;
+	return Levels.IsEmpty() ? FPangeaStableLevel() : Levels[GetStableLevel() - 1];
 }
 
-const FPangeaFarmLevel* UPangeaCompanionCommandComponent::GetNextFarmLevel() const
+const FPangeaStableLevel* UPangeaCompanionCommandComponent::GetNextStableLevel() const
 {
-	const TArray<FPangeaFarmLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->FarmLevels;
-	return Levels.IsValidIndex(GetFarmLevel()) ? &Levels[GetFarmLevel()] : nullptr;
+	const TArray<FPangeaStableLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->StableLevels;
+	return Levels.IsValidIndex(GetStableLevel()) ? &Levels[GetStableLevel()] : nullptr;
 }
 
 bool UPangeaCompanionCommandComponent::HasFreeCompanionSlot() const
 {
-	return GetHerd(false).Num() < GetFarmLevelRules().CompanionSlots;
+	return GetHerd(false).Num() < GetStableLevelRules().CompanionSlots;
 }
 
 bool UPangeaCompanionCommandComponent::CanTakeAlong(const APDDinosaurBase* Creature, FText& OutReason) const
 {
-	if (!IsValid(Creature) || !Creature->IsAtFarm())
+	if (!IsValid(Creature) || !Creature->IsAtStable())
 	{
 		return false;
 	}
 
 	if (!Creature->IsAlive())
 	{
-		OutReason = NSLOCTEXT("PangeaCompanions", "FarmDown", "It is down. Rest at the camp first");
+		OutReason = NSLOCTEXT("PangeaCompanions", "StableDown", "It is down. Rest at the camp first");
 		return false;
 	}
 
@@ -85,16 +85,16 @@ bool UPangeaCompanionCommandComponent::TakeAlong(APDDinosaurBase* Creature, FTex
 		return false;
 	}
 
-	Creature->SetAtFarm(false);
+	Creature->SetAtStable(false);
 	RefreshCompanions(); // Obey now instead of at the next refresh.
 	return true;
 }
 
-void UPangeaCompanionCommandComponent::KeepAtFarm(FCompanion& Companion, const AACFAIController& AIController) const
+void UPangeaCompanionCommandComponent::KeepAtStable(FCompanion& Companion, const AACFAIController& AIController) const
 {
 	APDDinosaurBase& Creature = *Companion.Creature;
 	const double NearSpot = 500.0;
-	if (AIController.IsInBattle() || FVector::Dist2D(Creature.GetActorLocation(), Creature.GetFarmSpot()) <= NearSpot)
+	if (AIController.IsInBattle() || FVector::Dist2D(Creature.GetActorLocation(), Creature.GetStableSpot()) <= NearSpot)
 	{
 		Companion.IdleChecks = 0;
 		return;
@@ -114,7 +114,7 @@ void UPangeaCompanionCommandComponent::KeepAtFarm(FCompanion& Companion, const A
 
 	Companion.IdleChecks = 0;
 	const float PlaceRadius = 100.0f;
-	Creature.PlaceAt(Creature.GetFarmSpot(), PlaceRadius);
+	Creature.PlaceAt(Creature.GetStableSpot(), PlaceRadius);
 }
 
 int32 UPangeaCompanionCommandComponent::CountCarried(const TSoftClassPtr<UACFItem>& Item) const
@@ -125,9 +125,9 @@ int32 UPangeaCompanionCommandComponent::CountCarried(const TSoftClassPtr<UACFIte
 	return Inventory != nullptr && ItemClass != nullptr ? Inventory->GetTotalCountOfItemsByClass(ItemClass) : 0;
 }
 
-bool UPangeaCompanionCommandComponent::CanUpgradeFarm() const
+bool UPangeaCompanionCommandComponent::CanUpgradeStable() const
 {
-	const FPangeaFarmLevel* const Next = GetNextFarmLevel();
+	const FPangeaStableLevel* const Next = GetNextStableLevel();
 	if (Next == nullptr)
 	{
 		return false;
@@ -144,15 +144,15 @@ bool UPangeaCompanionCommandComponent::CanUpgradeFarm() const
 	return true;
 }
 
-bool UPangeaCompanionCommandComponent::UpgradeFarm()
+bool UPangeaCompanionCommandComponent::UpgradeStable()
 {
-	if (!GetOwner()->HasAuthority() || !CanUpgradeFarm())
+	if (!GetOwner()->HasAuthority() || !CanUpgradeStable())
 	{
 		return false;
 	}
 
 	TArray<FBaseItem> Cost;
-	for (const TPair<TSoftClassPtr<UACFItem>, int32>& Item : GetNextFarmLevel()->Cost)
+	for (const TPair<TSoftClassPtr<UACFItem>, int32>& Item : GetNextStableLevel()->Cost)
 	{
 		Cost.Emplace(Item.Key.LoadSynchronous(), Item.Value);
 	}
@@ -168,21 +168,21 @@ bool UPangeaCompanionCommandComponent::UpgradeFarm()
 		Inventory->ConsumeItems(Cost);
 	}
 
-	FarmLevel = GetFarmLevel() + 1;
-	const FPangeaFarmLevel Rules = GetFarmLevelRules();
-	Notify(FText::Format(NSLOCTEXT("PangeaCompanions", "FarmUpgraded", "The farm is level {0}: {1} creatures fit there, {2} travel with you"),
-		FText::AsNumber(FarmLevel),
-		FText::AsNumber(Rules.FarmSlots),
+	StableLevel = GetStableLevel() + 1;
+	const FPangeaStableLevel Rules = GetStableLevelRules();
+	Notify(FText::Format(NSLOCTEXT("PangeaCompanions", "StableUpgraded", "The stable is level {0}: {1} creatures fit there, {2} travel with you"),
+		FText::AsNumber(StableLevel),
+		FText::AsNumber(Rules.StableSlots),
 		FText::AsNumber(Rules.CompanionSlots)));
 	return true;
 }
 
-FText UPangeaCompanionCommandComponent::GetFarmUpgradeText() const
+FText UPangeaCompanionCommandComponent::GetStableUpgradeText() const
 {
-	const FPangeaFarmLevel* const Next = GetNextFarmLevel();
+	const FPangeaStableLevel* const Next = GetNextStableLevel();
 	if (Next == nullptr)
 	{
-		return NSLOCTEXT("PangeaCompanions", "FarmHighest", "This is the highest level.");
+		return NSLOCTEXT("PangeaCompanions", "StableHighest", "This is the highest level.");
 	}
 
 	TArray<FText> Costs;
@@ -191,15 +191,15 @@ FText UPangeaCompanionCommandComponent::GetFarmUpgradeText() const
 		const UClass* const ItemClass = Item.Key.LoadSynchronous();
 		if (ItemClass != nullptr)
 		{
-			Costs.Add(FText::Format(NSLOCTEXT("PangeaCompanions", "FarmCost", "{0} {1}/{2}"),
+			Costs.Add(FText::Format(NSLOCTEXT("PangeaCompanions", "StableCost", "{0} {1}/{2}"),
 				ItemClass->GetDefaultObject<UACFItem>()->GetItemName(),
 				FText::AsNumber(CountCarried(Item.Key)),
 				FText::AsNumber(Item.Value)));
 		}
 	}
 
-	return FText::Format(NSLOCTEXT("PangeaCompanions", "FarmNext", "Next level: {0} at the farm, {1} with you.   {2}"),
-		FText::AsNumber(Next->FarmSlots),
+	return FText::Format(NSLOCTEXT("PangeaCompanions", "StableNext", "Next level: {0} at the stable, {1} with you.   {2}"),
+		FText::AsNumber(Next->StableSlots),
 		FText::AsNumber(Next->CompanionSlots),
 		FText::Join(FText::FromString(TEXT("   ")), Costs));
 }

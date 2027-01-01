@@ -4,9 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Interfaces/PangeaFarmInterface.h"
+#include "Interfaces/PangeaStableInterface.h"
 #include "Types/BreedingTypes.h"
-#include "PangeaBreedingFarmComponent.generated.h"
+#include "PangeaBreedingStableComponent.generated.h"
 
 class APangeaEggActor;
 class APawn;
@@ -18,102 +18,102 @@ class UPangeaCreatureDefinition;
 class UPangeaGeneticStrategy;
 struct FParentSnapshot;
 
-/** Broadcast on the server when a breeding attempt in the farm produced an egg. */
+/** Broadcast on the server when a breeding attempt in the stable produced an egg. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEggSpawned, APangeaEggActor*, Egg);
 
 /**
- * Breeding logic of a farm: tracks the breedable creatures inside its zone, validates parent pairs
+ * Breeding logic of a stable: tracks the breedable creatures inside its zone, validates parent pairs
  * and spawns the egg on the server.
  */
 UCLASS(ClassGroup = (Breeding), meta = (BlueprintSpawnableComponent))
-class PANGEABREEDINGSYSTEM_API UPangeaBreedingFarmComponent : public UActorComponent, public IPangeaFarmInterface
+class PANGEABREEDINGSYSTEM_API UPangeaBreedingStableComponent : public UActorComponent, public IPangeaStableInterface
 {
 	GENERATED_BODY()
 
 public:
 	// Sets default values for this component's properties
-	UPangeaBreedingFarmComponent();
+	UPangeaBreedingStableComponent();
 
-	/** Overlap volume that defines which creatures are inside the farm. Taken from the owning farm actor when unset. */
+	/** Overlap volume that defines which creatures are inside the stable. Taken from the owning stable actor when unset. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Breeding|References")
 	TObjectPtr<UBoxComponent> BreedingZone;
 
-	/** List of breedables currently inside the farm zone */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Breeding|Farm")
+	/** List of breedables currently inside the stable zone */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Breeding|Stable")
 	TArray<UPangeaBreedableComponent*> ContainedBreedables;
 
 	/** The genetic mixing logic */
-	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Breeding|Farm")
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category = "Breeding|Stable")
 	TObjectPtr<UPangeaGeneticStrategy> GeneticStrategy;
 
 	/** Default egg class */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Breeding|Farm")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Breeding|Stable")
 	TSubclassOf<APangeaEggActor> EggClass;
 
 	/** Fired when an egg is spawned */
-	UPROPERTY(BlueprintAssignable, Category = "Breeding|Farm")
+	UPROPERTY(BlueprintAssignable, Category = "Breeding|Stable")
 	FOnEggSpawned OnEggSpawned;
 
-	/** Returns the breedables currently tracked inside the farm zone. */
-	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	/** Returns the breedables currently tracked inside the stable zone. */
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Stable")
 	TArray<UPangeaBreedableComponent*> GetContainedBreedables() const
 	{
 		return ContainedBreedables;
 	}
 
 	/** Splits the grown creatures that live here and have a breeding configuration into males and females. */
-	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Stable")
 	void GetBreedablesByGender(TArray<UPangeaBreedableComponent*>& OutMales, TArray<UPangeaBreedableComponent*>& OutFemales) const;
 
-	/** Server only. Spawns an egg for a fertile male and female of the same species inside the farm. Returns null when the pair is not valid. */
-	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	/** Server only. Spawns an egg for a fertile male and female of the same species inside the stable. Returns null when the pair is not valid. */
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Stable")
 	APangeaEggActor* TryBreed(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female);
 
 	/**
 	 * Server only. Puts every egg item in Carrier's inventory (UPangeaEggItem, for example stolen from a wild nest) into the
-	 * farm, where it incubates and hatches. An item is removed only after its egg started incubating. Eggs that find no free
+	 * stable, where it incubates and hatches. An item is removed only after its egg started incubating. Eggs that find no free
 	 * place stay in the inventory. Returns how many incubate.
 	 */
-	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Stable")
 	int32 IncubateCarriedEggs(APawn* Carrier);
 
 	/** True for a grown creature that belongs to the player. Wild visitors and hatchlings do not breed. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	static bool IsReadyToBreed(const UPangeaBreedableComponent* Breedable);
 
-	/** True for a grown creature that lives at the farm and stands in it. One that only passes through with the player does not breed. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	/** True for a grown creature that lives at the stable and stands in it. One that only passes through with the player does not breed. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	bool CanBreedHere(const UPangeaBreedableComponent* Breedable) const;
 
-	/** Places in use: creatures that live at the farm, hatchlings and eggs. The farm level sets how many there are. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	/** Places in use: creatures that live at the stable, hatchlings and eggs. The stable level sets how many there are. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	int32 GetUsedSlots() const;
 
 	/** True while another creature or egg fits. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	bool HasFreeSlot() const;
 
-	/** Checks whether SendToFarm would work. OutReason says why not. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
-	bool CanSendToFarm(const APDDinosaurBase* Creature, FText& OutReason) const;
+	/** Checks whether SendToStable would work. OutReason says why not. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
+	bool CanSendToStable(const APDDinosaurBase* Creature, FText& OutReason) const;
 
 	/** Moves a companion of the player into the yard, where it lives until the player takes it along. Returns false with a reason when it cannot. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Breeding|Farm")
-	bool SendToFarm(APDDinosaurBase* Creature, FText& OutReason);
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Breeding|Stable")
+	bool SendToStable(APDDinosaurBase* Creature, FText& OutReason);
 
 	/** True for a place inside the fence, at any height. */
 	bool IsInYard(const FVector& Location) const;
 
-	/** Eggs that incubate in this farm, also after loading a save. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	/** Eggs that incubate in this stable, also after loading a save. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	TArray<APangeaEggActor*> GetEggs() const;
 
-	/** One line on what happens in the farm, for the sign at its gate: the next egg, a hatchling, a pair, or what the player can do. */
-	UFUNCTION(BlueprintPure, Category = "Breeding|Farm")
+	/** One line on what happens in the stable, for the sign at its gate: the next egg, a hatchling, a pair, or what the player can do. */
+	UFUNCTION(BlueprintPure, Category = "Breeding|Stable")
 	FText GetStatusText() const;
 
-	/** Rebuilds the tracked breedables from the actors currently overlapping the farm zone. */
-	UFUNCTION(BlueprintCallable, Category = "Breeding|Farm")
+	/** Rebuilds the tracked breedables from the actors currently overlapping the stable zone. */
+	UFUNCTION(BlueprintCallable, Category = "Breeding|Stable")
 	void RefreshContainedBreedables();
 
 protected:
@@ -137,7 +137,7 @@ private:
 		UPangeaCreatureDefinition* CreatureDefinition,
 		const UPangeaBreedingFragment* BreedingFragment);
 
-	/** Spawns an egg near the farm's center and starts its incubation. Returns null, leaving nothing behind, when it cannot start. */
+	/** Spawns an egg near the stable's center and starts its incubation. Returns null, leaving nothing behind, when it cannot start. */
 	APangeaEggActor* SpawnIncubatingEgg(const FParentSnapshot& ParentA,
 		const FParentSnapshot& ParentB,
 		UPangeaGeneticStrategy* Strategy,
@@ -147,10 +147,10 @@ private:
 	/** Free ground in the yard, away from the fence, the nest and the spots of the other creatures. */
 	FVector FindYardSpot(const APDDinosaurBase& Creature) const;
 
-	/** Lets one creature of the farm walk to another place in the yard. */
+	/** Lets one creature of the stable walk to another place in the yard. */
 	void StrollInYard();
 
-	/** Tells the creatures of the farm whether the yard is safe. An enemy that got in is fought by all of them. */
+	/** Tells the creatures of the stable whether the yard is safe. An enemy that got in is fought by all of them. */
 	void ShelterResidents();
 
 	FTimerHandle StrollTimer;

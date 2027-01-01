@@ -73,7 +73,7 @@ public:
 	// --- Tame Requirements ---
 	// ------------------------------------------------------------
 
-	/** Nobody can tame it in the wild. It is tame only when it hatched on the player's farm and grew up there. */
+	/** Nobody can tame it in the wild. It is tame only when it hatched in the player's stable and grew up there. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Taming|Requirements")
 	bool bOnlyRaised = false;
 

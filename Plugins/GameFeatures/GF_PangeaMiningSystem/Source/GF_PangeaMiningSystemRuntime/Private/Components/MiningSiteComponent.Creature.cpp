@@ -42,7 +42,7 @@ TArray<APDDinosaurBase*> UMiningSiteComponent::GetAssignableCreatures() const
 	const double Range = SiteDefinition->CreatureAssignRange;
 	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
 	{
-		if (Creature->IsTamed() && Creature->IsAlive() && !Creature->IsPlayerControlled() && !Creature->IsAtWork() && !Creature->IsAtFarm()
+		if (Creature->IsTamed() && Creature->IsAlive() && !Creature->IsPlayerControlled() && !Creature->IsAtWork() && !Creature->IsAtStable()
 			&& FVector::DistSquared(Creature->GetActorLocation(), Owner->GetActorLocation()) <= Range * Range)
 		{
 			Result.Add(Creature);

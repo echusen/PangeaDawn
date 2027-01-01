@@ -3,7 +3,7 @@
 #include "Misc/ScopeExit.h"
 
 #include "Components/PangeaBreedableComponent.h"
-#include "Components/PangeaBreedingFarmComponent.h"
+#include "Components/PangeaBreedingStableComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -36,13 +36,13 @@ bool FPangeaBreedingSafetyTest::RunTest(const FString& Parameters)
 	Parent->bIsOnFertilityCooldown = false;
 	IPDBreedableInterface::Execute_SetFertile(Parent, false);
 	TestFalse(TEXT("Explicit infertility is respected"), IPDBreedableInterface::Execute_IsFertile(Parent));
-	UPangeaBreedingFarmComponent* const Farm = NewObject<UPangeaBreedingFarmComponent>();
-	TestNull(TEXT("Missing parents cannot spawn an egg"), Farm->TryBreed(nullptr, nullptr));
-	TestNull(TEXT("A creature cannot breed with itself"), Parent->BreedWith(Parent, Farm));
+	UPangeaBreedingStableComponent* const Stable = NewObject<UPangeaBreedingStableComponent>();
+	TestNull(TEXT("Missing parents cannot spawn an egg"), Stable->TryBreed(nullptr, nullptr));
+	TestNull(TEXT("A creature cannot breed with itself"), Parent->BreedWith(Parent, Stable));
 	TArray<UPangeaBreedableComponent*> Males;
 	TArray<UPangeaBreedableComponent*> Females;
-	Farm->ContainedBreedables.Add(nullptr);
-	Farm->GetBreedablesByGender(Males, Females);
+	Stable->ContainedBreedables.Add(nullptr);
+	Stable->GetBreedablesByGender(Males, Females);
 	TestEqual(TEXT("Invalid entries never appear in male list"), Males.Num(), 0);
 	TestEqual(TEXT("Invalid entries never appear in female list"), Females.Num(), 0);
 

@@ -52,7 +52,7 @@ namespace PangeaSenses
 		return Carrier != nullptr ? *Carrier : Target;
 	}
 
-	/** A creature of the farm behind its closed fence is no prey and no enemy. */
+	/** A creature of the stable behind its closed fence is no prey and no enemy. */
 	bool IsSheltered(const AACFCharacter& Target)
 	{
 		const APDDinosaurBase* const Creature = Cast<APDDinosaurBase>(&Target);

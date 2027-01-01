@@ -89,7 +89,7 @@ Creatures within 8000 cm receive orders. A follower that falls more than 7000 cm
 
 ACF puts every follower that catches up on the same point. Two bodies inside each other cannot walk, so `UPangeaCompanionCommandComponent::StepApart` moves one of them beside.
 
-The number of companions is limited. The rest live at the farm, where they get no orders. See [Breeding](breeding-system.md#who-lives-at-the-farm).
+The number of companions is limited. The rest live at the stable, where they get no orders. See [Breeding](breeding-system.md#who-lives-at-the-stable).
 
 The orders run as ACF AI commands. Do not add a tamed creature to an ACF group: the group resets its character profile.
 
@@ -132,9 +132,9 @@ The footstep noise of ACF is switched off for the player (`FootstepNoise...` map
 
 ## Saving
 
-Creatures save their ACF stats, equipment, definition, identity (`CreatureId`), companion order, whether they live at the farm, taming state and breeding state. The ridden mount is saved by `UPangeaSaveGame`, because ACF skips pawns that a player controls. That class must stay the save game class in `Config/DefaultPlugins.ini`.
+Creatures save their ACF stats, equipment, definition, identity (`CreatureId`), companion order, whether they live at the stable, taming state and breeding state. The ridden mount is saved by `UPangeaSaveGame`, because ACF skips pawns that a player controls. That class must stay the save game class in `Config/DefaultPlugins.ini`.
 
-`UPangeaCompanionCommandComponent` saves the farm level and the last places of the companions. It must stay in `ComponentsToSave` of `BP_Pangea_UltimatePlayerControllerBase`; without it both are lost.
+`UPangeaCompanionCommandComponent` saves the stable level and the last places of the companions. It must stay in `ComponentsToSave` of `BP_Pangea_UltimatePlayerControllerBase`; without it both are lost.
 
 `FPangeaDinosaurAIModule` stops ACF's search for something to interact with before a level closes. Without that, ending the game between two creatures crashed.
 

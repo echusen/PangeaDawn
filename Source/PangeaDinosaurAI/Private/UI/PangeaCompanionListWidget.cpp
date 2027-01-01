@@ -64,8 +64,8 @@ void UPangeaCompanionListWidget::Refresh()
 		Creatures = Commander->GetCompanions();
 		Creatures.Append(Commander->GetPackedCompanions());
 
-		// The packed list also holds creatures of the farm that are down, because the camp revives them too.
-		Creatures.RemoveAll([](const APDDinosaurBase* Creature) { return Creature == nullptr || Creature->IsAtFarm(); });
+		// The packed list also holds creatures of the stable that are down, because the camp revives them too.
+		Creatures.RemoveAll([](const APDDinosaurBase* Creature) { return Creature == nullptr || Creature->IsAtStable(); });
 	}
 
 	// Opacity instead of visibility: a hidden widget stops ticking and could never show itself again.

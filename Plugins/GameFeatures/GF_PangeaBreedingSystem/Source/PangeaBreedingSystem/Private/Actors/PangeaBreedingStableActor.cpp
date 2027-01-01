@@ -1,6 +1,6 @@
 // Copyright (C) Developed by Pask, Published by Dark Tower Interactive SRL 2024. All Rights Reserved.
 
-#include "Actors/PangeaBreedingFarmActor.h"
+#include "Actors/PangeaBreedingStableActor.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -16,10 +16,10 @@
 
 #include "Actors/ACFCharacter.h"
 #include "Characters/PDDinosaurBase.h"
-#include "Components/PangeaBreedingFarmComponent.h"
+#include "Components/PangeaBreedingStableComponent.h"
 
 // Sets default values
-APangeaBreedingFarmActor::APangeaBreedingFarmActor()
+APangeaBreedingStableActor::APangeaBreedingStableActor()
 {
 	// The Blueprint keeps the sign up to date in its tick, so the gate has timers of its own.
 	PrimaryActorTick.bCanEverTick = true;
@@ -83,16 +83,17 @@ APangeaBreedingFarmActor::APangeaBreedingFarmActor()
 	Nest->SetCanEverAffectNavigation(false);
 	Nest->SetOverlayMaterialMaxDrawDistance(1.0f);
 
-	FarmLogic = CreateDefaultSubobject<UPangeaBreedingFarmComponent>(TEXT("Pangea Breeding Farm Component"));
+	// Keeps the old name: the Blueprint and the placed actor store their component data under it.
+	StableLogic = CreateDefaultSubobject<UPangeaBreedingStableComponent>(TEXT("Pangea Breeding Farm Component"));
 }
 
-void APangeaBreedingFarmActor::OnConstruction(const FTransform& Transform)
+void APangeaBreedingStableActor::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	FarmLogic->BreedingZone = BreedingZone;
+	StableLogic->BreedingZone = BreedingZone;
 
-	// A placed farm brings its finished fence along. In the game only a farm that was spawned there has to build one.
+	// A placed stable brings its finished fence along. In the game only a stable that was spawned there has to build one.
 	const UWorld* const World = GetWorld();
 	if (World != nullptr && (!World->IsGameWorld() || GatePosts->GetInstanceCount() == 0))
 	{
@@ -102,25 +103,25 @@ void APangeaBreedingFarmActor::OnConstruction(const FTransform& Transform)
 	BuildGate();
 }
 
-void APangeaBreedingFarmActor::BeginPlay()
+void APangeaBreedingStableActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// A farm that was placed in the level does not run its construction again.
+	// A stable that was placed in the level does not run its construction again.
 	BuildGate();
 
 	const float GateSeconds = 0.2f;
-	GetWorldTimerManager().SetTimer(GateTimer, this, &APangeaBreedingFarmActor::UpdateGate, GateSeconds, true);
+	GetWorldTimerManager().SetTimer(GateTimer, this, &APangeaBreedingStableActor::UpdateGate, GateSeconds, true);
 }
 
-void APangeaBreedingFarmActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void APangeaBreedingStableActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(GateTimer);
 	GetWorldTimerManager().ClearTimer(SwingTimer);
 	Super::EndPlay(EndPlayReason);
 }
 
-void APangeaBreedingFarmActor::SwingGate()
+void APangeaBreedingStableActor::SwingGate()
 {
 	const float Step = SwingStepSeconds / FMath::Max(0.1f, GateSwingSeconds);
 	GateSwing = FMath::Clamp(GateSwing + (bGateOpening ? Step : -Step), 0.0f, 1.0f);
@@ -138,7 +139,7 @@ void APangeaBreedingFarmActor::SwingGate()
 	}
 }
 
-void APangeaBreedingFarmActor::UpdateGate()
+void APangeaBreedingStableActor::UpdateGate()
 {
 	bool bShouldOpen = GateSwing > 0.0f && IsDoorwayBlocked();
 	for (TActorIterator<APawn> Pawn(GetWorld()); Pawn && !bShouldOpen; ++Pawn)
@@ -150,16 +151,16 @@ void APangeaBreedingFarmActor::UpdateGate()
 	{
 		bGateOpening = bShouldOpen;
 		PlaceWings();
-		GetWorldTimerManager().SetTimer(SwingTimer, this, &APangeaBreedingFarmActor::SwingGate, SwingStepSeconds, true);
+		GetWorldTimerManager().SetTimer(SwingTimer, this, &APangeaBreedingStableActor::SwingGate, SwingStepSeconds, true);
 	}
 }
 
-FVector APangeaBreedingFarmActor::ToGate(const FVector& Location) const
+FVector APangeaBreedingStableActor::ToGate(const FVector& Location) const
 {
 	return GateBeam->GetComponentTransform().InverseTransformPositionNoScale(Location);
 }
 
-bool APangeaBreedingFarmActor::OpensGate(const APawn& Pawn) const
+bool APangeaBreedingStableActor::OpensGate(const APawn& Pawn) const
 {
 	const FVector Place = ToGate(Pawn.GetActorLocation());
 	const float BesideGate = 50.0f;
@@ -180,17 +181,17 @@ bool APangeaBreedingFarmActor::OpensGate(const APawn& Pawn) const
 		return false;
 	}
 
-	const bool bInYard = FarmLogic->IsInYard(Creature->GetActorLocation());
+	const bool bInYard = StableLogic->IsInYard(Creature->GetActorLocation());
 	if (!Creature->IsTamed())
 	{
 		return bInYard; // One that slipped in may leave again.
 	}
 
 	// A walk through the yard or a fight at the fence is no reason to open.
-	return !Creature->IsFighting() && !(Creature->IsAtFarm() && bInYard);
+	return !Creature->IsFighting() && !(Creature->IsAtStable() && bInYard);
 }
 
-bool APangeaBreedingFarmActor::IsDoorwayBlocked() const
+bool APangeaBreedingStableActor::IsDoorwayBlocked() const
 {
 	const float Room = 40.0f;
 	for (const ACharacter* const Character : TActorRange<ACharacter>(GetWorld()))
@@ -210,7 +211,7 @@ bool APangeaBreedingFarmActor::IsDoorwayBlocked() const
 	return false;
 }
 
-void APangeaBreedingFarmActor::BuildGate()
+void APangeaBreedingStableActor::BuildGate()
 {
 	FTransform PostA;
 	FTransform PostB;
@@ -246,7 +247,7 @@ void APangeaBreedingFarmActor::BuildGate()
 	PlaceWings();
 }
 
-void APangeaBreedingFarmActor::PlaceWings()
+void APangeaBreedingStableActor::PlaceWings()
 {
 	FTransform PostA;
 	FTransform PostB;
@@ -274,18 +275,18 @@ void APangeaBreedingFarmActor::PlaceWings()
 }
 
 #if WITH_EDITOR
-void APangeaBreedingFarmActor::EditorApplyScale(
+void APangeaBreedingStableActor::EditorApplyScale(
 	const FVector& DeltaScale, const FVector* PivotLocation, const bool bAltDown, const bool bShiftDown, const bool bCtrlDown)
 {
 	const double SmallestSize = 800.0;
-	FarmSize.X = FMath::Max(SmallestSize, FarmSize.X * (1.0 + DeltaScale.X));
-	FarmSize.Y = FMath::Max(SmallestSize, FarmSize.Y * (1.0 + DeltaScale.Y));
+	StableSize.X = FMath::Max(SmallestSize, StableSize.X * (1.0 + DeltaScale.X));
+	StableSize.Y = FMath::Max(SmallestSize, StableSize.Y * (1.0 + DeltaScale.Y));
 }
 #endif
 
-void APangeaBreedingFarmActor::UpdateFencePath()
+void APangeaBreedingStableActor::UpdateFencePath()
 {
-	const FVector2D Half = 0.5 * FarmSize;
+	const FVector2D Half = 0.5 * StableSize;
 	const double Radius = FMath::Clamp<double>(CornerRadius, 1.0, FMath::Min(Half.X, Half.Y) - 1.0);
 
 	// Length of the tangent that makes a cubic curve follow a quarter of a circle.
@@ -319,13 +320,13 @@ void APangeaBreedingFarmActor::UpdateFencePath()
 	FencePath->UpdateSpline();
 }
 
-bool APangeaBreedingFarmActor::FindGround(const FVector& Location, FVector& OutGround) const
+bool APangeaBreedingStableActor::FindGround(const FVector& Location, FVector& OutGround) const
 {
 	const double Reach = 2000.0;
 	const FVector Up(0.0, 0.0, Reach);
 
 	TArray<FHitResult> Hits;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(PangeaFarmGround), false, this);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PangeaStableGround), false, this);
 	// Overlaps, so that the trace goes on below the foliage it touches.
 	FCollisionResponseParams Responses(ECR_Overlap);
 	GetWorld()->LineTraceMultiByChannel(Hits, Location + Up, Location - Up, ECC_WorldStatic, Params, Responses);
@@ -344,7 +345,7 @@ bool APangeaBreedingFarmActor::FindGround(const FVector& Location, FVector& OutG
 	return false;
 }
 
-FTransform APangeaBreedingFarmActor::MakeRail(const FVector& Start, const FVector& End, const float Thickness) const
+FTransform APangeaBreedingStableActor::MakeRail(const FVector& Start, const FVector& End, const float Thickness) const
 {
 	const UStaticMesh* const Mesh = Rails->GetStaticMesh();
 	const double MeshLength = Mesh != nullptr ? FMath::Max(1.0, Mesh->GetBoundingBox().GetSize().X) : 100.0;
@@ -354,10 +355,10 @@ FTransform APangeaBreedingFarmActor::MakeRail(const FVector& Start, const FVecto
 	return FTransform((End - Start).Rotation(), 0.5 * (Start + End), FVector(Length / MeshLength, Thickness, Thickness));
 }
 
-void APangeaBreedingFarmActor::RebuildFence()
+void APangeaBreedingStableActor::RebuildFence()
 {
 	const float ZoneHalfHeight = 500.0f;
-	BreedingZone->SetBoxExtent(FVector(0.5 * FarmSize, ZoneHalfHeight));
+	BreedingZone->SetBoxExtent(FVector(0.5 * StableSize, ZoneHalfHeight));
 
 	if (GetWorld() == nullptr)
 	{
@@ -381,7 +382,7 @@ void APangeaBreedingFarmActor::RebuildFence()
 		FVector Ground = Place;
 		if (!FindGround(Place, Ground) && GatePosts->GetInstanceCount() > 0)
 		{
-			// The ground below a loaded farm may still be missing. Its saved fence is right, so keep that one.
+			// The ground below a loaded stable may still be missing. Its saved fence is right, so keep that one.
 			return;
 		}
 

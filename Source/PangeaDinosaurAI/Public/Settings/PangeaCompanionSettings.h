@@ -7,26 +7,26 @@
 
 class UACFItem;
 
-/** One level of the player's farm. */
+/** One level of the player's stable. */
 USTRUCT(BlueprintType)
-struct PANGEADINOSAURAI_API FPangeaFarmLevel
+struct PANGEADINOSAURAI_API FPangeaStableLevel
 {
 	GENERATED_BODY()
 
 	/** Most tamed creatures that travel with the player. Those that work in a mine or are down count too. The list on the HUD shows six. */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm", meta = (ClampMin = "1"))
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Stable", meta = (ClampMin = "1"))
 	int32 CompanionSlots = 3;
 
-	/** Most creatures at the farm. Eggs and hatchlings count too, so a pair and its egg need three. */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm", meta = (ClampMin = "3"))
-	int32 FarmSlots = 4;
+	/** Most creatures at the stable. Eggs and hatchlings count too, so a pair and its egg need three. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Stable", meta = (ClampMin = "3"))
+	int32 StableSlots = 4;
 
 	/** Items the player pays to reach this level. Not used for the first level. */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm")
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Stable")
 	TMap<TSoftClassPtr<UACFItem>, int32> Cost;
 };
 
-/** Rules for tamed creatures: the farm and its limits, orders, distances, going down and affection. Edit it in the Project Settings under Pangea; every value applies at once. */
+/** Rules for tamed creatures: the stable and its limits, orders, distances, going down and affection. Edit it in the Project Settings under Pangea; every value applies at once. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Companions"))
 class PANGEADINOSAURAI_API UPangeaCompanionSettings : public UDeveloperSettings
 {
@@ -38,9 +38,9 @@ public:
 		return TEXT("Pangea");
 	}
 
-	/** Levels of the farm, starting with the first. The player pays for the next one on the farm page. */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm")
-	TArray<FPangeaFarmLevel> FarmLevels = { FPangeaFarmLevel() };
+	/** Levels of the stable, starting with the first. The player pays for the next one on the stable page. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Stable")
+	TArray<FPangeaStableLevel> StableLevels = { FPangeaStableLevel() };
 
 	/** Orders to everyone reach companions this close to the player. A companion within it also gives its bonus. An order to one chosen creature always reaches it. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
@@ -50,9 +50,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
 	float CatchUpDistance = 7000.0f;
 
-	/** A creature at the farm only fights what comes this close. It does not go hunting. */
+	/** A creature at the stable only fights what comes this close. It does not go hunting. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))
-	float FarmGuardDistance = 1200.0f;
+	float StableGuardDistance = 1200.0f;
 
 	/** How far away the player can point out a place or a target. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Distances", meta = (ClampMin = "0.0", Units = "cm"))

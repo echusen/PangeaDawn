@@ -153,7 +153,7 @@ static const TArray<FPangeaPlaceRule>& GetPlaceRules()
 		{ EPangeaPlaceKind::MiningSite, { MiningDiscovery }, TEXT("Settlement") },
 		{ EPangeaPlaceKind::MiningStockpile, { Stockpile }, TEXT("Settlement") },
 		{ EPangeaPlaceKind::Facility, { Facility }, TEXT("Settlement") },
-		{ EPangeaPlaceKind::Farm, { TEXT("/Script/PangeaBreedingSystem.PangeaBreedingFarmActor") }, TEXT("Farm") },
+		{ EPangeaPlaceKind::Stable, { TEXT("/Script/PangeaBreedingSystem.PangeaBreedingStableActor") }, TEXT("Stable") },
 		{ EPangeaPlaceKind::RestPoint, { TEXT("/Script/Engine.Actor"), TEXT("BP_Pangea_RestPoint") }, TEXT("Settlement") },
 		{ EPangeaPlaceKind::RevivalStone,
 			{ TEXT("/Script/PangeaQuests.PangeaRevivalStone") },

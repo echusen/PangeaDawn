@@ -12,7 +12,7 @@
 class UPangeaCreatureDefinition;
 
 /**
- * An egg carried in the ACF inventory, taken from a wild nest. A breeding farm turns it into an incubating egg.
+ * An egg carried in the ACF inventory, taken from a wild nest. A breeding stable turns it into an incubating egg.
  *
  * The wild parents are far away (or dead) by then, so the item class describes them: their species comes from
  * CreatureDefinition and their stats from WildParentStats, varied a little for each egg.

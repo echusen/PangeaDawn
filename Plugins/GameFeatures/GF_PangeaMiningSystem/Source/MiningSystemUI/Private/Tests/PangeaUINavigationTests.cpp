@@ -15,6 +15,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
@@ -153,6 +154,121 @@ bool FPangeaUIPageSmokeTest::RunTest(const FString& Parameters)
 	}
 
 	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPangeaUIPageKeysTest, "Pangea.ACF.UI.PageKeysInPIE", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPangeaUIPageKeysTest::RunTest(const FString& Parameters)
+{
+	struct FState
+	{
+		int32 PageIndex = 0;
+		int32 Step = 0;
+		double ReadyAt = 0.0;
+		double Deadline = FPlatformTime::Seconds() + 60.0;
+		TWeakObjectPtr<UANSNavPageWidget> Page;
+		TWeakPtr<SWidget> FocusBefore;
+	};
+
+	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State = FState()]() mutable
+	{
+		const double Now = FPlatformTime::Seconds();
+		UWorld* const World = PangeaUINavigationTestsHelpers::GetPangeaPIEWorld();
+
+		if (Now > State.Deadline)
+		{
+			AddError(TEXT("The page key test ran out of time"));
+			return true;
+		}
+
+		if (World == nullptr || Now < State.ReadyAt)
+		{
+			return false;
+		}
+
+		if (State.PageIndex >= UE_ARRAY_COUNT(PangeaUINavigationTestsHelpers::FeatureTags))
+		{
+			return true;
+		}
+
+		const FString Name = PangeaUINavigationTestsHelpers::FeatureTags[State.PageIndex];
+
+		// Without a stable the breeding page closes by itself, so there is nothing to press.
+		if (Name == TEXT("UI.Widget.Pangea.Breeding"))
+		{
+			++State.PageIndex;
+			return false;
+		}
+
+		FSlateApplication& Slate = FSlateApplication::Get();
+		const auto PressKey = [&Slate](const FKey& Key)
+		{
+			const FKeyEvent Event(Key, FModifierKeysState(), 0, false, 0, 0);
+			Slate.ProcessKeyDownEvent(Event);
+			Slate.ProcessKeyUpEvent(Event);
+		};
+		const auto ContentHasFocus = [&State]()
+		{
+			const UWidget* const Content = State.Page.IsValid() ? State.Page->GetWidgetFromName(TEXT("ScreenContent")) : nullptr;
+			return Content != nullptr && Content->HasFocusedDescendants();
+		};
+
+		switch (State.Step++)
+		{
+		case 0:
+			// Let the first frames of the map pass.
+			State.ReadyAt = Now + 1.0;
+			break;
+
+		case 1:
+			State.Page = Cast<UANSNavPageWidget>(
+				World->GetGameInstance()->GetSubsystem<UANSUIPlayerSubsystem>()->SpawnWidgetByTag(FGameplayTag::RequestGameplayTag(*Name)));
+			State.ReadyAt = Now + 1.5;
+			break;
+
+		case 2:
+			TestTrue(Name + TEXT(" has the keyboard focus"), State.Page.IsValid() && State.Page->HasFocusedDescendants());
+
+			// The mining site always has several buttons, so the arrow keys must have somewhere to go.
+			if (State.PageIndex == 0)
+			{
+				TestTrue(TEXT("The focus starts inside the content"), ContentHasFocus());
+				State.FocusBefore = Slate.GetUserFocusedWidget(0);
+				PressKey(EKeys::Down);
+			}
+
+			State.ReadyAt = Now + 0.5;
+			break;
+
+		case 3:
+			if (State.PageIndex == 0)
+			{
+				TestTrue(TEXT("The arrow key moves the focus"), State.FocusBefore != Slate.GetUserFocusedWidget(0));
+				TestTrue(TEXT("The focus stays inside the content"), ContentHasFocus());
+			}
+
+			// Never types into another window when the page has lost the focus.
+			if (State.Page.IsValid() && State.Page->HasFocusedDescendants())
+			{
+				PressKey(EKeys::BackSpace);
+			}
+
+			State.ReadyAt = Now + 1.0;
+			break;
+
+		default:
+			TestFalse(Name + TEXT(" closes on the back key"), State.Page.IsValid() && State.Page->IsActivated());
+			++State.PageIndex;
+			State.Step = 1;
+			break;
+		}
+
+		return false;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(

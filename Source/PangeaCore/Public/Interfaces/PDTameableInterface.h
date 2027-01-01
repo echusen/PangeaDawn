@@ -52,7 +52,7 @@ public:
 
 	virtual bool CanBeTamed() const = 0;
 
-	/** True for a wild creature that no feeding can win over. Only one that hatched on the player's farm becomes tame. */
+	/** True for a wild creature that no feeding can win over. Only one that hatched in the player's stable becomes tame. */
 	virtual bool IsTooWild() const
 	{
 		return false;

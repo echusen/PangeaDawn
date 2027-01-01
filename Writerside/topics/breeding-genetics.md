@@ -26,7 +26,7 @@ A maximum that is too low silently limits every child. Check it when the base st
 
 Traits are named numbers, such as a size factor. `UPangeaGeneticStrategy` combines them: the average of both parents, with a random change of up to 5 percent.
 
-To use another rule, make a Blueprint or C++ child of `UPangeaGeneticStrategy`, override `CombineTraits`, and set it as `GeneticStrategyClass` in the fragment. The class in the fragment wins over the one on the farm.
+To use another rule, make a Blueprint or C++ child of `UPangeaGeneticStrategy`, override `CombineTraits`, and set it as `GeneticStrategyClass` in the fragment. The class in the fragment wins over the one on the stable.
 
 ## Appearance
 

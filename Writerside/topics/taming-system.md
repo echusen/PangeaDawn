@@ -21,7 +21,7 @@ States and roles (`ETameState`, `ETamedRole`) are in `Source/PangeaCore/Public/T
 ## Flow
 
 1. The player interacts with a wild creature.
-2. The component checks the requirements: tameable, not a species that is only raised from an egg (`bOnlyRaised`), no cooldown from a failed attempt, a free place among the companions (see [farm levels](breeding-system.md#places-and-farm-levels)), item in the inventory, stats. Species that need feeding also check that the player is crouched and that the last feeding was long enough ago. A failed check shows its reason as a notification.
+2. The component checks the requirements: tameable, not a species that is only raised from an egg (`bOnlyRaised`), no cooldown from a failed attempt, a free place among the companions (see [stable levels](breeding-system.md#places-and-stable-levels)), item in the inventory, stats. Species that need feeding also check that the player is crouched and that the last feeding was long enough ago. A failed check shows its reason as a notification.
 3. Species without feeding play the approach ability first. If it is cancelled, nothing else happens. Species with feeding skip this step.
 4. The minigame page opens and the AI of the creature pauses.
 5. **Success with feedings left:** the item is consumed and the feeding counts. The creature stays wild.

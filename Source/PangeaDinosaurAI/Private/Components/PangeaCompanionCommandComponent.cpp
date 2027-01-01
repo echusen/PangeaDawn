@@ -140,7 +140,7 @@ void UPangeaCompanionCommandComponent::RefreshCompanions()
 			return Creature == nullptr || !Creature->IsAlive() || !Creature->IsTamed();
 		});
 
-	// A recipient that is dead or lives at the farm now would swallow every further order.
+	// A recipient that is dead or lives at the stable now would swallow every further order.
 	if (Recipient.IsValid() && !GetCompanions().Contains(Recipient.Get()))
 	{
 		Recipient = nullptr;
@@ -217,9 +217,9 @@ bool UPangeaCompanionCommandComponent::GetStreamingSources(TArray<FWorldPartitio
 		if (Companion.Creature.IsValid())
 		{
 			AddPlace(Companion.Creature->GetActorLocation(), GroundRadius);
-			if (Companion.Creature->IsAtFarm())
+			if (Companion.Creature->IsAtStable())
 			{
-				AddPlace(Companion.Creature->GetFarmSpot(), GroundRadius);
+				AddPlace(Companion.Creature->GetStableSpot(), GroundRadius);
 			}
 		}
 	}
@@ -346,7 +346,7 @@ void UPangeaCompanionCommandComponent::ReturnToField(APDDinosaurBase& Creature, 
 bool UPangeaCompanionCommandComponent::IsHelping(const APDDinosaurBase* Creature) const
 {
 	const APawn* const Leader = GetLeader();
-	return IsValid(Creature) && Leader != nullptr && Creature->IsTamed() && Creature->IsAlive() && !Creature->IsAtWork() && !Creature->IsAtFarm()
+	return IsValid(Creature) && Leader != nullptr && Creature->IsTamed() && Creature->IsAlive() && !Creature->IsAtWork() && !Creature->IsAtStable()
 		&& FVector::DistSquared(Creature->GetActorLocation(), Leader->GetActorLocation()) <= FMath::Square(GetDefault<UPangeaCompanionSettings>()->CommandRange);
 }
 
@@ -449,16 +449,16 @@ void UPangeaCompanionCommandComponent::UpdateCompanion(FCompanion& Companion) co
 	{
 		Companion.Revision = Creature.GetOrderRevision();
 		const UPangeaCompanionSettings& Settings = *GetDefault<UPangeaCompanionSettings>();
-		// ACF drops targets much closer than an order reaches. At the farm a predator far away is no reason to run out of the gate,
+		// ACF drops targets much closer than an order reaches. At the stable a predator far away is no reason to run out of the gate,
 		// and behind the closed fence none is.
-		const float GuardDistance = Creature.IsSheltered() ? 0.0f : Settings.FarmGuardDistance;
-		AIController->SetLoseTargetDistance(Creature.IsAtFarm() && !bWorking ? GuardDistance : Settings.CatchUpDistance);
-		PangeaCompanionOrders::Execute(*AIController, bWorking || Creature.IsAtFarm() ? EPangeaCompanionOrder::GoThere : Creature.GetCompanionOrder());
+		const float GuardDistance = Creature.IsSheltered() ? 0.0f : Settings.StableGuardDistance;
+		AIController->SetLoseTargetDistance(Creature.IsAtStable() && !bWorking ? GuardDistance : Settings.CatchUpDistance);
+		PangeaCompanionOrders::Execute(*AIController, bWorking || Creature.IsAtStable() ? EPangeaCompanionOrder::GoThere : Creature.GetCompanionOrder());
 	}
 
-	if (Creature.IsAtFarm() && !bWorking)
+	if (Creature.IsAtStable() && !bWorking)
 	{
-		KeepAtFarm(Companion, *AIController);
+		KeepAtStable(Companion, *AIController);
 		return;
 	}
 
@@ -508,7 +508,7 @@ TArray<APDDinosaurBase*> UPangeaCompanionCommandComponent::GetCompanions() const
 	for (const FCompanion& Companion : Companions)
 	{
 		APDDinosaurBase* const Creature = Companion.Creature.Get();
-		if (Creature != nullptr && Creature->IsAlive() && !Creature->IsAtFarm())
+		if (Creature != nullptr && Creature->IsAlive() && !Creature->IsAtStable())
 		{
 			Result.Add(Creature);
 		}
@@ -545,9 +545,9 @@ FText UPangeaCompanionCommandComponent::GetActivityText(const APDDinosaurBase* C
 		return NSLOCTEXT("PangeaCompanions", "Fighting", "Fighting");
 	}
 
-	if (Creature->IsAtFarm())
+	if (Creature->IsAtStable())
 	{
-		return NSLOCTEXT("PangeaCompanions", "AtFarm", "At the farm");
+		return NSLOCTEXT("PangeaCompanions", "AtStable", "At the stable");
 	}
 
 	if (Creature->GetAffection() < GetDefault<UPangeaCompanionSettings>()->ObeyAffection)

@@ -1,9 +1,9 @@
 // Copyright (C) Developed by Pask, Published by Dark Tower Interactive SRL 2024. All Rights Reserved.
 
-#include "Components/PangeaBreedingFarmComponent.h"
+#include "Components/PangeaBreedingStableComponent.h"
 
 #include "Actors/ACFCharacter.h"
-#include "Actors/PangeaBreedingFarmActor.h"
+#include "Actors/PangeaBreedingStableActor.h"
 #include "Actors/PangeaEggActor.h"
 #include "Characters/PDDinosaurBase.h"
 #include "Components/ACFInventoryComponent.h"
@@ -26,57 +26,57 @@
 #include "Settings/PangeaBreedingSettings.h"
 #include "TimerManager.h"
 
-UPangeaBreedingFarmComponent::UPangeaBreedingFarmComponent()
+UPangeaBreedingStableComponent::UPangeaBreedingStableComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
 }
 
-void UPangeaBreedingFarmComponent::BeginPlay()
+void UPangeaBreedingStableComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
 	if (BreedingZone == nullptr)
 	{
-		if (APangeaBreedingFarmActor* FarmActor = Cast<APangeaBreedingFarmActor>(GetOwner()))
+		if (APangeaBreedingStableActor* StableActor = Cast<APangeaBreedingStableActor>(GetOwner()))
 		{
-			BreedingZone = FarmActor->BreedingZone;
+			BreedingZone = StableActor->BreedingZone;
 		}
 	}
 
 	if (BreedingZone != nullptr)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("FarmLogic bound to breeding zone: %s"), *BreedingZone->GetName());
-		BreedingZone->OnComponentBeginOverlap.AddUniqueDynamic(this, &UPangeaBreedingFarmComponent::OnOverlapBegin);
-		BreedingZone->OnComponentEndOverlap.AddUniqueDynamic(this, &UPangeaBreedingFarmComponent::OnOverlapEnd);
+		UE_LOG(LogTemp, Warning, TEXT("StableLogic bound to breeding zone: %s"), *BreedingZone->GetName());
+		BreedingZone->OnComponentBeginOverlap.AddUniqueDynamic(this, &UPangeaBreedingStableComponent::OnOverlapBegin);
+		BreedingZone->OnComponentEndOverlap.AddUniqueDynamic(this, &UPangeaBreedingStableComponent::OnOverlapEnd);
 		RefreshContainedBreedables();
 
 		const float StrollSeconds = GetDefault<UPangeaBreedingSettings>()->StrollSeconds;
 		if (GetOwner()->HasAuthority() && StrollSeconds > 0.0f)
 		{
-			GetWorld()->GetTimerManager().SetTimer(StrollTimer, this, &UPangeaBreedingFarmComponent::StrollInYard, StrollSeconds, true);
+			GetWorld()->GetTimerManager().SetTimer(StrollTimer, this, &UPangeaBreedingStableComponent::StrollInYard, StrollSeconds, true);
 		}
 
 		if (GetOwner()->HasAuthority())
 		{
 			const float ShelterSeconds = 0.5f;
-			GetWorld()->GetTimerManager().SetTimer(ShelterTimer, this, &UPangeaBreedingFarmComponent::ShelterResidents, ShelterSeconds, true);
+			GetWorld()->GetTimerManager().SetTimer(ShelterTimer, this, &UPangeaBreedingStableComponent::ShelterResidents, ShelterSeconds, true);
 		}
 	}
 	else
 	{
-		UE_LOG(LogTemp, Error, TEXT("FarmLogic has no BreedingZone assigned!"));
+		UE_LOG(LogTemp, Error, TEXT("StableLogic has no BreedingZone assigned!"));
 	}
 }
 
-void UPangeaBreedingFarmComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void UPangeaBreedingStableComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorld()->GetTimerManager().ClearTimer(StrollTimer);
 	GetWorld()->GetTimerManager().ClearTimer(ShelterTimer);
 	Super::EndPlay(EndPlayReason);
 }
 
-void UPangeaBreedingFarmComponent::OnOverlapBegin(UPrimitiveComponent* OverlappedComp,
+void UPangeaBreedingStableComponent::OnOverlapBegin(UPrimitiveComponent* OverlappedComp,
 	AActor* OtherActor,
 	UPrimitiveComponent* OtherComp,
 	int32 OtherBodyIndex,
@@ -97,7 +97,7 @@ void UPangeaBreedingFarmComponent::OnOverlapBegin(UPrimitiveComponent* Overlappe
 	}
 }
 
-void UPangeaBreedingFarmComponent::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
+void UPangeaBreedingStableComponent::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
 	if (!IsValid(OtherActor) || (BreedingZone != nullptr && BreedingZone->IsOverlappingActor(OtherActor)))
 	{
@@ -110,7 +110,7 @@ void UPangeaBreedingFarmComponent::OnOverlapEnd(UPrimitiveComponent* OverlappedC
 	}
 }
 
-void UPangeaBreedingFarmComponent::GetBreedablesByGender(TArray<UPangeaBreedableComponent*>& OutMales, TArray<UPangeaBreedableComponent*>& OutFemales) const
+void UPangeaBreedingStableComponent::GetBreedablesByGender(TArray<UPangeaBreedableComponent*>& OutMales, TArray<UPangeaBreedableComponent*>& OutFemales) const
 {
 	OutMales.Reset();
 	OutFemales.Reset();
@@ -135,10 +135,10 @@ void UPangeaBreedingFarmComponent::GetBreedablesByGender(TArray<UPangeaBreedable
 		}
 	}
 
-	UE_LOG(LogTemp, Verbose, TEXT("Farm GetBreedablesByGender: Males=%d, Females=%d"), OutMales.Num(), OutFemales.Num());
+	UE_LOG(LogTemp, Verbose, TEXT("Stable GetBreedablesByGender: Males=%d, Females=%d"), OutMales.Num(), OutFemales.Num());
 }
 
-APangeaEggActor* UPangeaBreedingFarmComponent::TryBreed(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female)
+APangeaEggActor* UPangeaBreedingStableComponent::TryBreed(UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female)
 {
 	// Enforce the same rules for every caller, not just the UI. Egg initialization
 	// is authority-only and must never be reached with invalid or stale parents.
@@ -185,7 +185,7 @@ APangeaEggActor* UPangeaBreedingFarmComponent::TryBreed(UPangeaBreedableComponen
 	return Egg;
 }
 
-void UPangeaBreedingFarmComponent::RefreshContainedBreedables()
+void UPangeaBreedingStableComponent::RefreshContainedBreedables()
 {
 	if (BreedingZone == nullptr)
 	{
@@ -221,7 +221,7 @@ void UPangeaBreedingFarmComponent::RefreshContainedBreedables()
 	UE_LOG(LogTemp, Warning, TEXT("RefreshContainedBreedables - found %d breedables inside %s"), AddedCount, *GetOwner()->GetName());
 }
 
-void UPangeaBreedingFarmComponent::ApplyFertilityCooldowns(
+void UPangeaBreedingStableComponent::ApplyFertilityCooldowns(
 	UPangeaBreedableComponent* Male, UPangeaBreedableComponent* Female, const UPangeaBreedingFragment* BreedingFragment)
 {
 	const float Cooldown = BreedingFragment->Fertility.FertilityCooldownSeconds;
@@ -238,7 +238,7 @@ void UPangeaBreedingFarmComponent::ApplyFertilityCooldowns(
 	}
 }
 
-APangeaEggActor* UPangeaBreedingFarmComponent::SpawnEgg(UPangeaBreedableComponent* Male,
+APangeaEggActor* UPangeaBreedingStableComponent::SpawnEgg(UPangeaBreedableComponent* Male,
 	UPangeaBreedableComponent* Female,
 	UPangeaCreatureDefinition* CreatureDefinition,
 	const UPangeaBreedingFragment* BreedingFragment)
@@ -252,7 +252,7 @@ APangeaEggActor* UPangeaBreedingFarmComponent::SpawnEgg(UPangeaBreedableComponen
 	return SpawnIncubatingEgg(Male->BuildParentSnapshot(), Female->BuildParentSnapshot(), StrategyToUse, CreatureDefinition, BreedingFragment);
 }
 
-int32 UPangeaBreedingFarmComponent::IncubateCarriedEggs(APawn* Carrier)
+int32 UPangeaBreedingStableComponent::IncubateCarriedEggs(APawn* Carrier)
 {
 	UACFInventoryComponent* const Inventory = IsValid(Carrier) ? Carrier->FindComponentByClass<UACFInventoryComponent>() : nullptr;
 	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || Inventory == nullptr)
@@ -305,19 +305,20 @@ int32 UPangeaBreedingFarmComponent::IncubateCarriedEggs(APawn* Carrier)
 	if (IncubatedCount > 0)
 	{
 		UPangeaProgressionLibrary::ShowNotification(Carrier,
-			FText::Format(NSLOCTEXT("PangeaBreeding", "EggsPlaced", "{0}|plural(one=The egg is,other=The eggs are) incubating in the farm."), IncubatedCount));
+			FText::Format(
+				NSLOCTEXT("PangeaBreeding", "EggsPlaced", "{0}|plural(one=The egg is,other=The eggs are) incubating in the stable."), IncubatedCount));
 	}
 
 	if (bNoPlace)
 	{
 		UPangeaProgressionLibrary::ShowNotification(
-			Carrier, NSLOCTEXT("PangeaBreeding", "NoPlaceForEgg", "The farm is full. You keep the egg until there is a free place."));
+			Carrier, NSLOCTEXT("PangeaBreeding", "NoPlaceForEgg", "The stable is full. You keep the egg until there is a free place."));
 	}
 
 	return IncubatedCount;
 }
 
-APangeaEggActor* UPangeaBreedingFarmComponent::SpawnIncubatingEgg(const FParentSnapshot& ParentA,
+APangeaEggActor* UPangeaBreedingStableComponent::SpawnIncubatingEgg(const FParentSnapshot& ParentA,
 	const FParentSnapshot& ParentB,
 	UPangeaGeneticStrategy* Strategy,
 	UPangeaCreatureDefinition* CreatureDefinition,
@@ -334,8 +335,8 @@ APangeaEggActor* UPangeaBreedingFarmComponent::SpawnIncubatingEgg(const FParentS
 	Params.Owner = GetOwner();
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	const APangeaBreedingFarmActor* const Farm = Cast<APangeaBreedingFarmActor>(GetOwner());
-	const FVector NestLocation = Farm != nullptr ? Farm->Nest->GetComponentLocation() : GetOwner()->GetActorLocation();
+	const APangeaBreedingStableActor* const Stable = Cast<APangeaBreedingStableActor>(GetOwner());
+	const FVector NestLocation = Stable != nullptr ? Stable->Nest->GetComponentLocation() : GetOwner()->GetActorLocation();
 	const FVector SpawnLocation = NestLocation + FindFreeNestSpot(NestLocation);
 	const ECreatureGender MissingGender = GetMissingGender(*CreatureDefinition);
 	APangeaEggActor* const Egg = GetWorld()->SpawnActor<APangeaEggActor>(EggClassToSpawn, SpawnLocation, FRotator::ZeroRotator, Params);
@@ -358,9 +359,9 @@ APangeaEggActor* UPangeaBreedingFarmComponent::SpawnIncubatingEgg(const FParentS
 	return Egg;
 }
 
-FVector UPangeaBreedingFarmComponent::FindFreeNestSpot(const FVector& NestLocation) const
+FVector UPangeaBreedingStableComponent::FindFreeNestSpot(const FVector& NestLocation) const
 {
-	// A ring, then the middle. shortcut: from the eighth egg on they overlap, add a second ring when a farm needs more.
+	// A ring, then the middle. shortcut: from the eighth egg on they overlap, add a second ring when a stable needs more.
 	const int32 SpotsInRing = 6;
 	const FVector Ring(48.0, 0.0, 0.0);
 	const double EggSpace = 35.0;
@@ -379,7 +380,7 @@ FVector UPangeaBreedingFarmComponent::FindFreeNestSpot(const FVector& NestLocati
 	return FVector::ZeroVector;
 }
 
-bool UPangeaBreedingFarmComponent::IsReadyToBreed(const UPangeaBreedableComponent* Breedable)
+bool UPangeaBreedingStableComponent::IsReadyToBreed(const UPangeaBreedableComponent* Breedable)
 {
 	if (!IsValid(Breedable) || Breedable->GetOwner() == nullptr || Breedable->GetGrowth() < 1.0f)
 	{
@@ -392,15 +393,15 @@ bool UPangeaBreedingFarmComponent::IsReadyToBreed(const UPangeaBreedableComponen
 	return Tameable != nullptr && Tameable->GetTameState() == ETameState::Tamed;
 }
 
-bool UPangeaBreedingFarmComponent::CanBreedHere(const UPangeaBreedableComponent* Breedable) const
+bool UPangeaBreedingStableComponent::CanBreedHere(const UPangeaBreedableComponent* Breedable) const
 {
 	const APDDinosaurBase* const Creature = IsReadyToBreed(Breedable) ? Cast<APDDinosaurBase>(Breedable->GetOwner()) : nullptr;
-	return Creature != nullptr && Creature->IsAtFarm() && Creature->IsAlive() && ContainedBreedables.Contains(Breedable);
+	return Creature != nullptr && Creature->IsAtStable() && Creature->IsAlive() && ContainedBreedables.Contains(Breedable);
 }
 
-int32 UPangeaBreedingFarmComponent::GetUsedSlots() const
+int32 UPangeaBreedingStableComponent::GetUsedSlots() const
 {
-	// shortcut: every farm shares one herd and one level; give each creature its farm when the game gets a second one.
+	// shortcut: every stable shares one herd and one level; give each creature its stable when the game gets a second one.
 	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(this);
 	int32 Used = GetEggs().Num() + (Commander != nullptr ? Commander->GetHerd(true).Num() : 0);
 	for (const UPangeaBreedableComponent* const Breedable : ContainedBreedables)
@@ -414,15 +415,15 @@ int32 UPangeaBreedingFarmComponent::GetUsedSlots() const
 	return Used;
 }
 
-bool UPangeaBreedingFarmComponent::HasFreeSlot() const
+bool UPangeaBreedingStableComponent::HasFreeSlot() const
 {
 	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(this);
-	return Commander == nullptr || GetUsedSlots() < Commander->GetFarmLevelRules().FarmSlots;
+	return Commander == nullptr || GetUsedSlots() < Commander->GetStableLevelRules().StableSlots;
 }
 
-bool UPangeaBreedingFarmComponent::CanSendToFarm(const APDDinosaurBase* Creature, FText& OutReason) const
+bool UPangeaBreedingStableComponent::CanSendToStable(const APDDinosaurBase* Creature, FText& OutReason) const
 {
-	if (!IsValid(Creature) || !Creature->IsTamed() || Creature->IsAtFarm())
+	if (!IsValid(Creature) || !Creature->IsTamed() || Creature->IsAtStable())
 	{
 		return false;
 	}
@@ -453,22 +454,22 @@ bool UPangeaBreedingFarmComponent::CanSendToFarm(const APDDinosaurBase* Creature
 
 	if (!HasFreeSlot())
 	{
-		OutReason = NSLOCTEXT("PangeaBreeding", "SendFull", "No free place at the farm");
+		OutReason = NSLOCTEXT("PangeaBreeding", "SendFull", "No free place at the stable");
 		return false;
 	}
 
 	return true;
 }
 
-bool UPangeaBreedingFarmComponent::SendToFarm(APDDinosaurBase* Creature, FText& OutReason)
+bool UPangeaBreedingStableComponent::SendToStable(APDDinosaurBase* Creature, FText& OutReason)
 {
-	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || BreedingZone == nullptr || !CanSendToFarm(Creature, OutReason))
+	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || BreedingZone == nullptr || !CanSendToStable(Creature, OutReason))
 	{
 		return false;
 	}
 
 	const FVector Spot = FindYardSpot(*Creature);
-	Creature->SetAtFarm(true, Spot);
+	Creature->SetAtStable(true, Spot);
 
 	// One that is close walks in through the gate. The rest would arrive long after the player has left.
 	const double WalkingDistance = 3000.0;
@@ -481,9 +482,9 @@ bool UPangeaBreedingFarmComponent::SendToFarm(APDDinosaurBase* Creature, FText& 
 	return true;
 }
 
-FVector UPangeaBreedingFarmComponent::FindYardSpot(const APDDinosaurBase& Creature) const
+FVector UPangeaBreedingStableComponent::FindYardSpot(const APDDinosaurBase& Creature) const
 {
-	const APangeaBreedingFarmActor* const Farm = Cast<APangeaBreedingFarmActor>(GetOwner());
+	const APangeaBreedingStableActor* const Stable = Cast<APangeaBreedingStableActor>(GetOwner());
 	const double FenceGap = 400.0;
 	const double NestGap = 350.0;
 	const double CreatureGap = 550.0;
@@ -496,10 +497,10 @@ FVector UPangeaBreedingFarmComponent::FindYardSpot(const APDDinosaurBase& Creatu
 	for (int32 Attempt = 0; Attempt < MaxAttempts; ++Attempt)
 	{
 		Spot = Zone.TransformPosition(FVector(FMath::FRandRange(-Free.X, Free.X), FMath::FRandRange(-Free.Y, Free.Y), 0.0));
-		bool bFree = Farm == nullptr || FVector::Dist2D(Spot, Farm->Nest->GetComponentLocation()) > NestGap;
+		bool bFree = Stable == nullptr || FVector::Dist2D(Spot, Stable->Nest->GetComponentLocation()) > NestGap;
 		for (const APDDinosaurBase* const Other : TActorRange<APDDinosaurBase>(GetWorld()))
 		{
-			bFree &= Other == &Creature || !Other->IsAtFarm() || FVector::Dist2D(Spot, Other->GetFarmSpot()) > CreatureGap;
+			bFree &= Other == &Creature || !Other->IsAtStable() || FVector::Dist2D(Spot, Other->GetStableSpot()) > CreatureGap;
 		}
 
 		if (bFree)
@@ -508,20 +509,20 @@ FVector UPangeaBreedingFarmComponent::FindYardSpot(const APDDinosaurBase& Creatu
 		}
 	}
 
-	if (Farm != nullptr)
+	if (Stable != nullptr)
 	{
-		Farm->FindGround(Spot, Spot);
+		Stable->FindGround(Spot, Spot);
 	}
 
 	return Spot;
 }
 
-void UPangeaBreedingFarmComponent::StrollInYard()
+void UPangeaBreedingStableComponent::StrollInYard()
 {
 	TArray<APDDinosaurBase*> Idle;
 	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
 	{
-		if (Creature->IsAtFarm() && Creature->IsAlive() && !Creature->IsAtWork() && !Creature->IsFighting() && BreedingZone->IsOverlappingActor(Creature))
+		if (Creature->IsAtStable() && Creature->IsAlive() && !Creature->IsAtWork() && !Creature->IsFighting() && BreedingZone->IsOverlappingActor(Creature))
 		{
 			Idle.Add(Creature);
 		}
@@ -530,11 +531,11 @@ void UPangeaBreedingFarmComponent::StrollInYard()
 	if (!Idle.IsEmpty())
 	{
 		APDDinosaurBase* const Creature = Idle[FMath::RandHelper(Idle.Num())];
-		Creature->SetAtFarm(true, FindYardSpot(*Creature));
+		Creature->SetAtStable(true, FindYardSpot(*Creature));
 	}
 }
 
-bool UPangeaBreedingFarmComponent::IsInYard(const FVector& Location) const
+bool UPangeaBreedingStableComponent::IsInYard(const FVector& Location) const
 {
 	if (BreedingZone == nullptr)
 	{
@@ -546,12 +547,12 @@ bool UPangeaBreedingFarmComponent::IsInYard(const FVector& Location) const
 	return FMath::Abs(Local.X) <= Extent.X && FMath::Abs(Local.Y) <= Extent.Y;
 }
 
-void UPangeaBreedingFarmComponent::ShelterResidents()
+void UPangeaBreedingStableComponent::ShelterResidents()
 {
 	TArray<APDDinosaurBase*> Residents;
 	for (APDDinosaurBase* const Creature : TActorRange<APDDinosaurBase>(GetWorld()))
 	{
-		if (Creature->IsAtFarm() && Creature->IsAlive() && !Creature->IsAtWork() && IsInYard(Creature->GetActorLocation()))
+		if (Creature->IsAtStable() && Creature->IsAlive() && !Creature->IsAtWork() && IsInYard(Creature->GetActorLocation()))
 		{
 			Residents.Add(Creature);
 		}
@@ -589,7 +590,7 @@ void UPangeaBreedingFarmComponent::ShelterResidents()
 	}
 }
 
-TArray<APangeaEggActor*> UPangeaBreedingFarmComponent::GetEggs() const
+TArray<APangeaEggActor*> UPangeaBreedingStableComponent::GetEggs() const
 {
 	TArray<APangeaEggActor*> Eggs;
 	if (BreedingZone == nullptr || GetWorld() == nullptr)
@@ -611,7 +612,7 @@ TArray<APangeaEggActor*> UPangeaBreedingFarmComponent::GetEggs() const
 	return Eggs;
 }
 
-FText UPangeaBreedingFarmComponent::GetStatusText() const
+FText UPangeaBreedingStableComponent::GetStatusText() const
 {
 	const TArray<APangeaEggActor*> Eggs = GetEggs();
 	if (!Eggs.IsEmpty())
@@ -664,7 +665,7 @@ FText UPangeaBreedingFarmComponent::GetStatusText() const
 						 : NSLOCTEXT("PangeaBreeding", "StatusEmpty", "Bring an egg or a creature");
 }
 
-ECreatureGender UPangeaBreedingFarmComponent::GetMissingGender(const UPangeaCreatureDefinition& Species) const
+ECreatureGender UPangeaBreedingStableComponent::GetMissingGender(const UPangeaCreatureDefinition& Species) const
 {
 	bool bHasMale = false;
 	bool bHasFemale = false;
@@ -674,7 +675,7 @@ ECreatureGender UPangeaBreedingFarmComponent::GetMissingGender(const UPangeaCrea
 		bHasFemale |= Gender == ECreatureGender::Female;
 	};
 
-	// Everywhere, not only in the farm: the player may be riding the first one.
+	// Everywhere, not only in the stable: the player may be riding the first one.
 	for (TActorIterator<APDDinosaurBase> Dinosaur(GetWorld()); Dinosaur; ++Dinosaur)
 	{
 		const UPangeaBreedableComponent* const Breedable = Dinosaur->FindComponentByClass<UPangeaBreedableComponent>();

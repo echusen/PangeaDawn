@@ -18,7 +18,7 @@
 #include "ARSFunctionLibrary.h"
 #include "ARSTypes.h"
 #include "Characters/PDDinosaurBase.h"
-#include "Components/PangeaBreedingFarmComponent.h"
+#include "Components/PangeaBreedingStableComponent.h"
 #include "Data/ACFCharacterInitializerComponent.h"
 #include "Definitions/PangeaBreedingFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
@@ -336,9 +336,9 @@ FParentSnapshot UPangeaBreedableComponent::BuildParentSnapshot() const
 	return Snapshot;
 }
 
-APangeaEggActor* UPangeaBreedableComponent::BreedWith(UPangeaBreedableComponent* OtherParent, UPangeaBreedingFarmComponent* Farm)
+APangeaEggActor* UPangeaBreedableComponent::BreedWith(UPangeaBreedableComponent* OtherParent, UPangeaBreedingStableComponent* Stable)
 {
-	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || !IsValid(OtherParent) || !IsValid(Farm) || OtherParent == this
+	if (GetOwner() == nullptr || !GetOwner()->HasAuthority() || !IsValid(OtherParent) || !IsValid(Stable) || OtherParent == this
 		|| !IPDBreedableInterface::Execute_IsFertile(this) || !IPDBreedableInterface::Execute_IsFertile(OtherParent))
 	{
 		return nullptr;
@@ -351,7 +351,7 @@ APangeaEggActor* UPangeaBreedableComponent::BreedWith(UPangeaBreedableComponent*
 		return nullptr;
 	}
 
-	APangeaEggActor* const Egg = Gender == ECreatureGender::Male ? Farm->TryBreed(this, OtherParent) : Farm->TryBreed(OtherParent, this);
+	APangeaEggActor* const Egg = Gender == ECreatureGender::Male ? Stable->TryBreed(this, OtherParent) : Stable->TryBreed(OtherParent, this);
 	if (Egg != nullptr)
 	{
 		OnBred.Broadcast(Egg, OtherParent->GetOwner());
@@ -1015,7 +1015,7 @@ void UPangeaBreedableComponent::BecomeAdult(const UPangeaGrowthFragment& Fragmen
 			Tameable->BecomeTame(Keeper);
 
 			// It lives where it grew up until the player takes it along. It keeps the place its egg already had.
-			AdultCreature->SetAtFarm(true, AdultCreature->GetActorLocation());
+			AdultCreature->SetAtStable(true, AdultCreature->GetActorLocation());
 		}
 	}
 
@@ -1023,7 +1023,8 @@ void UPangeaBreedableComponent::BecomeAdult(const UPangeaGrowthFragment& Fragmen
 	{
 		const float MessageSeconds = 5.0f;
 		UPangeaProgressionLibrary::ShowNotification(Keeper,
-			FText::Format(NSLOCTEXT("PangeaBreeding", "GrownUp", "Your {0} is fully grown and lives at the farm"), AdultCreature != nullptr ? AdultCreature->GetCharacterName() : FText::GetEmpty()),
+			FText::Format(NSLOCTEXT("PangeaBreeding", "GrownUp", "Your {0} is fully grown and lives at the stable"),
+				AdultCreature != nullptr ? AdultCreature->GetCharacterName() : FText::GetEmpty()),
 			MessageSeconds);
 	}
 

@@ -54,7 +54,7 @@ Repository layout is different from historical submodule assumptions:
 | PangeaCore | Primary definitions, fragments, provider interfaces | Validation and stable identity contract | Nothing yet |
 | Dinosaur | ACF character, quadruped movement, super save list, component-receiver lifecycle | Explicit ACF profile initialization, collision ownership | Reflective sample-stat fallback |
 | Taming | Definition resolution, ACF inventory/team/actions, guarded results, safe restoration | Authority, ownership, attempt protocol, eligibility results | Class-map and legacy UI fallback configuration |
-| Breeding | Farm checks, genetic strategy, max-stat inheritance, inherited Gameplay Effect | Durable state, egg replication, timers and restore hooks | Legacy species configuration after loader/reference audit |
+| Breeding | Stable checks, genetic strategy, max-stat inheritance, inherited Gameplay Effect | Durable state, egg replication, timers and restore hooks | Legacy species configuration after loader/reference audit |
 | Base | Requirement/action objects, fragments, player-context quest checks | Replay policy, authoritative commit and failure handling | Stale comments/setup instructions |
 | Mining | Authoritative simulation, ACF storage, presentation/UI separation, cost aggregation | Fractional output/time, RPC ownership, engine-private dependency | Redundant fields after proving runtime non-use |
 | Hunting | Bounded history, visual pool, ACF aim/crouch and server identification | Single injection owner, discovery policy, spatial lookup | Module fallback injection after supported paths are verified |

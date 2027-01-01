@@ -5,7 +5,7 @@
 
 #include "PangeaBreedingSettings.generated.h"
 
-/** Life at the farm, and how children take after their parents, for every species. Chances of one species are in its creature definition. Edit it in the Project Settings under Pangea; every value applies at once. */
+/** Life at the stable, and how children take after their parents, for every species. Chances of one species are in its creature definition. Edit it in the Project Settings under Pangea; every value applies at once. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Breeding"))
 class PANGEABREEDINGSYSTEM_API UPangeaBreedingSettings : public UDeveloperSettings
 {
@@ -17,8 +17,8 @@ public:
 		return TEXT("Pangea");
 	}
 
-	/** Every so many seconds one creature of the farm walks to another place in the yard. With 0 they stand still. Applies when the level starts. */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Farm", meta = (ClampMin = "0.0", Units = "s"))
+	/** Every so many seconds one creature of the stable walks to another place in the yard. With 0 they stand still. Applies when the level starts. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Stable", meta = (ClampMin = "0.0", Units = "s"))
 	float StrollSeconds = 12.0f;
 
 	/** A child takes at least this share of its looks from the second parent. */

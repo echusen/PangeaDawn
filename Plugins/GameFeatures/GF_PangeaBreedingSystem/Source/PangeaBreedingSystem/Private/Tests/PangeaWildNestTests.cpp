@@ -8,7 +8,7 @@
 
 #include "Actors/PangeaWildNest.h"
 #include "Components/ACFInventoryComponent.h"
-#include "Components/PangeaBreedingFarmComponent.h"
+#include "Components/PangeaBreedingStableComponent.h"
 #include "Items/PangeaEggItem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -30,8 +30,8 @@ bool FPangeaWildNestTest::RunTest(const FString& Parameters)
 
 	APawn* const Thief = World->SpawnActor<APawn>();
 	APangeaWildNest* const Nest = World->SpawnActor<APangeaWildNest>();
-	AActor* const Farm = World->SpawnActor<AActor>();
-	if (!TestNotNull(TEXT("Thief"), Thief) || !TestNotNull(TEXT("Nest"), Nest) || !TestNotNull(TEXT("Farm"), Farm))
+	AActor* const Stable = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("Thief"), Thief) || !TestNotNull(TEXT("Nest"), Nest) || !TestNotNull(TEXT("Stable"), Stable))
 	{
 		return false;
 	}
@@ -56,11 +56,11 @@ bool FPangeaWildNestTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Loading does not refill an empty nest"), Nest->HasEgg());
 	TestTrue(TEXT("The nest state is written to saves"), APangeaWildNest::StaticClass()->FindPropertyByName(TEXT("bHasEgg"))->HasAnyPropertyFlags(CPF_SaveGame));
 
-	// The native egg item has no creature definition, so it cannot incubate. The farm must not eat it.
+	// The native egg item has no creature definition, so it cannot incubate. The stable must not eat it.
 	AddExpectedError(TEXT("has no creature definition"), EAutomationExpectedErrorFlags::Contains, 1);
-	UPangeaBreedingFarmComponent* const FarmComponent = NewObject<UPangeaBreedingFarmComponent>(Farm);
-	Farm->AddInstanceComponent(FarmComponent);
-	TestEqual(TEXT("An unusable egg does not incubate"), FarmComponent->IncubateCarriedEggs(Thief), 0);
+	UPangeaBreedingStableComponent* const StableComponent = NewObject<UPangeaBreedingStableComponent>(Stable);
+	Stable->AddInstanceComponent(StableComponent);
+	TestEqual(TEXT("An unusable egg does not incubate"), StableComponent->IncubateCarriedEggs(Thief), 0);
 	TestEqual(TEXT("The unusable egg stays in the inventory"), Inventory->GetTotalCountOfItemsByClass(UPangeaEggItem::StaticClass()), 1);
 
 	return !HasAnyErrors();

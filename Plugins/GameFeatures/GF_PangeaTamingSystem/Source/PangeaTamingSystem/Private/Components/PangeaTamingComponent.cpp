@@ -175,14 +175,14 @@ bool UPangeaTamingComponent::CheckTamePrerequisites(AActor* Instigator, FText& O
 
 	if (IsTooWild())
 	{
-		OutReason = NSLOCTEXT("PangeaTaming", "TooWild", "A grown one never trusts people. Steal an egg from a nest and raise it on the farm.");
+		OutReason = NSLOCTEXT("PangeaTaming", "TooWild", "A grown one never trusts people. Steal an egg from a nest and raise it in the stable.");
 		return false;
 	}
 
 	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(this);
 	if (Commander != nullptr && !Commander->HasFreeCompanionSlot())
 	{
-		OutReason = NSLOCTEXT("PangeaTaming", "GroupFull", "You have no place for another companion. Leave one at the farm, or upgrade the farm.");
+		OutReason = NSLOCTEXT("PangeaTaming", "GroupFull", "You have no place for another companion. Leave one at the stable, or upgrade the stable.");
 		return false;
 	}
 

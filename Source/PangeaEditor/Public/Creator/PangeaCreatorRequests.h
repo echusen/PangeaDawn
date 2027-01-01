@@ -123,8 +123,8 @@ enum class EPangeaPlaceKind : uint8
 	/** Buildings that appear when the village grows. The level needs a village. */
 	Facility,
 
-	/** A farm for tamed creatures and eggs. */
-	Farm,
+	/** A stable for tamed creatures and eggs. */
+	Stable,
 
 	/** A bench or fire to rest at. */
 	RestPoint,

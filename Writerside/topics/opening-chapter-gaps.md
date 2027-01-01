@@ -48,7 +48,7 @@ All 85 dialogue lines of the December board were compared with the quest assets 
 | 16 | Crafting lures from feathers and bindings from reeds | N0083, N0107, N0111 | Exists (partial) | ACF `CraftingSystem` with blacksmith recipes (axe, shield, bow, arrows, iron sword). The feathers and reeds items exist. | Lure and binding items, and their recipes on the NPC crafters. |
 | 17 | Blacksmith whose identity and ware quality depend on the father's fate | N0113 | Exists (partial) | BaseUpgrade facility groups (`BP_FG_Blacksmith`). His greeting depends on `FatherTreatment`. | The daughter takes over the forge when the father dies (needs bodies); ware-quality tiers. |
 | 18 | Wounded party NPCs and a healer (the Druwid) | N0024, N0028, N0052 | Missing | Nothing. | A wounded-NPC state, Druwid healing, and the daughter's father lives/dies over time. |
-| 19 | Rounding up creatures for farming; population set by fled vs slain Doros | `n_109947`, `n_410087` | Exists (partial) | Taming, breeding, farm actor. | Herd roundup plus spawn density read from the Doro counters. |
+| 19 | Rounding up creatures for farming; population set by fled vs slain Doros | `n_109947`, `n_410087` | Exists (partial) | Taming, breeding, stable actor. | Herd roundup plus spawn density read from the Doro counters. |
 
 ## Content gaps (not systems)
 

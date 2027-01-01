@@ -17,7 +17,7 @@ The tables below include this work. Everything in this list was played in SC_Dem
 |---|---|
 | Wild nests, egg stealing | Works. The parents attack within a second and calm down 8 seconds after they lose the player. |
 | Settlement costs, perks, stages | Levels 1 and 2 cost stone and branches. Each adds visible buildings. |
-| Creature stats, creature log | Inherited stats on the farm page. Watching an identified creature with the hunter senses shows its name, health, strength and endurance. Crouching and holding the hunter senses (right click) on a creature for 10 seconds identifies it. Looking alone does nothing. It also works with a weapon drawn. |
+| Creature stats, creature log | Inherited stats on the stable page. Watching an identified creature with the hunter senses shows its name, health, strength and endurance. Crouching and holding the hunter senses (right click) on a creature for 10 seconds identifies it. Looking alone does nothing. It also works with a weapon drawn. |
 | Resource nodes | Stone, branches and fruit in three areas, gathered by holding E for about 4.5 seconds. |
 | Blacksmith | Own character, forge, anvil and axe recipe. |
 | Taming feedback, second experience | The game says why taming cannot start. Since 2026-12-29 a wild Triceratops cannot be tamed; it is raised from a stolen egg. |
@@ -66,14 +66,14 @@ Found during this work:
    - **Creatures had a worse form of this. Fixed 2026-12-23.** ACF's ragdoll follows a bone named `Pelvis`, which the creature rigs do not have. After a heavy hit a Triceratops rose and spun like a helicopter (7.7 cm and 90 degrees per frame) and a Ceratosaurus sank through the ground. The creature Blueprints now name the right bone (`Root_M`, or `Root` for the Ceratosaurus and Korro), and hits no longer knock creatures down.
    - **Killed creatures stayed on their feet. Fixed 2026-12-23.** They had no death animation, so nothing happened and the Triceratops and Ceratosaurus stood there for good. They now fall as a ragdoll. The Ceratosaurus uses its own physics asset, `PHYS_Pangea_Ceratosaurus`, because the original made it sink into the ground.
 3. ~~The Map tab of the in-game menu is a blank page.~~ Fixed 2026-12-23: `MapArea_Demo` covers 400 by 400 metres around the camp and shows a baked top-down picture. ACF ignores areas with priority 0, and it misses the area the player starts in, so `BP_Pangea_Player` selects that area half a second after it begins play. Bake the picture again when the terrain changes.
-4. ~~Creature and egg icons on the farm page are blank. The axe icon is almost invisible.~~ Fixed 2026-12-23: 14 icons in `/Game/_Game/UI/Icons`, rendered from the real meshes. The parchments and the feathers share the bag icon, like their pickup mesh.
+4. ~~Creature and egg icons on the stable page are blank. The axe icon is almost invisible.~~ Fixed 2026-12-23: 14 icons in `/Game/_Game/UI/Icons`, rendered from the real meshes. The parchments and the feathers share the bag icon, like their pickup mesh.
 5. The orange office chair near the settlement is `SO_Chair`, a sit spot from the NPC routine test. It is not the settlement marker, as this list said before. It still needs a fitting mesh.
 
 ## Summary
 
 - The tutorial chain and every side quest can be finished. One side-quest soft-lock was found and fixed.
 - Before the audit no placed dinosaur could attack. Their stats were never initialised (50 health, 10 stamina) and an attack costs 32 stamina. This is fixed.
-- Breeding failed in about half of all sessions, because both farm Triceratops could roll the same sex. This is fixed, together with three hatchling bugs.
+- Breeding failed in about half of all sessions, because both Triceratops in the stable could roll the same sex. This is fixed, together with three hatchling bugs.
 
 ## Tab 1: current mechanics
 
@@ -100,11 +100,11 @@ Found during this work:
 | Passive, aggressive, tamed NPCs | Yes | Yes | Played | |
 | Roaming, enemy respawns, respawn areas | Yes | Yes | Assets only | |
 | NPC attributes | Medium, no | Partly | Played | Each species now has its own attribute row. Values are placeholders. Watching an identified creature with the hunting sense shows its stats. |
-| Spawning eggs when bred | High, no | Yes | Played | The farm spawns an egg. The egg mesh is a white cube. |
+| Spawning eggs when bred | High, no | Yes | Played | The stable spawns an egg. The egg mesh is a white cube. |
 | Spawning eggs near wild parents, stealing eggs | High, no | Yes, new | Played | One Triceratops nest, raided once by a Ceratosaurus. |
 | Incubation with attributes | Yes | Yes | Played | 5 seconds. Child health 450 from two 450 parents. |
 | Befriending | Yes | Yes | Played | Two experiences: a timing minigame while feeding (Triceratops, Korro, Taco), and a struggle that the player has to win (Meddylos). |
-| Breeding | Yes | Yes | Played | The page opens at the farm. The pairing was started by script. |
+| Breeding | Yes | Yes | Played | The page opens at the stable. The pairing was started by script. |
 | Storing resources | Yes | Yes | Assets only | `BP_Pangea_MiningStockpile_HybridPrototype`, next to the better mine. |
 | Upgrading buildings | Yes | Yes | Played | The Upgrade button raised level 0 to 1 and the Blacksmith vendor appeared. Both levels now cost resources and show a notification. |
 | Settlement attributes | High, ongoing | Partly, new | Played | The page lists costs, the perk and the new facilities. No settlement statistics. |
@@ -137,7 +137,7 @@ Found during this work:
 | Stronger creature gives access to a dangerous region | Works: the miasma ring kills a player on foot, a mount crosses it |
 | Mining site where a suitable creature improves productivity | Prototype, played 2026-12-24: a tamed creature in the mine raises the output |
 | Production upgrades settlement and equipment | Works with gathered resources. Iron makes the blacksmith's Iron Sword |
-| Show creature stats, so the player hunts better breeders | On the farm page. Wild creatures show them through the hunter senses once identified |
+| Show creature stats, so the player hunts better breeders | On the stable page. Wild creatures show them through the hunter senses once identified |
 | Blacksmith unlock gives better items | Partly. Crafting an axe works. Item quality does not depend on the settlement |
 | Events, for example a Cerato approaching a nest | Works: the nest raid, played twice |
 | Experience for non-combat actions | Quests, identifying, taming, eggs and gathering |
@@ -185,7 +185,7 @@ Since 2026-12-29 the side quests also have Persuasion and Intimidation answers, 
 | ClearDoros could not finish when Doros fled | Fled Doros count | Yes |
 | Death was a dead end | Respawn at the PlayerStart | Yes |
 | Shift held before moving did not sprint | The sprint request is queued | Yes, 500 to 650 cm/s |
-| Both farm Triceratops could be the same sex | Actor tags `Pangea.Male` and `Pangea.Female`, read by `BP_Pangea_Triceratops` | Yes |
+| Both Triceratops in the stable could be the same sex | Actor tags `Pangea.Male` and `Pangea.Female`, read by `BP_Pangea_Triceratops` | Yes |
 | Hatchlings froze in mid-air without AI | Spawned hatchlings get a controller, and the egg is placed on the ground | Yes |
 | Child health was limited to 50 | Limit raised to 1000 in `CD_Triceratops` | Yes, 450 |
 | Health bars said "ACF Dude" | Names set for all dinosaurs | Yes |
@@ -211,7 +211,7 @@ Since 2026-12-29 the side quests also have Persuasion and Intimidation answers, 
 6. ~~The prompt stays on "Tame" after a successful tame.~~ Fixed 2026-12-23.
 7. ~~The Desperate Man's help has no effect.~~ Fixed 2026-12-29: he gives 2 timber when the shrine is finished. After the palisade is built they are only spare material.
 8. ~~Respawn does not use the discovered shrine.~~ Fixed 2026-12-23.
-9. ~~The farm's breeding zone is drawn as a red wire box.~~ Fixed 2026-12-23.
+9. ~~The stable's breeding zone is drawn as a red wire box.~~ Fixed 2026-12-23.
 10. The village prompt says "Upgrade Village 2".
 11. "ACF Sword" still has its sample name and an almost invisible icon. The Pangea weapons have their own icons.
 12. Large creatures use a round capsule that keeps the player away from their flanks. Measured distance from the closest standing spot to the body: up to 135 cm for the Triceratops and 95 cm for the Cerato. Side attacks may miss.

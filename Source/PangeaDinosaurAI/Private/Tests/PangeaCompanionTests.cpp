@@ -53,11 +53,11 @@ bool FPangeaCompanionOrderTest::RunTest(const FString& Parameters)
 		Creature->SetWorkplace(Creature, Place);
 		TestFalse(TEXT("A wild creature cannot be put to work"), Creature->IsAtWork());
 
-		Creature->SetAtFarm(true, Place);
-		TestFalse(TEXT("A wild creature does not live at the farm"), Creature->IsAtFarm());
+		Creature->SetAtStable(true, Place);
+		TestFalse(TEXT("A wild creature does not live at the stable"), Creature->IsAtStable());
 	}
 
-	for (const TCHAR* const Name : { TEXT("CompanionOrder"), TEXT("OrderedPlace"), TEXT("bAtFarm"), TEXT("FarmSpot") })
+	for (const TCHAR* const Name : { TEXT("CompanionOrder"), TEXT("OrderedPlace"), TEXT("bAtStable"), TEXT("StableSpot") })
 	{
 		const FProperty* const Property = FindFProperty<FProperty>(APDDinosaurBase::StaticClass(), Name);
 		TestTrue(FString::Printf(TEXT("%s is saved"), Name), Property != nullptr && Property->HasAnyPropertyFlags(CPF_SaveGame));
@@ -68,21 +68,21 @@ bool FPangeaCompanionOrderTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FPangeaFarmLevelTest, "Pangea.Companions.FarmLevels", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FPangeaFarmLevelTest::RunTest(const FString& Parameters)
+	FPangeaStableLevelTest, "Pangea.Companions.StableLevels", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPangeaStableLevelTest::RunTest(const FString& Parameters)
 {
-	const TArray<FPangeaFarmLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->FarmLevels;
-	TestTrue(TEXT("The farm has a level to upgrade to"), Levels.Num() > 1);
+	const TArray<FPangeaStableLevel>& Levels = GetDefault<UPangeaCompanionSettings>()->StableLevels;
+	TestTrue(TEXT("The stable has a level to upgrade to"), Levels.Num() > 1);
 
 	const int32 PairAndEgg = 3;
 	const int32 RowsOnHud = 6;
 	for (int32 Index = 0; Index < Levels.Num(); ++Index)
 	{
-		TestTrue(TEXT("A pair and its egg fit"), Levels[Index].FarmSlots >= PairAndEgg);
+		TestTrue(TEXT("A pair and its egg fit"), Levels[Index].StableSlots >= PairAndEgg);
 		TestTrue(TEXT("The HUD shows every companion"), Levels[Index].CompanionSlots <= RowsOnHud);
 		if (Index > 0)
 		{
-			TestTrue(TEXT("A level brings more places"), Levels[Index].FarmSlots > Levels[Index - 1].FarmSlots);
+			TestTrue(TEXT("A level brings more places"), Levels[Index].StableSlots > Levels[Index - 1].StableSlots);
 			TestFalse(TEXT("A level costs something"), Levels[Index].Cost.IsEmpty());
 		}
 
@@ -93,8 +93,8 @@ bool FPangeaFarmLevelTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	const FProperty* const Level = FindFProperty<FProperty>(UPangeaCompanionCommandComponent::StaticClass(), TEXT("FarmLevel"));
-	TestTrue(TEXT("The farm level is saved"), Level != nullptr && Level->HasAnyPropertyFlags(CPF_SaveGame));
+	const FProperty* const Level = FindFProperty<FProperty>(UPangeaCompanionCommandComponent::StaticClass(), TEXT("StableLevel"));
+	TestTrue(TEXT("The stable level is saved"), Level != nullptr && Level->HasAnyPropertyFlags(CPF_SaveGame));
 
 	// ACF saves only the components in this list, and says nothing about the others.
 	const UClass* const PlayerClass = LoadClass<AActor>(nullptr,

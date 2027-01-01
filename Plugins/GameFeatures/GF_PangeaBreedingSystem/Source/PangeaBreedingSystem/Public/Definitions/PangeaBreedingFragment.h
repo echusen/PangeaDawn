@@ -136,7 +136,7 @@ class PANGEABREEDINGSYSTEM_API UPangeaBreedingFragment : public UPangeaDefinitio
 	GENERATED_BODY()
 
 public:
-	/** Egg actor spawned when this species breeds. The farm's default egg class is used when unset. */
+	/** Egg actor spawned when this species breeds. The stable's default egg class is used when unset. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Breeding|Egg")
 	TSubclassOf<APangeaEggActor> EggActorClass;
 
@@ -144,7 +144,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Breeding|Egg")
 	TObjectPtr<UPangeaCreatureDefinition> OffspringCreatureDefinition;
 
-	/** Strategy class that combines the parents' genetic traits. The farm's strategy is used when unset. */
+	/** Strategy class that combines the parents' genetic traits. The stable's strategy is used when unset. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Breeding|Genetics")
 	TSubclassOf<UPangeaGeneticStrategy> GeneticStrategyClass;
 

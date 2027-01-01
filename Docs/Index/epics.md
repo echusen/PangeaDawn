@@ -63,7 +63,7 @@ Full detail per row: `Writerside/topics/opening-chapter-gaps.md`. The user asked
 | E2-16 | Crafting lures and bindings | ACF `CraftingSystem`, blacksmith recipes | Open: no lure or binding recipes |
 | E2-17 | Blacksmith depends on father's fate | `BP_FG_Blacksmith`, `DLG_Pangea_Blacksmith` | Partial: greeting reads `FatherTreatment`. Open: daughter as blacksmith, ware quality |
 | E2-18 | Wounded NPCs and the Druwid healer | none | Open |
-| E2-19 | Creature roundup, population from Doro counters | taming, breeding, farm | Partial |
+| E2-19 | Creature roundup, population from Doro counters | taming, breeding, stable | Partial |
 
 ## E3. Mining
 
@@ -100,13 +100,13 @@ Docs: `breeding-system.md`, `breeding-genetics.md`. Record: `acf-breeding-persis
 
 | Story | Status |
 |---|---|
-| E5-1 Farm, egg, incubation, fertility cooldown | Done |
+| E5-1 Stable, egg, incubation, fertility cooldown | Done |
 | E5-2 Genetics: traits, material colour and scalar inheritance, stat inheritance | Done |
-| E5-4 Demo pair in SC_Demo | Replaced 2026-12-29: the pair is gone, the farm is a fenced yard, and a Triceratops only comes from an egg. Before, 2026-12-22: actor tags `Pangea.Male` and `Pangea.Female` fix the sex of the two farm Triceratops; egg placed on the ground; hatchling gets AI, name and inherited health |
+| E5-4 Demo pair in SC_Demo | Replaced 2026-12-29: the pair is gone, the stable is a fenced yard, and a Triceratops only comes from an egg. Before, 2026-12-22: actor tags `Pangea.Male` and `Pangea.Female` fix the sex of the two Triceratops in the stable; egg placed on the ground; hatchling gets AI, name and inherited health |
 | E5-5 Wild nests and egg stealing | Done 2026-12-22 (PIE): steal, parents attack, carry home, incubate, hatch. Nest state is saved and a Ceratosaurus raids the nest (2026-12-23) |
 | E5-6 Growing up | Built and played 2026-12-27: `UPangeaGrowthFragment`, Triceratops only, ten minutes to a tame adult, saved |
-| E5-7 Farm residents, places and farm levels | Built and played 2026-12-29: farm page with the tab Creatures, move creatures between the player and the farm, limited places, three paid levels, saved. Gamepad untested |
-| E5-8 Farm gate and shelter | Built and played 2026-12-30: gate opens for the player and tamed creatures, wild creatures ignore creatures in the yard |
+| E5-7 Stable residents, places and stable levels | Built and played 2026-12-29: stable page with the tab Creatures, move creatures between the player and the stable, limited places, three paid levels, saved. Gamepad untested |
+| E5-8 Stable gate and shelter | Built and played 2026-12-30: gate opens for the player and tamed creatures, wild creatures ignore creatures in the yard |
 | E5-3 Persistence and replication with pause-offline policy (B03) | Done: 25-test suite |
 
 ## E6. Taming
@@ -123,7 +123,7 @@ Docs: `taming-system.md`, `taming-config.md`.
 | E6-5 Companion combat | Built (ACF companion group on the player controller); a tamed Korro joined the fight in PIE 2026-12-22 |
 | E6-6 Companion orders and list | Built and played 2026-12-24: `UPangeaCompanionCommandComponent`, command wheel, HUD list; orders are saved |
 | E6-7 Mounted charge and boulders | Built 2026-12-24: `UPangeaChargeAbility`, `APangeaBreakableBoulder`, Triceratops only. Ability bar while riding (Bite, Charge, cooldown) built and played 2026-12-30: `WBP_Pangea_CreatureAbilitySlot` |
-| E6-10 Korro as a mount | Built and played 2026-12-30: ride, gallop, bite with a rider, mount in a fight, through the farm gate, dismount |
+| E6-10 Korro as a mount | Built and played 2026-12-30: ride, gallop, bite with a rider, mount in a fight, through the stable gate, dismount |
 | E6-8 Creature helps in the mine | Built and played 2026-12-24: `UMiningSiteComponent::AssignCreature`, rows on the mine page; saved |
 
 ## E7. Dinosaur AI and creature profiles
