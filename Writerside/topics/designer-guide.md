@@ -19,7 +19,9 @@ The menu bar of the level editor has a **Pangea** menu. It copies something that
 | New Creature | Five pages: start, body, animation, behaviour, create |
 | New From Template | Copies a quest, dialogue, person, item, recipe, resource, nest, mine, building or effect under a new name |
 | Place In Level | Places a creature, person, resource, pickup, quest spot, mine, building and more where the level view looks |
-| Check All Creatures | Lists setup mistakes of every creature in the Message Log |
+| Remove Content | Takes back something the menu made, with everything that belongs to it |
+| Check All Content | Lists setup mistakes of creatures, quests, dialogues and the open level in the Message Log |
+| Creature Balance | Shows the numbers of all creatures side by side, and changes them |
 
 ### New Creature
 
@@ -74,12 +76,43 @@ New tags are written to `Config/DefaultGameplayTags.ini`, so submit that file to
 
 Not in the menu: skill tree nodes, village levels, search groups and the village itself. Edit those in their own assets.
 
+### Remove Content
+
+Pick what to remove. The page lists everything that goes: assets, table rows, the creature log entry and gameplay tags. Press *Remove...* and confirm.
+
+- It is refused while something still uses it: a placed actor, a spawner, or a dialogue that names the gameplay tag of a quest. The page tells what uses what. Delete a placed actor and **save the level** first.
+- For a **breeding set**, pick the young creature. Young, egg and nest go; the adult stays and cannot breed any more.
+- Parts that another creature shares stay. Models, textures and animations always stay.
+- A copy of the files is kept in `Saved/Yarin/Backup/removed`. Submit the changed tables and `Config/DefaultGameplayTags.ini` afterwards.
+
+### Check All Content
+
+Changes nothing. Click the name in a message to go to the asset or actor. It finds:
+
+- creatures with missing bones, montages or damage traces
+- quests that share a tag or a step id, or have no row in `DT_Pangea_Quests`
+- dialogue answers with conditions, which ACF ignores there. Put them on the arrow that leads to the answer
+- items, recipes, dialogues and creatures that nothing uses
+- pickups without a mesh, things that hang more than 3 m above the ground, and actors in no World Outliner folder
+- assets that only code names, which the packaged game would miss
+
+Only the loaded part of the level is checked. Load the whole level for a full check.
+
+### Creature Balance
+
+One row per creature. Blue is less than half, orange more than twice the middle of the column. Click a heading to sort and a name to open the creature. Nothing is saved until you press *Save*. Stop the game before you change a value.
+
+- **Health** comes from *Constitution*, so change that.
+- Two dots mean that another creature shares the value. The tooltip names it.
+- **Grown size** of a young one should be its final size divided by its birth size. Too small, and it jumps when it grows up. New breeding sets get the right value.
+
 ## Test faster: the Dev Menu
 
 Start the game in the Editor and press **F7**, or open **Pangea Dev Menu** from the Tools menu. It is not part of the packaged game.
 
+- **Test setups:** **Taming**, **Hunt**, **Riding** and **Breeding** put you into that situation. Stand in the open and off your mount first. Each press spawns new creatures; *Breeding* takes you to the stable.
 - **Player:** god mode, endless stamina, unnoticed, level up, skill points, currency, stats, fly. To travel, pick a creature, person or place of the level and press **Go to place**; it also works for places that are not loaded yet.
-- **Selected character:** look at a creature or person in the game, then tame, provoke, heal, bring, kill or remove it. **Suspicious**, **Scared** and **Forget me** change what a wild creature thinks of you. The text shows what a creature senses.
+- **Selected character:** look at a creature or person in the game, then tame, provoke, heal, bring, kill or remove it. **Keep selected** holds on to it while you look elsewhere. **Suspicious**, **Scared** and **Forget me** change what a wild creature thinks of you. The text shows what a creature senses.
 - **Creatures, items, quests, story flags:** pick one from the list, then spawn, give, start, complete or set it.
 - **World:** game speed, time of day, shade, wind, mining, and a save slot of its own.
 - **Debug views:** what creatures believe, how far they [see, hear and smell](creature-senses.md#see-the-ranges) and what they look at, attack traces, AI, navigation, collision, frame rate.
@@ -95,7 +128,7 @@ Project Settings > Pangea has one page per topic. The values are saved in `Confi
 | Stats and Skills | Skill points per level, start values, and what one point does: taming, loot, tracking, stealth, intimidation, running, husbandry |
 | Stealth and Noise | Speeds that count as walking or running, how well a crouching or lying player hides, how far steps, chopping, smashing and fights are heard |
 | Companions | Reach of orders, catching up, going down and reviving, affection, stable levels: places and costs |
-| Creature Senses | Sight, head turning, hearing, scent, wind, darkness, fear. What one species can sense is in its definition |
+| Creature Senses | Sight, head turning, hearing, scent, wind and how plants show it, darkness, fear. What one species can sense is in its definition |
 | Taming | How a round gets harder with every hit |
 | Tracking | Highest skill, when scents become visible, how tracks fade, bait |
 | Breeding | How strongly young take after a parent, how much they vary, how often a creature at the stable walks to another spot |

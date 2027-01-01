@@ -45,6 +45,7 @@ public class PangeaEditor : ModuleRules
                 "InventorySystem",
                 "MotionWarping",
                 "MountSystem",
+                "NavigationSystem",
                 "PangeaCore",
                 "PangeaDinosaurAI",
                 "PangeaQuests",

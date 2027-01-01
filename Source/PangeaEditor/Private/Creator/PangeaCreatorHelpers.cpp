@@ -4,6 +4,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Editor.h"
 #include "Engine/Blueprint.h"
+#include "Engine/DataTable.h"
 #include "GameplayTagsEditorModule.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
@@ -12,6 +13,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 
+#include "ACFGASTypes.h"
 #include "Actors/ACFCharacter.h"
 #include "Data/ACFCharacterFragment.h"
 #include "Definitions/PangeaCreatureDefinition.h"
@@ -40,6 +42,78 @@ UACFCharacterFragment* FindFragment(const UPangeaCreatureDefinition* const Defin
 USkeletalMesh* GetMesh(const UPangeaCreatureDefinition* const Definition)
 {
 	return Definition != nullptr && !Definition->MeshComponents.IsEmpty() ? Definition->MeshComponents[0].SkeletalMesh : nullptr;
+}
+
+const FACFAttributeInits* FindAttributes(const UPangeaCreatureDefinition& Creature)
+{
+	const UDataTable* const Table = Creature.CharacterRow.DataTable;
+	return Table != nullptr ? Table->FindRow<FACFAttributeInits>(Creature.CharacterRow.RowName, TEXT("Creator"), false) : nullptr;
+}
+
+TArray<UPangeaCreatureDefinition*> GetCreatures()
+{
+	TArray<FAssetData> Assets;
+	IAssetRegistry::GetChecked().GetAssetsByClass(UPangeaCreatureDefinition::StaticClass()->GetClassPathName(), Assets);
+	TArray<UPangeaCreatureDefinition*> Creatures;
+	for (const FAssetData& Asset : Assets)
+	{
+		if (UPangeaCreatureDefinition* const Creature = Cast<UPangeaCreatureDefinition>(Asset.GetAsset()))
+		{
+			Creatures.Add(Creature);
+		}
+	}
+
+	return Creatures;
+}
+
+bool IsOwnFolder(const FString& PackageName)
+{
+	return PackageName.StartsWith(TEXT("/Game/_Game/")) || PackageName.StartsWith(TEXT("/Game/Yarin/"));
+}
+
+const TArray<TObjectPtr<UPangeaCreatureDefinition>>* FindLogSpecies()
+{
+	const UBlueprint* const Log = LoadObject<UBlueprint>(nullptr, LogBlueprintPath);
+	return Log != nullptr ? FindValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(Log->GeneratedClass->GetDefaultObject(), TEXT("Species")) : nullptr;
+}
+
+UPackage* SetInLog(UPangeaCreatureDefinition& Creature, const bool bListed)
+{
+	const TArray<TObjectPtr<UPangeaCreatureDefinition>>* const Species = FindLogSpecies();
+	if (Species == nullptr || Species->Contains(&Creature) == bListed)
+	{
+		return nullptr;
+	}
+
+	const TArray<TObjectPtr<UPangeaCreatureDefinition>> OldSpecies = *Species;
+	TArray<TObjectPtr<UPangeaCreatureDefinition>> NewSpecies = OldSpecies;
+	if (bListed)
+	{
+		NewSpecies.Add(&Creature);
+	}
+	else
+	{
+		NewSpecies.Remove(&Creature);
+	}
+
+	// Loaded Blueprints that hold this component keep a copy of the list. One that still matches must follow, or it counts as changed there.
+	UBlueprint* const Log = LoadObject<UBlueprint>(nullptr, LogBlueprintPath);
+	UObject* const Defaults = Log->GeneratedClass->GetDefaultObject();
+	TArray<UObject*> Holders;
+	Defaults->GetArchetypeInstances(Holders);
+	for (UObject* const Holder : Holders)
+	{
+		TArray<TObjectPtr<UPangeaCreatureDefinition>>* const HeldSpecies = FindValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(Holder, TEXT("Species"));
+		if (HeldSpecies != nullptr && *HeldSpecies == OldSpecies)
+		{
+			*HeldSpecies = NewSpecies;
+		}
+	}
+
+	Defaults->Modify();
+	SetValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(Defaults, TEXT("Species"), NewSpecies);
+	Compile(*Log);
+	return Log->GetPackage();
 }
 
 void AddText(TArray<FText>& Texts, const FString& Text)

@@ -5,6 +5,8 @@
 
 #include "PangeaSensesSettings.generated.h"
 
+class UMaterialParameterCollection;
+class UNiagaraSystem;
 class UPangeaHeadTurnInstance;
 
 /** Rules of sight, hearing, smell and feelings that every creature shares. What one species does better is in its creature definition. Edit it in the Project Settings under Pangea; every value applies at once. */
@@ -138,6 +140,22 @@ public:
 	/** The wind never blows faster than this. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light", meta = (ClampMin = "0.0", Units = "cm/s"))
 	float FastestWind = 800.0f;
+
+	/** Receives the wind for the materials of grass, plants and trees, so they bend the way the scent drifts. Without it they stand still. Applies to levels opened from then on. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light")
+	TSoftObjectPtr<UMaterialParameterCollection> FoliageWind;
+
+	/** Seconds that grass, plants and trees need to follow a new wind. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light", meta = (ClampMin = "0.1", Units = "s"))
+	float FoliageWindSeconds = 3.0f;
+
+	/** Size of the gust pattern, which then repeats. It holds about four gusts in a row, so 8000 is a gust every 20 m. They travel over the grass as fast as the scent does. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light", meta = (ClampMin = "100.0", Units = "cm"))
+	float GustSize = 8000.0f;
+
+	/** Leaves that fly past the camera with the wind. They read its direction and speed from the user variable Wind, in cm/s. Empty means no leaves. Applies to levels opened from then on. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light")
+	TSoftObjectPtr<UNiagaraSystem> WindLeaves;
 
 	/** How well somebody is seen at night. 1 is a sunny day. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Wind and Light", meta = (ClampMin = "0.0", ClampMax = "1.0"))

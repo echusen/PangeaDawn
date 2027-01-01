@@ -12,7 +12,8 @@
 #include "WorkspaceMenuStructure.h"
 #include "WorkspaceMenuStructureModule.h"
 
-#include "Creator/PangeaCreatorLibrary.h"
+#include "Creator/PangeaContentCheck.h"
+#include "Creator/SPangeaBalanceTable.h"
 #include "Creator/SPangeaCreatorPanels.h"
 #include "DevMenu/PangeaDevCheats.h"
 #include "DevMenu/SPangeaDevMenu.h"
@@ -61,6 +62,8 @@ public:
 		RegisterTab<SPangeaNewCreatureWizard>(NewCreatureTab, LOCTEXT("NewCreatureTitle", "New Creature"));
 		RegisterTab<SPangeaNewFromTemplatePanel>(NewFromTemplateTab, LOCTEXT("NewFromTemplateTitle", "New From Template"));
 		RegisterTab<SPangeaPlacePanel>(PlaceTab, LOCTEXT("PlaceTitle", "Place In Level"));
+		RegisterTab<SPangeaBalanceTable>(BalanceTab, LOCTEXT("BalanceTitle", "Creature Balance"));
+		RegisterTab<SPangeaRemovePanel>(RemoveTab, LOCTEXT("RemoveTitle", "Remove Content"));
 		UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FPangeaEditorModule::FillMenu));
 
 		// The command list for keys pressed in the running game does not exist yet while modules load.
@@ -72,7 +75,7 @@ public:
 	{
 		if (FSlateApplication::IsInitialized())
 		{
-			for (const FName Tab : {DevMenuTab, NewCreatureTab, NewFromTemplateTab, PlaceTab})
+			for (const FName Tab : {DevMenuTab, NewCreatureTab, NewFromTemplateTab, PlaceTab, BalanceTab, RemoveTab})
 			{
 				FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(Tab);
 			}
@@ -112,14 +115,17 @@ private:
 		AddTab(Create, NewCreatureTab, LOCTEXT("NewCreature", "New Creature..."), LOCTEXT("NewCreatureToolTip", "Makes a new dinosaur step by step, from a creature that works already."));
 		AddTab(Create, NewFromTemplateTab, LOCTEXT("NewFromTemplate", "New From Template..."),
 			LOCTEXT("NewFromTemplateToolTip", "Makes quests, dialogues, people, items, recipes, resources, nests, mines, buildings and more from ones that work already."));
+		AddTab(Create, RemoveTab, LOCTEXT("Remove", "Remove Content..."),
+			LOCTEXT("RemoveToolTip", "Takes back something this menu made, with its table rows and gameplay tags."));
 
 		FToolMenuSection& Level = Menu->AddSection(TEXT("Level"), LOCTEXT("LevelSection", "Level"));
 		AddTab(Level, PlaceTab, LOCTEXT("Place", "Place In Level..."), LOCTEXT("PlaceToolTip", "Places creatures, people, resources, pickups, quest spots, mines, buildings and more where you look."));
 
 		FToolMenuSection& Check = Menu->AddSection(TEXT("Check"), LOCTEXT("CheckSection", "Check"));
-		Check.AddMenuEntry(TEXT("CheckCreatures"), LOCTEXT("CheckCreatures", "Check All Creatures"),
-			LOCTEXT("CheckCreaturesToolTip", "Looks for setup mistakes in every creature and lists them in the Message Log."), FSlateIcon(),
-			FUIAction(FExecuteAction::CreateLambda([]() { UPangeaCreatorLibrary::CheckAllCreatures(); })));
+		Check.AddMenuEntry(TEXT("CheckContent"), LOCTEXT("CheckContent", "Check All Content"),
+			LOCTEXT("CheckContentToolTip", "Looks for setup mistakes in creatures, quests, dialogues and the open level, and lists them in the Message Log."), FSlateIcon(),
+			FUIAction(FExecuteAction::CreateStatic(&FPangeaContentCheck::Show)));
+		AddTab(Check, BalanceTab, LOCTEXT("Balance", "Creature Balance..."), LOCTEXT("BalanceToolTip", "All creatures side by side: health, damage, speed, senses, taming and growth."));
 		AddTab(Check, DevMenuTab, LOCTEXT("DevMenu", "Dev Menu"), LOCTEXT("DevMenuEntryToolTip", "Cheats and debug views for the running game. F7 while you play."));
 		Check.AddMenuEntry(TEXT("PangeaSettings"), LOCTEXT("PangeaSettings", "Pangea Settings"), LOCTEXT("PangeaSettingsToolTip", "Rules of the whole game, in the Project Settings."),
 			FSlateIcon(), FUIAction(FExecuteAction::CreateStatic(&FPangeaEditorModule::OpenSettings)));
@@ -164,6 +170,8 @@ private:
 	inline static const FName NewCreatureTab = TEXT("PangeaNewCreature");
 	inline static const FName NewFromTemplateTab = TEXT("PangeaNewFromTemplate");
 	inline static const FName PlaceTab = TEXT("PangeaPlace");
+	inline static const FName BalanceTab = TEXT("PangeaBalance");
+	inline static const FName RemoveTab = TEXT("PangeaRemove");
 
 	TSharedPtr<FPangeaDevCheats> Cheats;
 };

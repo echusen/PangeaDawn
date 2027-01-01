@@ -27,9 +27,19 @@ bool FPangeaDevMenuTest::RunTest(const FString& Parameters)
 	TestFunction(TEXT("/Script/PangeaSensesSystem.PangeaSensesComponent"), TEXT("Explain"));
 	TestFunction(TEXT("/Script/PangeaSensesSystem.PangeaSensesComponent"), TEXT("Tell"));
 	TestFunction(TEXT("/Script/PangeaSensesSystem.PangeaSensesComponent"), TEXT("Frighten"));
+	TestFunction(TEXT("/Script/PangeaBreedingSystem.PangeaBreedableComponent"), TEXT("SetGender"));
+	TestFunction(TEXT("/Script/PangeaBreedingSystem.PangeaBreedingStableComponent"), TEXT("SendToStable"));
 	TestFunction(TEXT("/Script/DaySequence.DaySequenceActor"), TEXT("SetTimeOfDay"));
 	TestFunction(TEXT("/Script/PangeaSensesSystem.PangeaSensesSubsystem"), TEXT("SetWind"));
 	TestFunction(TEXT("/Script/PangeaSensesSystem.PangeaSensesSubsystem"), TEXT("ClearWind"));
+
+	const UClass* const Stable = FindObject<UClass>(nullptr, TEXT("/Script/PangeaBreedingSystem.PangeaBreedingStableActor"));
+	TestTrue(TEXT("The stable has a keeper spot"), Stable != nullptr && Stable->GetDefaultObject()->GetDefaultSubobjectByName(TEXT("KeeperSpot")) != nullptr);
+
+	for (const TCHAR* const Path : FPangeaDevCheats::GetSetupAssets())
+	{
+		TestNotNull(Path, LoadObject<UObject>(nullptr, Path));
+	}
 
 	const UClass* const WeaponTraces = FindObject<UClass>(nullptr, TEXT("/Script/CollisionsManager.ACMCollisionManagerComponent"));
 	TestTrue(TEXT("Weapon traces have a debug setting"), WeaponTraces != nullptr && WeaponTraces->FindPropertyByName(TEXT("ShowDebugInfo")) != nullptr);

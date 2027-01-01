@@ -367,3 +367,22 @@ public:
 
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
 };
+
+/** Answer of the Remove Content page. */
+UCLASS(Transient, BlueprintType)
+class PANGEAEDITOR_API UPangeaRemoval : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	/** What to remove. For a breeding set pick the young one: the adult stays. */
+	UPROPERTY(EditAnywhere,
+		BlueprintReadWrite,
+		Category = "Settings",
+		meta = (AllowedClasses = "/Script/Engine.Blueprint,/Script/Engine.DataAsset,/Script/AGSGraphRuntime.AGSGraph", GetAssetFilter = "IsUnfit"))
+	TObjectPtr<UObject> Asset;
+
+	/** Hides assets that the menu cannot make. */
+	UFUNCTION()
+	bool IsUnfit(const FAssetData& Candidate) const;
+};

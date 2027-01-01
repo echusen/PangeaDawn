@@ -36,6 +36,10 @@
 		{
 			"Name": "AscentCombatFramework",
 			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
 		}
 	]
 }

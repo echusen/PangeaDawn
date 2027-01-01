@@ -54,6 +54,8 @@ bool FPangeaCreatorTest::RunTest(const FString& Parameters)
 
 	TestProperty(GrowthFragment, TEXT("AdultDefinition"));
 	TestProperty(GrowthFragment, TEXT("bTameWhenGrown"));
+	TestProperty(GrowthFragment, TEXT("SizeWhenGrown"));
+	TestProperty(TEXT("/Script/AscentDialogueSystem.ADSDialogueResponseNode"), TEXT("ActivationConditions"));
 	TestProperty(TEXT("/Script/PangeaBreedingSystem.PangeaEggItem"), TEXT("WildParentStats"));
 	TestProperty(TEXT("/Script/PangeaBreedingSystem.PangeaEggItem"), TEXT("CreatureDefinition"));
 	TestProperty(TEXT("/Script/PangeaBreedingSystem.PangeaWildNest"), TEXT("EggItem"));

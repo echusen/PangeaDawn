@@ -23,6 +23,7 @@ public:
 private:
 	using FOptions = TArray<TSharedPtr<FString>>;
 
+	TSharedRef<SWidget> MakeSetupSection();
 	TSharedRef<SWidget> MakePlayerSection();
 	TSharedRef<SWidget> MakeTargetSection();
 	TSharedRef<SWidget> MakeCreatureSection();

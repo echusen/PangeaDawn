@@ -33,13 +33,10 @@ using namespace PangeaCreatorHelpers;
 
 namespace PangeaTemplateBuilderHelpers
 {
-static const TCHAR* const QuestTablePath = TEXT("/Game/_Game/Quests/DT_Pangea_Quests.DT_Pangea_Quests");
-
 /** The one species that breeds already. Its rules, egg and nest are the templates for every other species. */
 static const TCHAR* const ExampleAdultPath = TEXT("/Game/_Game/Characters/Dinosaurs/Triceratops/CD_Triceratops.CD_Triceratops");
 static const TCHAR* const ExampleEggPath = TEXT("/Game/_Game/Items/BP_Pangea_Item_TriceratopsEgg.BP_Pangea_Item_TriceratopsEgg");
 static const TCHAR* const ExampleNestPath = TEXT("/Game/_Game/BreedingSystem/BP_Pangea_WildNest_Triceratops.BP_Pangea_WildNest_Triceratops");
-static const TCHAR* const ScalingPath = TEXT("/Game/_Game/Core/Attributes/CT_Pangea_AttributeScaling.CT_Pangea_AttributeScaling");
 
 /** Size and strength of the young, compared to a grown one. The size is that of the young Triceratops. */
 static constexpr float YoungSize = 0.3f;
@@ -53,16 +50,10 @@ static const TCHAR* GetScalingRow(const FString& StatTag)
 {
 	if (StatTag == TEXT("RPG.Statistics.Health"))
 	{
-		return TEXT("ConstitutionToMaxHealth");
+		return HealthCurve;
 	}
 
 	return StatTag == TEXT("RPG.Statistics.Equilibrium") ? TEXT("ConstitutionToEquilibium") : nullptr;
-}
-
-static const FACFAttributeInits* FindAttributes(const UPangeaCreatureDefinition& Creature)
-{
-	const UDataTable* const Table = Creature.CharacterRow.DataTable;
-	return Table != nullptr ? Table->FindRow<FACFAttributeInits>(Creature.CharacterRow.RowName, TEXT("Breeding"), false) : nullptr;
 }
 
 /** Material the creature shows in this slot of its body. */
@@ -77,7 +68,8 @@ static const UMaterialInterface* GetBodyMaterial(const UPangeaCreatureDefinition
 	const FSkeletalMaterial& Material = Body->GetMaterials()[Slot];
 	const FMaterialOverrideData* const Override = Creature.MeshComponents[0].MaterialOverrides.FindByPredicate(
 		[&Material](const FMaterialOverrideData& Entry) { return Entry.SlotName == Material.MaterialSlotName && Entry.Material != nullptr; });
-	return Override != nullptr ? static_cast<const UMaterialInterface*>(Override->Material) : static_cast<const UMaterialInterface*>(Material.MaterialInterface);
+	return Override != nullptr ? static_cast<const UMaterialInterface*>(Override->Material)
+							   : static_cast<const UMaterialInterface*>(Material.MaterialInterface);
 }
 } // namespace PangeaTemplateBuilderHelpers
 
@@ -169,7 +161,7 @@ bool FPangeaTemplateBuilder::ReviewTags()
 	if (bQuest)
 	{
 		Tags.Add(TEXT("Quest.") + Request.Name);
-		const UDataTable* const Table = LoadObject<UDataTable>(nullptr, PangeaTemplateBuilderHelpers::QuestTablePath);
+		const UDataTable* const Table = LoadObject<UDataTable>(nullptr, QuestTablePath);
 		if (Table == nullptr || Table->GetRowStruct() != FAQSQuestData::StaticStruct() || IsLocked(Table->GetPackage()->GetName()))
 		{
 			return Fail(TEXT("The quest table DT_Pangea_Quests is missing or write-protected."));
@@ -317,7 +309,7 @@ bool FPangeaTemplateBuilder::AddQuestRow()
 		return true;
 	}
 
-	UDataTable* const Table = LoadObject<UDataTable>(nullptr, PangeaTemplateBuilderHelpers::QuestTablePath);
+	UDataTable* const Table = LoadObject<UDataTable>(nullptr, QuestTablePath);
 	FAQSQuestData Row;
 	Row.Quest = Quest;
 	Table->Modify();
@@ -461,7 +453,9 @@ bool FPangeaTemplateBuilder::MakeYoung(UPangeaCreatureDefinition& Adult, const F
 		AddText(Messages, TEXT("The species cannot be tamed, so a grown one becomes wild. Add a Taming fragment to its definition to keep it."));
 	}
 
+	// Just before it grows up it is as big as the adult that replaces it, so nobody sees a jump.
 	return SetValue<TObjectPtr<UPangeaCreatureDefinition>>(Growth, TEXT("AdultDefinition"), &Adult) && SetValue<bool>(Growth, TEXT("bTameWhenGrown"), bTameable)
+			&& SetValue<float>(Growth, TEXT("SizeWhenGrown"), 1.0f / YoungSize)
 		? true
 		: Fail(TEXT("The growth of the young one could not be set. Run the test Pangea.Editor.Creator: something was renamed."));
 }

@@ -13,6 +13,7 @@
 #include "ACMTypes.h"
 #include "Actors/ACFCharacter.h"
 #include "Components/ACFRagdollComponent.h"
+#include "Creator/PangeaContentRemover.h"
 #include "Creator/PangeaCreatorHelpers.h"
 #include "Creator/PangeaCreatorRules.h"
 #include "Data/ACFCharacterFragment.h"
@@ -304,4 +305,9 @@ void UPangeaPlacement::PostEditChangeProperty(FPropertyChangedEvent& Event)
 		Asset = PangeaCreatorRules::Get(Kind).Asset.FindOnlyAsset();
 		Count = Kind == EPangeaPlaceKind::ItemPickup ? 1 : GetDefault<UPangeaPlacement>()->Count;
 	}
+}
+
+bool UPangeaRemoval::IsUnfit(const FAssetData& Candidate) const
+{
+	return !FPangeaContentRemover::Accepts(Candidate);
 }

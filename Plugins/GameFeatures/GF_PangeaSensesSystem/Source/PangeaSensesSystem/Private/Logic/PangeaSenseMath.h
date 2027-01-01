@@ -104,6 +104,12 @@ namespace PangeaSenseMath
 	/** Scent at Distance from the middle of a puff. */
 	float GetScentInPuff(float PuffStrength, float PuffRadius, float Distance);
 
+	/**
+	 * Wind as the foliage materials read it. R and G: where the tips bend to, with a length of 1 in the strongest wind.
+	 * B and A: how far the gusts have traveled along WindPath, as a share of GustSize. They wrap at 1, where the pattern repeats.
+	 */
+	FLinearColor GetFoliageWind(const FVector& Wind, const FVector& WindPath);
+
 	/** Nose is how well the creature smells; 1 is a normal animal. */
 	float GetSmellRate(float Scent, float Nose);
 

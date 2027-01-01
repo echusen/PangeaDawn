@@ -7,6 +7,8 @@
 
 class AACFCharacter;
 class UDirectionalLightComponent;
+class UMaterialParameterCollection;
+class UNiagaraComponent;
 class UPangeaEvidenceComponent;
 class UPangeaSensesComponent;
 class UPangeaSenseZoneComponent;
@@ -36,6 +38,7 @@ class PANGEASENSESSYSTEM_API UPangeaSensesSubsystem : public UTickableWorldSubsy
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -146,6 +149,9 @@ private:
 	void RefreshCharacters();
 	void FindSun();
 	void UpdateWind();
+
+	/** Hands the wind to grass, plants, trees and flying leaves. Every frame, so the gusts move smoothly. */
+	void UpdateFoliageWind(float DeltaTime);
 	void UpdateTrails();
 	void UpdateScent();
 
@@ -174,6 +180,17 @@ private:
 	/** The way the wind has blown since the start. The difference between two moments is how far a puff drifted. */
 	FVector WindPath = FVector::ZeroVector;
 	bool bWindFixed = false;
+
+	/** The wind the plants show. It follows Wind slowly, or they would snap when a quest changes it. */
+	FVector FoliageWind = FVector::ZeroVector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> FoliageWindCollection;
+
+	/** Flies around the camera of the local player. */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> WindLeaves;
+
 	float SecondsToRefresh = 0.0f;
 	uint64 TraceFrame = 0;
 	int32 TracesUsed = 0;

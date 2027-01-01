@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "UObject/SoftObjectPath.h"
 
 #include "PangeaCreatorLibrary.generated.h"
 
@@ -42,9 +43,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
 	static bool CheckCreature(const UPangeaCreatureDefinition* Definition, TArray<FText>& OutErrors, TArray<FText>& OutWarnings);
 
-	/** Checks every creature of the project and lists the results in the Message Log. Returns how many have errors. */
+	/**
+	 * Looks for setup mistakes in all content and in the loaded actors of the open level. Changes nothing. The menu entry shows
+	 * the same results in the Message Log.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
-	static int32 CheckAllCreatures();
+	static void CheckAllContent(TArray<FText>& OutErrors, TArray<FText>& OutWarnings);
+
+	/** What RemoveContent would take away (OutParts) and what stops it (OutProblems). */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
+	static void ReviewRemoval(const FSoftObjectPath& Asset, TArray<FText>& OutParts, TArray<FText>& OutProblems);
+
+	/**
+	 * Removes something the Pangea menu made, with its parts, table rows and gameplay tags. A copy is kept in
+	 * Saved/Yarin/Backup/removed. Does nothing when something else still uses it. Takes a path, because a reference to the asset
+	 * would count as a use.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
+	static bool RemoveContent(const FSoftObjectPath& Asset, TArray<FText>& OutMessages);
+
+	/** Value of a creature in a column of the balance table, for example Health. False when it has none. */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
+	static bool GetBalance(const UPangeaCreatureDefinition* Creature, FName Column, float& OutValue);
+
+	/** Changes a value of the balance table. The asset is not saved. */
+	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")
+	static bool SetBalance(UPangeaCreatureDefinition* Creature, FName Column, float Value, FText& OutMessage);
 
 	/** Places something with its feet on Ground, in a World Outliner folder. The level is not saved. */
 	UFUNCTION(BlueprintCallable, Category = "Pangea|Creator")

@@ -27,9 +27,6 @@ public:
 	/** Null when a step failed; everything made until then is deleted again. The request must have passed the review. */
 	UPangeaCreatureDefinition* Build();
 
-	/** Blueprint component that holds the list of species the player can identify. */
-	static const TCHAR* const LogBlueprintPath;
-
 	/** Story flag of a species in the creature log. */
 	static FString GetLogTag(const FString& SpeciesName);
 

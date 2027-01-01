@@ -46,6 +46,7 @@ void SPangeaDevMenu::Construct(const FArguments& Arguments, const TSharedRef<FPa
 		+ SVerticalBox::Slot().FillHeight(1.0f)
 		[
 			SNew(SScrollBox)
+			+ SScrollBox::Slot()[MakeSection(TEXT("Test setups"), MakeSetupSection())]
 			+ SScrollBox::Slot()[MakeSection(TEXT("Player"), MakePlayerSection())]
 			+ SScrollBox::Slot()[MakeSection(TEXT("Selected character"), MakeTargetSection())]
 			+ SScrollBox::Slot()[MakeSection(TEXT("Creatures and breeding"), MakeCreatureSection())]
@@ -60,6 +61,18 @@ void SPangeaDevMenu::Construct(const FArguments& Arguments, const TSharedRef<FPa
 // ------------------------------------------------------------
 // ------------------------- SECTIONS -------------------------
 // ------------------------------------------------------------
+
+TSharedRef<SWidget> SPangeaDevMenu::MakeSetupSection()
+{
+	const TSharedRef<SWrapBox> Box = SNew(SWrapBox).UseAllottedSize(true);
+	AddButton(Box, TEXT("Taming"), TEXT("A calm wild Korro 12 m ahead and 5 fruit in your bag. Stand in the open."),
+		[](FPangeaDevCheats& Do) { Do.SetUpTaming(); });
+	AddButton(Box, TEXT("Hunt"), TEXT("Midnight, a Cerato 50 m ahead, wind from it to you. Stand in the open, away from people."),
+		[](FPangeaDevCheats& Do) { Do.SetUpHunt(); });
+	AddButton(Box, TEXT("Riding"), TEXT("You get on a tamed Korro."), [](FPangeaDevCheats& Do) { Do.SetUpRiding(); });
+	AddButton(Box, TEXT("Breeding"), TEXT("Takes you to the stable and moves a tamed Triceratops pair in."), [](FPangeaDevCheats& Do) { Do.SetUpBreeding(); });
+	return Box;
+}
 
 TSharedRef<SWidget> SPangeaDevMenu::MakePlayerSection()
 {
@@ -93,6 +106,7 @@ TSharedRef<SWidget> SPangeaDevMenu::MakePlayerSection()
 TSharedRef<SWidget> SPangeaDevMenu::MakeTargetSection()
 {
 	const TSharedRef<SWrapBox> Box = SNew(SWrapBox).UseAllottedSize(true);
+	AddToggle(Box, TEXT("Keep selected"), TEXT("This character stays selected wherever you look. Unticks when it is gone."), EPangeaDevToggle::KeepSelected);
 	AddButton(Box, TEXT("Tame"), TEXT("Without food or minigame."), [](FPangeaDevCheats& Do) { Do.TameTarget(); });
 	AddButton(Box, TEXT("Affection +25"), TEXT("Tamed creatures only."), [](FPangeaDevCheats& Do) { Do.ChangeTargetAffection(25.0f); });
 	AddButton(Box, TEXT("Affection -25"), TEXT("Tamed creatures only."), [](FPangeaDevCheats& Do) { Do.ChangeTargetAffection(-25.0f); });
@@ -102,11 +116,11 @@ TSharedRef<SWidget> SPangeaDevMenu::MakeTargetSection()
 	AddButton(Box, TEXT("Scared"), TEXT("The wild creature runs from you."), [](FPangeaDevCheats& Do) { Do.FrightenTarget(); });
 	AddButton(Box, TEXT("Forget me"), TEXT("The wild creature forgets you, what you did and the fight. If it sees you, it notices you again."),
 		[](FPangeaDevCheats& Do) { Do.MakeTargetForget(); });
-	AddButton(Box, TEXT("Refill stats"), TEXT("Health and the other stats."), [](FPangeaDevCheats& Do) { Do.RefillStats(FPangeaDevCheats::GetTarget()); });
-	AddButton(Box, TEXT("Level up"), TEXT("Wild creatures gain no experience."), [](FPangeaDevCheats& Do) { Do.LevelUp(FPangeaDevCheats::GetTarget()); });
+	AddButton(Box, TEXT("Refill stats"), TEXT("Health and the other stats."), [](FPangeaDevCheats& Do) { Do.RefillStats(Do.GetTarget()); });
+	AddButton(Box, TEXT("Level up"), TEXT("Wild creatures gain no experience."), [](FPangeaDevCheats& Do) { Do.LevelUp(Do.GetTarget()); });
 	AddButton(Box, TEXT("Bring here"), TEXT("In front of you."), [](FPangeaDevCheats& Do) { Do.BringTarget(); });
-	AddButton(Box, TEXT("Kill"), TEXT("Counts as your hit, so you get the experience."), [](FPangeaDevCheats& Do) { Do.Kill(FPangeaDevCheats::GetTarget()); });
-	AddButton(Box, TEXT("Revive"), TEXT("If the body is still there."), [](FPangeaDevCheats& Do) { Do.Revive(FPangeaDevCheats::GetTarget()); });
+	AddButton(Box, TEXT("Kill"), TEXT("Counts as your hit, so you get the experience."), [](FPangeaDevCheats& Do) { Do.Kill(Do.GetTarget()); });
+	AddButton(Box, TEXT("Revive"), TEXT("If the body is still there."), [](FPangeaDevCheats& Do) { Do.Revive(Do.GetTarget()); });
 	AddButton(Box, TEXT("Remove"), TEXT("Disappears without a death."), [](FPangeaDevCheats& Do) { Do.DestroyTarget(); });
 
 	return SNew(SVerticalBox)
@@ -114,7 +128,7 @@ TSharedRef<SWidget> SPangeaDevMenu::MakeTargetSection()
 		[
 			SNew(STextBlock)
 			.AutoWrapText(true)
-			.Text_Lambda([]() { return FText::FromString(FPangeaDevCheats::DescribeTarget()); })
+			.Text_Lambda([this]() { return FText::FromString(Cheats->DescribeTarget()); })
 		]
 		+ SVerticalBox::Slot().AutoHeight()[Box];
 }
@@ -218,10 +232,14 @@ TSharedRef<SWidget> SPangeaDevMenu::MakeWorldSection()
 	}
 	AddVariables(Box, TEXT("Time of day"));
 
-	AddButton(Box, TEXT("Wind north"), TEXT("Fixes a wind of 5 m/s along +X, for scent tests."),
-		[](FPangeaDevCheats& Do) { Do.SetWind(FVector(500.0, 0.0, 0.0)); });
-	AddButton(Box, TEXT("Wind south"), TEXT("Fixes a wind of 5 m/s along -X, for scent tests."),
-		[](FPangeaDevCheats& Do) { Do.SetWind(FVector(-500.0, 0.0, 0.0)); });
+	const TPair<const TCHAR*, FVector> Winds[] = {{TEXT("north"), FVector::ForwardVector}, {TEXT("east"), FVector::RightVector}, {TEXT("south"), FVector::BackwardVector}, {TEXT("west"), FVector::LeftVector}};
+	for (const TPair<const TCHAR*, FVector>& Direction : Winds)
+	{
+		const double WindSpeed = 500.0;
+		const FVector Wind = Direction.Value * WindSpeed;
+		AddButton(Box, FString::Printf(TEXT("Wind %s"), Direction.Key), FString::Printf(TEXT("Fixes a wind of 5 m/s that blows to the %s. Scent, plants and leaves follow it."), Direction.Key),
+			[Wind](FPangeaDevCheats& Do) { Do.SetWind(Wind); });
+	}
 	AddButton(Box, TEXT("No wind"), TEXT("Scent stays around its source."), [](FPangeaDevCheats& Do) { Do.SetWind(FVector::ZeroVector); });
 	AddButton(Box, TEXT("Level wind"), TEXT("Back to the wind of the level."), [](FPangeaDevCheats& Do) { Do.ClearWind(); });
 	AddCalls(Box, TEXT("Mining"));

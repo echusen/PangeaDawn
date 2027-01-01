@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 
 class AACFCharacter;
+class APDDinosaurBase;
 class APlayerController;
 class UACFCheatManager;
 class UAQSQuestManagerComponent;
@@ -18,7 +19,8 @@ enum class EPangeaDevToggle : uint8
 	EndlessStats,
 	Unnoticed,
 	FreezeOthers,
-	WeaponTraces
+	WeaponTraces,
+	KeepSelected
 };
 
 /**
@@ -63,6 +65,9 @@ public:
 	static TConstArrayView<FPangeaDevCall> GetCalls();
 	static TConstArrayView<FPangeaDevVariable> GetVariables();
 
+	/** Assets that the test setups name by path. */
+	static TConstArrayView<const TCHAR*> GetSetupAssets();
+
 	virtual bool Tick(float DeltaTime) override;
 
 	static UWorld* GetWorld();
@@ -71,14 +76,14 @@ public:
 	/** The player character, also while it rides. */
 	static AACFCharacter* GetHero();
 
-	/** The character the camera looks at, or null. */
-	static AACFCharacter* GetTarget();
+	/** The kept character, otherwise the one the camera looks at, or null. */
+	AACFCharacter* GetTarget() const;
 
 	static UAQSQuestManagerComponent* GetQuests();
 	static UPangeaWorldStateSubsystem* GetWorldState();
 
 	/** Name, health and, for a creature with senses, what it thinks. */
-	static FString DescribeTarget();
+	FString DescribeTarget() const;
 
 	bool IsOn(EPangeaDevToggle Toggle) const;
 	void SetOn(EPangeaDevToggle Toggle, bool bOn);
@@ -103,6 +108,13 @@ public:
 	void SetGameSpeed(float Speed);
 
 	void SpawnCreature(const FString& DefinitionPath, bool bTamed);
+
+	/** Situations to test, ready at the press of a button. They need a hero on foot; all but the stable start where the hero stands. */
+	void SetUpTaming();
+	void SetUpHunt();
+	void SetUpRiding();
+	void SetUpBreeding();
+
 	void TameTarget();
 	void ChangeTargetAffection(float Amount);
 	void ProvokeTarget();
@@ -146,6 +158,18 @@ private:
 	static UACFCheatManager* GetCheatManager();
 	static void Tame(AACFCharacter& Creature);
 
+	/** Tames a creature that was just spawned as soon as it is ready for that, then calls Then. */
+	static void TameSoon(APDDinosaurBase& Creature, TFunction<void(APDDinosaurBase&)> Then);
+
+	/** False, with a report, unless the hero is alive and on foot. */
+	bool CanSetUp();
+
+	/** Wild creature ahead of the hero that looks away. Null, with a report, when a setup cannot start here. */
+	APDDinosaurBase* SpawnForSetup(const TCHAR* DefinitionPath, double Distance);
+
+	/** Gives a tamed creature its gender and sends it to the stable. */
+	void MoveIntoStable(APDDinosaurBase& Parent, const TCHAR* Gender);
+
 	/** Calls a function of the senses of the selected wild creature with the hero as its first argument. */
 	void ChangeTargetMind(const TArray<FString>& Commands, const TCHAR* Result);
 	static UObject* GetSenses();
@@ -154,6 +178,9 @@ private:
 
 	/** The mount god mode protects. It must become mortal again after you dismount. */
 	TWeakObjectPtr<AACFCharacter> ProtectedMount;
+
+	/** Stays selected wherever the camera looks. */
+	TWeakObjectPtr<AACFCharacter> Kept;
 	FString LastResult;
 	FDelegateHandle PlayEndedHandle;
 	float SecondsSinceSlowPass = 0.0f;

@@ -14,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/OutputDeviceNull.h"
 #include "Misc/PackageName.h"
+#include "NavigationSystem.h"
 #include "TimerManager.h"
 #include "UnrealEngine.h"
 #include "WorldPartition/WorldPartition.h"
@@ -23,6 +24,7 @@
 #include "ACFCheatManager.h"
 #include "ACFGASStatisticsComponent.h"
 #include "ACFMountableComponent.h"
+#include "ACFRiderComponent.h"
 #include "ALSLoadAndSaveSubsystem.h"
 #include "AQSQuestManagerComponent.h"
 #include "Actors/ACFCharacter.h"
@@ -46,9 +48,17 @@ static const TCHAR* const SensesSubsystemClass = TEXT("/Script/PangeaSensesSyste
 static const TCHAR* const DayActorClass = TEXT("/Script/DaySequence.DaySequenceActor");
 static const TCHAR* const BreedableClass = TEXT("/Script/PangeaBreedingSystem.PangeaBreedableComponent");
 static const TCHAR* const EggClass = TEXT("/Script/PangeaBreedingSystem.PangeaEggActor");
+static const TCHAR* const StableActorClass = TEXT("/Script/PangeaBreedingSystem.PangeaBreedingStableActor");
+static const TCHAR* const StableClass = TEXT("/Script/PangeaBreedingSystem.PangeaBreedingStableComponent");
 static const TCHAR* const MiningSiteClass = TEXT("/Script/GF_PangeaMiningSystemRuntime.MiningSiteComponent");
 static const TCHAR* const VillageClass = TEXT("/Script/PangeaBaseUpgradeSystem.PangeaUpgradeSystemComponent");
 static const TCHAR* const WeaponTraceClass = TEXT("/Script/CollisionsManager.ACMCollisionManagerComponent");
+
+// What the test setups use.
+static const TCHAR* const KorroPath = TEXT("/Game/_Game/Characters/Dinosaurs/Korro/CD_Korro.CD_Korro");
+static const TCHAR* const CeratoPath = TEXT("/Game/_Game/Characters/Dinosaurs/Cerato/CD_Pangea_Ceratosaurus.CD_Pangea_Ceratosaurus");
+static const TCHAR* const TriceratopsPath = TEXT("/Game/_Game/Characters/Dinosaurs/Triceratops/CD_Triceratops.CD_Triceratops");
+static const TCHAR* const FruitPath = TEXT("/Game/_Game/Items/BP_Pangea_Item_Fruit.BP_Pangea_Item_Fruit_C");
 
 /** Own slot, so the menu never overwrites a real save. */
 static const TCHAR* const SaveSlot = TEXT("PangeaDevMenu");
@@ -160,6 +170,116 @@ static FString GetName(const AACFCharacter& Character)
 	const FString Name = Character.GetCharacterName().ToString();
 	return Name.IsEmpty() ? Character.GetActorNameOrLabel() : Name;
 }
+
+/** Moves Place to the ground there. Ignores characters, so nobody ends up on somebody's head. */
+static bool FindGround(const UWorld& World, FVector& Place, const AActor* const Ignored)
+{
+	// The low start finds the floor below a roof or a tree. The high one finds a hillside that rises above it.
+	for (const double Height : {1000.0, 20000.0})
+	{
+		FHitResult Ground;
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(PangeaDevMenuGround), false, Ignored);
+		if (World.LineTraceSingleByObjectType(Ground, Place + FVector(0.0, 0.0, Height), Place - FVector(0.0, 0.0, 3.0 * Height),
+				FCollisionObjectQueryParams(ECC_WorldStatic), Query))
+		{
+			Place = Ground.ImpactPoint;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/** Moves Place down to where creatures walk, so that nothing lands on a fence or a roof. Outside the navigation mesh any ground will do. */
+static bool FindWalkableGround(UWorld& World, FVector& Place)
+{
+	const FVector Reach(200.0, 200.0, 1000.0);
+	const UNavigationSystemV1* const Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(&World);
+	FNavLocation Walkable;
+	if (Navigation != nullptr && Navigation->ProjectPointToNavigation(Place, Walkable, Reach))
+	{
+		Place = Walkable.Location;
+		return true;
+	}
+
+	return FindGround(World, Place, nullptr);
+}
+
+/** Spawns a creature on the ground at Place. Null without ground there, or when the definition has no creature class. */
+static APDDinosaurBase* Spawn(const FString& DefinitionPath, FVector Place, const double Yaw)
+{
+	UWorld* const World = FPangeaDevCheats::GetWorld();
+	UPangeaCreatureDefinition* const Definition = LoadObject<UPangeaCreatureDefinition>(nullptr, *DefinitionPath);
+	UClass* const CreatureClass = Definition != nullptr ? Definition->CreatureClass.LoadSynchronous() : nullptr;
+	if (World == nullptr || CreatureClass == nullptr || !CreatureClass->IsChildOf<APDDinosaurBase>() || !FindWalkableGround(*World, Place))
+	{
+		return nullptr;
+	}
+
+	const float HalfHeight = GetDefault<APDDinosaurBase>(CreatureClass)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FTransform Transform(FRotator(0.0, Yaw, 0.0), Place + FVector(0.0, 0.0, HalfHeight + 10.0));
+
+	// The definition must be in place before the creature initializes itself.
+	APDDinosaurBase* const Creature = World->SpawnActorDeferred<APDDinosaurBase>(
+		CreatureClass, Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (Creature != nullptr)
+	{
+		Creature->SetCreatureDefinition_Implementation(Definition);
+		// Most creature Blueprints get a mind only when they are placed in the level.
+		Creature->AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+		Creature->FinishSpawning(Transform);
+	}
+
+	return Creature;
+}
+
+/** Spawns a creature in front of the hero, looking the way the hero does or back at the hero. */
+static APDDinosaurBase* SpawnAhead(const FString& DefinitionPath, const double Distance, const bool bFacingHero)
+{
+	const AACFCharacter* const Hero = FPangeaDevCheats::GetHero();
+	return Hero != nullptr ? Spawn(DefinitionPath, Hero->GetActorLocation() + Hero->GetActorForwardVector() * Distance,
+								 Hero->GetActorRotation().Yaw + (bFacingHero ? 180.0 : 0.0))
+						   : nullptr;
+}
+
+/** Calls Action after Seconds of game time, unless the creature is gone by then. */
+static void RunLater(APDDinosaurBase& Creature, const float Seconds, TFunction<void(APDDinosaurBase&)> Action)
+{
+	FTimerHandle Timer;
+	Creature.GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(&Creature, [&Creature, Action = MoveTemp(Action)]() { Action(Creature); }),
+		Seconds, false);
+}
+
+/** Puts the player, or the mount it rides, on the ground at Spot. Leaves it where it was when there is no ground or no room. */
+static bool MovePlayer(FVector Spot, const double Yaw)
+{
+	APlayerController* const Player = FPangeaDevCheats::GetPlayer();
+	APawn* const Pawn = Player != nullptr ? Player->GetPawn() : nullptr;
+	if (Pawn == nullptr)
+	{
+		return false;
+	}
+
+	// The ground there may not be loaded yet. Go there, wait for it, then stand on it.
+	UWorld* const World = Pawn->GetWorld();
+	const FScopedConditionalWorldSwitcher GameWorld(World);
+	const FVector Start = Pawn->GetActorLocation();
+	const FRotator Facing(0.0, Yaw, 0.0);
+	Pawn->SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
+	World->BlockTillLevelStreamingCompleted();
+
+	const bool bGround = FindGround(*World, Spot, Pawn);
+	Spot.Z += Pawn->GetSimpleCollisionHalfHeight() + 10.0;
+	if (bGround && Pawn->TeleportTo(Spot, Facing))
+	{
+		Player->SetControlRotation(Facing);
+		return true;
+	}
+
+	Pawn->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+	World->BlockTillLevelStreamingCompleted();
+	return false;
+}
 } // namespace PangeaDevCheatsHelpers
 
 using namespace PangeaDevCheatsHelpers;
@@ -182,6 +302,12 @@ TConstArrayView<FPangeaDevCall> FPangeaDevCheats::GetCalls()
 TConstArrayView<FPangeaDevVariable> FPangeaDevCheats::GetVariables()
 {
 	return Variables;
+}
+
+TConstArrayView<const TCHAR*> FPangeaDevCheats::GetSetupAssets()
+{
+	static const TCHAR* const Paths[] = {KorroPath, CeratoPath, TriceratopsPath, FruitPath};
+	return Paths;
 }
 
 bool FPangeaDevCheats::Tick(const float DeltaTime)
@@ -215,6 +341,7 @@ void FPangeaDevCheats::HandlePlayEnded(const bool bIsSimulating)
 	// A forgotten god mode in the next session would hide real bugs.
 	TogglesOn.Empty();
 	ProtectedMount.Reset();
+	Kept.Reset();
 	LastResult.Empty();
 }
 
@@ -252,12 +379,18 @@ AACFCharacter* FPangeaDevCheats::GetHero()
 	return Cast<AACFCharacter>(Pawn);
 }
 
-AACFCharacter* FPangeaDevCheats::GetTarget()
+AACFCharacter* FPangeaDevCheats::GetTarget() const
 {
 	const APlayerController* const Player = GetPlayer();
 	if (Player == nullptr)
 	{
 		return nullptr;
+	}
+
+	// Not while the player rides it: Kill or Remove would hit the own mount.
+	if (Kept.IsValid() && Kept != Player->GetPawn())
+	{
+		return Kept.Get();
 	}
 
 	// The free camera is a controller of its own.
@@ -324,7 +457,7 @@ UObject* FPangeaDevCheats::GetSenses()
 	return World != nullptr && Class != nullptr ? World->GetSubsystemBase(Class) : nullptr;
 }
 
-FString FPangeaDevCheats::DescribeTarget()
+FString FPangeaDevCheats::DescribeTarget() const
 {
 	const AACFCharacter* const Target = GetTarget();
 	if (Target == nullptr)
@@ -366,13 +499,20 @@ FString FPangeaDevCheats::DescribeTarget()
 
 bool FPangeaDevCheats::IsOn(const EPangeaDevToggle Toggle) const
 {
-	return TogglesOn.Contains(Toggle);
+	// Unticks by itself when the kept character is gone.
+	return Toggle == EPangeaDevToggle::KeepSelected ? Kept.IsValid() : TogglesOn.Contains(Toggle);
 }
 
 void FPangeaDevCheats::SetOn(const EPangeaDevToggle Toggle, const bool bOn)
 {
 	if (GetWorld() == nullptr)
 	{
+		return;
+	}
+
+	if (Toggle == EPangeaDevToggle::KeepSelected)
+	{
+		Kept = bOn ? GetTarget() : nullptr;
 		return;
 	}
 
@@ -396,6 +536,9 @@ void FPangeaDevCheats::Apply(const EPangeaDevToggle Toggle, const bool bOn)
 
 	switch (Toggle)
 	{
+		case EPangeaDevToggle::KeepSelected:
+			break;
+
 		case EPangeaDevToggle::God:
 			if (ProtectedMount.IsValid() && ProtectedMount != Pawn)
 			{
@@ -658,52 +801,184 @@ void FPangeaDevCheats::Tame(AACFCharacter& Creature)
 
 void FPangeaDevCheats::SpawnCreature(const FString& DefinitionPath, const bool bTamed)
 {
-	const AACFCharacter* const Hero = GetHero();
-	UPangeaCreatureDefinition* const Definition = LoadObject<UPangeaCreatureDefinition>(nullptr, *DefinitionPath);
-	UClass* const CreatureClass = Definition != nullptr ? Definition->CreatureClass.LoadSynchronous() : nullptr;
-	if (Hero == nullptr || CreatureClass == nullptr || !CreatureClass->IsChildOf<APDDinosaurBase>())
-	{
-		Report(TEXT("Pick a creature with a creature class first."));
-		return;
-	}
-
-	UWorld* const World = GetWorld();
-	FVector Place = Hero->GetActorLocation() + Hero->GetActorForwardVector() * 800.0f;
-	FHitResult Ground;
-	const FCollisionQueryParams TraceParameters(SCENE_QUERY_STAT(PangeaDevMenuSpawn), false, Hero);
-	if (World->LineTraceSingleByChannel(Ground, Place + FVector(0.0, 0.0, 1000.0), Place - FVector(0.0, 0.0, 3000.0), ECC_WorldStatic, TraceParameters))
-	{
-		Place = Ground.ImpactPoint;
-	}
-
-	const float HalfHeight = GetDefault<APDDinosaurBase>(CreatureClass)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FTransform Transform(FRotator(0.0, Hero->GetActorRotation().Yaw + 180.0, 0.0), Place + FVector(0.0, 0.0, HalfHeight + 10.0));
-
-	// The definition must be in place before the creature initializes itself.
-	APDDinosaurBase* const Creature = World->SpawnActorDeferred<APDDinosaurBase>(
-		CreatureClass, Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	APDDinosaurBase* const Creature = SpawnAhead(DefinitionPath, 800.0, true);
 	if (Creature == nullptr)
 	{
-		Report(TEXT("The creature could not be spawned."));
+		Report(TEXT("Pick a creature with a creature class first, and look where there is ground."));
 		return;
 	}
 
-	Creature->SetCreatureDefinition_Implementation(Definition);
-	Creature->FinishSpawning(Transform);
-	Report(FString::Printf(TEXT("Spawned %s."), *Definition->GetName()));
-
+	Report(FString::Printf(TEXT("Spawned %s."), *FPackageName::ObjectPathToObjectName(DefinitionPath)));
 	if (bTamed)
 	{
-		// Its taming rules arrive with the ACF initialization, shortly after the spawn.
-		FTimerHandle TameTimer;
-		const TWeakObjectPtr<APDDinosaurBase> WeakCreature = Creature;
-		World->GetTimerManager().SetTimer(TameTimer, FTimerDelegate::CreateLambda([WeakCreature]()
-			{
-				if (APDDinosaurBase* const Spawned = WeakCreature.Get())
+		TameSoon(*Creature, [](APDDinosaurBase&) {});
+	}
+}
+
+void FPangeaDevCheats::TameSoon(APDDinosaurBase& Creature, TFunction<void(APDDinosaurBase&)> Then)
+{
+	// Its taming rules arrive with the ACF initialization, shortly after the spawn.
+	const float InitializationSeconds = 0.3f;
+	RunLater(Creature, InitializationSeconds, [Then = MoveTemp(Then)](APDDinosaurBase& Spawned)
+		{
+			Tame(Spawned);
+			Then(Spawned);
+		});
+}
+
+bool FPangeaDevCheats::CanSetUp()
+{
+	const AACFCharacter* const Hero = GetHero();
+	const bool bReady = Hero != nullptr && Hero->IsAlive() && Hero == GetPlayer()->GetPawn();
+	if (!bReady)
+	{
+		Report(TEXT("Get off your mount first."));
+	}
+
+	return bReady;
+}
+
+APDDinosaurBase* FPangeaDevCheats::SpawnForSetup(const TCHAR* const DefinitionPath, const double Distance)
+{
+	if (!CanSetUp())
+	{
+		return nullptr;
+	}
+
+	APDDinosaurBase* const Creature = SpawnAhead(DefinitionPath, Distance, false);
+	if (Creature == nullptr)
+	{
+		Report(TEXT("No ground ahead. Turn, or go to open ground."));
+	}
+
+	return Creature;
+}
+
+void FPangeaDevCheats::SetUpTaming()
+{
+	const UPangeaCompanionCommandComponent* const Commander = UPangeaCompanionCommandComponent::FindCommander(GetWorld());
+	if (Commander != nullptr && !Commander->HasFreeCompanionSlot())
+	{
+		Report(TEXT("You have no free companion place, so the game refuses taming. Send one to the stable first."));
+		return;
+	}
+
+	if (APDDinosaurBase* const Creature = SpawnForSetup(KorroPath, 1200.0))
+	{
+		GiveItem(FruitPath, 5);
+		Kept = Creature;
+		Report(TEXT("Taming: a calm Korro ahead, 5 fruit in your bag. Crouch and walk up to it."));
+	}
+}
+
+void FPangeaDevCheats::SetUpHunt()
+{
+	if (APDDinosaurBase* const Creature = SpawnForSetup(CeratoPath, 5000.0))
+	{
+		const double WindSpeed = 500.0;
+		SetTimeOfDay(0.0f);
+		SetWind((GetHero()->GetActorLocation() - Creature->GetActorLocation()).GetSafeNormal2D() * WindSpeed);
+		Kept = Creature;
+		Report(TEXT("Hunt: midnight, a Cerato 50 m ahead, and the wind blows from it to you. Level wind and Morning end it."));
+	}
+}
+
+void FPangeaDevCheats::SetUpRiding()
+{
+	APDDinosaurBase* const Creature = SpawnForSetup(KorroPath, 400.0);
+	if (Creature == nullptr)
+	{
+		return;
+	}
+
+	Report(TEXT("Riding: a tamed Korro arrives."));
+	TameSoon(*Creature, [this](APDDinosaurBase& Mount)
+		{
+			// The tamed creature gets another controller first.
+			const float ControllerSeconds = 0.5f;
+			RunLater(Mount, ControllerSeconds, [this](APDDinosaurBase& Ready)
 				{
-					Tame(*Spawned);
-				}
-			}), 0.3f, false);
+					const AACFCharacter* const Hero = GetHero();
+					UACFRiderComponent* const Rider = Hero != nullptr ? Hero->FindComponentByClass<UACFRiderComponent>() : nullptr;
+					if (Rider != nullptr)
+					{
+						Rider->StartMount(Ready.FindComponentByClass<UACFMountableComponent>());
+					}
+
+					Report(Rider != nullptr && Rider->IsRiding() ? TEXT("Riding: you ride a tamed Korro.") : TEXT("Riding: you could not get on. The Korro is tamed."));
+				});
+		});
+}
+
+void FPangeaDevCheats::SetUpBreeding()
+{
+	if (!CanSetUp())
+	{
+		return;
+	}
+
+	const TArray<UObject*> Stables = FindAll(StableActorClass);
+	AActor* const Stable = Stables.IsEmpty() ? nullptr : Cast<AActor>(Stables[0]);
+	const USceneComponent* const KeeperSpot = Stable != nullptr ? Cast<USceneComponent>(Stable->GetDefaultSubobjectByName(TEXT("KeeperSpot"))) : nullptr;
+	if (KeeperSpot == nullptr)
+	{
+		Report(TEXT("No stable is loaded here. Go to it first."));
+		return;
+	}
+
+	// X of this spot points out of the stable.
+	const FVector Outwards = KeeperSpot->GetForwardVector().GetSafeNormal2D();
+	if (!MovePlayer(KeeperSpot->GetComponentLocation() + Outwards * 200.0, (-Outwards).Rotation().Yaw))
+	{
+		Report(TEXT("No room in front of the stable."));
+		return;
+	}
+
+	Report(TEXT("Breeding: a Triceratops pair moves into the stable. Open the stable here to breed them."));
+	const TPair<const TCHAR*, double> Pair[] = {{TEXT("SetGender Male"), -450.0}, {TEXT("SetGender Female"), 450.0}};
+	for (const TPair<const TCHAR*, double>& Parent : Pair)
+	{
+		const TCHAR* const Gender = Parent.Key;
+		const FVector Place = Stable->GetActorLocation() + Stable->GetActorRightVector() * Parent.Value;
+		if (APDDinosaurBase* const Creature = Spawn(TriceratopsPath, Place, Stable->GetActorRotation().Yaw))
+		{
+			TameSoon(*Creature, [this, Gender](APDDinosaurBase& Tamed) { MoveIntoStable(Tamed, Gender); });
+		}
+		else
+		{
+			Report(TEXT("Breeding: no ground in the stable."));
+		}
+	}
+}
+
+void FPangeaDevCheats::MoveIntoStable(APDDinosaurBase& Parent, const TCHAR* const Gender)
+{
+	UClass* const Class = FindObject<UClass>(nullptr, BreedableClass);
+	if (UActorComponent* const Breedable = Class != nullptr ? Parent.FindComponentByClass(Class) : nullptr)
+	{
+		FOutputDeviceNull Ignored;
+		Breedable->CallFunctionByNameWithArguments(Gender, Ignored, nullptr, true);
+	}
+
+	// The stable finds a free spot and refuses when it is full.
+	const TArray<UObject*> Stables = FindAll(StableClass);
+	UFunction* const Send = Stables.IsEmpty() ? nullptr : Stables[0]->FindFunction(TEXT("SendToStable"));
+	if (Send == nullptr)
+	{
+		return;
+	}
+
+	struct
+	{
+		APDDinosaurBase* Creature;
+		FText OutReason;
+		bool ReturnValue = false;
+	} Parameters{&Parent};
+	Stables[0]->ProcessEvent(Send, &Parameters);
+	if (!Parameters.ReturnValue)
+	{
+		Report(FString::Printf(TEXT("Breeding: the stable refused one. %s"), *Parameters.OutReason.ToString()));
+		Parent.Destroy();
 	}
 }
 
@@ -905,7 +1180,9 @@ TMap<FString, FVector> FPangeaDevCheats::GetPlaces()
 	UWorldPartition* const Partition = bSameLevel ? EditorWorld->GetWorldPartition() : nullptr;
 	for (const AActor* const Actor : TActorRange<AActor>(World))
 	{
-		if (Actor != Hero && (Partition == nullptr || Actor->IsA<AACFCharacter>()))
+		// The player class also has a body without a place: one that waits far outside the level.
+		const bool bPlayer = Hero != nullptr && Actor->IsA(Hero->GetClass());
+		if (!bPlayer && (Partition == nullptr || Actor->IsA<AACFCharacter>()))
 		{
 			AddPlace(GetNativeClass(*Actor), Actor->GetActorLabel(), Actor->GetActorLocation());
 		}
@@ -929,8 +1206,8 @@ TMap<FString, FVector> FPangeaDevCheats::GetPlaces()
 
 void FPangeaDevCheats::TeleportToPlace(const FString& Place)
 {
-	APlayerController* const Player = GetPlayer();
-	APawn* const Pawn = Player != nullptr ? Player->GetPawn() : nullptr;
+	const APlayerController* const Player = GetPlayer();
+	const APawn* const Pawn = Player != nullptr ? Player->GetPawn() : nullptr;
 	const TMap<FString, FVector> Places = GetPlaces();
 	const FVector* const Target = Places.Find(Place);
 	if (Pawn == nullptr || Target == nullptr)
@@ -940,35 +1217,10 @@ void FPangeaDevCheats::TeleportToPlace(const FString& Place)
 	}
 
 	// Beside it, not inside it.
-	const float Distance = 500.0f;
+	const double Distance = 500.0;
 	const FVector Away = (Pawn->GetActorLocation() - *Target).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
-	FVector Spot = *Target + Away * Distance;
-
-	// The ground there may not be loaded yet. Go there, wait for it, then stand on it.
-	UWorld* const World = GetWorld();
-	const FScopedConditionalWorldSwitcher GameWorld(World);
-	const FVector Start = Pawn->GetActorLocation();
-	const FRotator Facing(0.0, (-Away).Rotation().Yaw, 0.0);
-	Pawn->SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
-	World->BlockTillLevelStreamingCompleted();
-
-	const FVector Up(0.0, 0.0, 1000.0);
-	FHitResult Ground;
-	const FCollisionQueryParams Query(SCENE_QUERY_STAT(PangeaDevMenuTeleport), false, Pawn);
-	const bool bGround = World->LineTraceSingleByChannel(Ground, Spot + Up, Spot - 3.0 * Up, ECC_WorldStatic, Query);
-	Spot.Z = (bGround ? Ground.ImpactPoint.Z : Target->Z) + Pawn->GetSimpleCollisionHalfHeight() + 10.0;
-	const bool bMoved = Pawn->TeleportTo(Spot, Facing);
-	if (bMoved)
-	{
-		Player->SetControlRotation(Facing);
-	}
-	else
-	{
-		Pawn->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
-		World->BlockTillLevelStreamingCompleted();
-	}
-
-	Report(FString::Printf(TEXT("%s: %s."), *Place, bMoved ? TEXT("you are there") : TEXT("no room beside it")));
+	const bool bMoved = MovePlayer(*Target + Away * Distance, (-Away).Rotation().Yaw);
+	Report(FString::Printf(TEXT("%s: %s."), *Place, bMoved ? TEXT("you are there") : TEXT("no ground or no room beside it")));
 }
 
 void FPangeaDevCheats::TeleportToQuestTarget()

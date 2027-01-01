@@ -74,3 +74,23 @@ private:
 	TStrongObjectPtr<UPangeaPlacement> Request;
 	FText Message;
 };
+
+/** Removes something the menu made, after showing what goes with it. */
+class SPangeaRemovePanel : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SPangeaRemovePanel)
+	{
+	}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& Arguments);
+
+private:
+	void Review();
+	void Remove();
+
+	TStrongObjectPtr<UPangeaRemoval> Request;
+	FText Message;
+	bool bCanRemove = false;
+};

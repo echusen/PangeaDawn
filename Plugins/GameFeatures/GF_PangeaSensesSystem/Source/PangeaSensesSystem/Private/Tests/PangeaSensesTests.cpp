@@ -76,6 +76,28 @@ bool FPangeaSensesNoseAndEarsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesFoliageWindTest, "Pangea.Senses.FoliageWind", PangeaSensesTests::Flags)
+bool FPangeaSensesFoliageWindTest::RunTest(const FString& Parameters)
+{
+	using namespace PangeaSenseMath;
+	const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+	const FLinearColor Calm = GetFoliageWind(FVector::ZeroVector, FVector::ZeroVector);
+	TestTrue(TEXT("Without wind nothing bends"), Calm.R == 0.0f && Calm.G == 0.0f);
+
+	const FLinearColor Breeze = GetFoliageWind(FVector(0.0, -Settings->BreezeSpeed, 0.0), FVector::ZeroVector);
+	TestTrue(TEXT("Plants bend to where the wind blows"), Breeze.R == 0.0f && Breeze.G < 0.0f);
+	const FLinearColor Storm = GetFoliageWind(FVector(0.0, -Settings->FastestWind * 2.0, 0.0), FVector::ZeroVector);
+	TestTrue(TEXT("Stronger wind bends more"), Storm.G < Breeze.G);
+	TestEqual(TEXT("The bend has a limit"), Storm.G, -1.0f);
+
+	const FVector Path(0.25 * Settings->GustSize, -0.25 * Settings->GustSize, 0.0);
+	const FLinearColor Gusts = GetFoliageWind(FVector::ZeroVector, Path);
+	TestEqual(TEXT("Gusts travel as far as the scent"), Gusts.B, 0.25f);
+	TestEqual(TEXT("Gusts wrap when the wind blows back"), Gusts.A, 0.75f);
+	TestTrue(TEXT("The pattern repeats after its own size"), GetFoliageWind(FVector::ZeroVector, Path + FVector(3.0 * Settings->GustSize, 0.0, 0.0)).Equals(Gusts, 0.001f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPangeaSensesBeliefTest, "Pangea.Senses.Beliefs", PangeaSensesTests::Flags)
 bool FPangeaSensesBeliefTest::RunTest(const FString& Parameters)
 {

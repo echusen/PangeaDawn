@@ -135,6 +135,17 @@ namespace PangeaSenseMath
 		return Settings->ScentStartSize + Settings->ScentGrowth * FMath::Max(0.0f, Age);
 	}
 
+	FLinearColor GetFoliageWind(const FVector& Wind, const FVector& WindPath)
+	{
+		const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+		const double Share = FMath::Min(1.0, Wind.Size2D() / FMath::Max(1.0f, Settings->FastestWind));
+
+		// The root lets a light breeze show too; most of the time there is nothing stronger.
+		const FVector Bend = Wind.GetSafeNormal2D() * FMath::Sqrt(Share);
+		const FVector Gusts = WindPath / FMath::Max(1.0f, Settings->GustSize);
+		return FLinearColor(Bend.X, Bend.Y, FMath::Frac(Gusts.X), FMath::Frac(Gusts.Y));
+	}
+
 	float GetPuffStrength(const float Strength, const float Age)
 	{
 		return Strength * FMath::Clamp(1.0f - Age / GetDefault<UPangeaSensesSettings>()->ScentSeconds, 0.0f, 1.0f);

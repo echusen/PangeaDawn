@@ -99,7 +99,7 @@ A creature gains experience only while it is tamed: from its own kills, and from
 
 ## Set up a new creature
 
-The menu **Pangea > New Creature** does these steps for you, see [Make something new](designer-guide.md#make-something-new-the-pangea-menu). **Pangea > Check All Creatures** finds the usual mistakes. By hand:
+The menu **Pangea > New Creature** does these steps for you, see [Make something new](designer-guide.md#make-something-new-the-pangea-menu). **Pangea > Check All Content** finds the usual mistakes. By hand:
 
 1. Add a row for the species in `DT_Pangea_CreatureAttributes`. Without one the creature has too little stamina to attack.
 2. Create a Blueprint child of `BP_Pangea_DinosaurBase` and set mesh, animation Blueprint and capsule.

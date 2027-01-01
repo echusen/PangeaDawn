@@ -2,6 +2,7 @@
 
 #include "Editor.h"
 #include "IDetailsView.h"
+#include "Misc/MessageDialog.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
 #include "Styling/AppStyle.h"
@@ -346,6 +347,82 @@ void SPangeaPlacePanel::Place()
 	}
 
 	UPangeaCreatorLibrary::Place(Request.Get(), Ground, Message);
+}
+
+// ------------------------------------------------------------
+// -------------------------- REMOVAL -------------------------
+// ------------------------------------------------------------
+
+void SPangeaRemovePanel::Construct(const FArguments& Arguments)
+{
+	Request.Reset(NewObject<UPangeaRemoval>());
+	const TSharedRef<IDetailsView> Details = PangeaCreatorPanelsHelpers::MakeDetails(Request.Get());
+	Details->OnFinishedChangingProperties().AddSPLambda(this, [this](const FPropertyChangedEvent&) { Review(); });
+	Review();
+
+	ChildSlot
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Details
+		]
+		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(8.0f)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
+			[
+				SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return Message; })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(8.0f).HAlign(HAlign_Left)
+		[
+			SNew(SButton)
+			.Text(LOCTEXT("RemoveButton", "Remove..."))
+			.IsEnabled_Lambda([this]() { return bCanRemove; })
+			.OnClicked_Lambda([this]()
+				{
+					Remove();
+					return FReply::Handled();
+				})
+		]
+	];
+}
+
+void SPangeaRemovePanel::Review()
+{
+	bCanRemove = false;
+	if (Request->Asset == nullptr)
+	{
+		Message = LOCTEXT("RemoveHelp", "Pick something the Pangea menu made. You see what goes with it before anything is removed.");
+		return;
+	}
+
+	TArray<FText> Parts;
+	TArray<FText> Problems;
+	UPangeaCreatorLibrary::ReviewRemoval(FSoftObjectPath(Request->Asset), Parts, Problems);
+	bCanRemove = Problems.IsEmpty();
+	Message = bCanRemove
+		? FText::Format(LOCTEXT("RemoveParts", "This goes:\n{0}\nModels, textures and animations stay."), PangeaCreatorPanelsHelpers::JoinLines(Parts))
+		: FText::Format(LOCTEXT("RemoveProblems", "It cannot be removed yet:\n{0}"), PangeaCreatorPanelsHelpers::JoinLines(Problems));
+}
+
+void SPangeaRemovePanel::Remove()
+{
+	// The level or the asset may have changed since it was picked.
+	Review();
+	if (!bCanRemove || FMessageDialog::Open(EAppMsgType::YesNo, EAppReturnType::No, Message, LOCTEXT("RemoveTitle", "Remove this content?")) != EAppReturnType::Yes)
+	{
+		return;
+	}
+
+	// The page must not hold the asset, or the Editor counts that as a use.
+	const FSoftObjectPath Path(Request->Asset);
+	Request->Asset = nullptr;
+	TArray<FText> Messages;
+	UPangeaCreatorLibrary::RemoveContent(Path, Messages);
+	bCanRemove = false;
+	Message = PangeaCreatorPanelsHelpers::JoinLines(Messages);
 }
 
 #undef LOCTEXT_NAMESPACE

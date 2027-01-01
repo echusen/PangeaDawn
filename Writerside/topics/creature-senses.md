@@ -43,6 +43,29 @@ Every living character gives off a puff of scent twice a second. The wind carrie
 
 The wind comes from a `WindDirectionalSource` in the level: 0.1 is a light breeze of 150 cm/s, 0.5 and more a strong wind of 750 to 800 cm/s. Without one a breeze turns slowly by itself. `SetWind` fixes it for a quest.
 
+### Seeing the wind
+
+Grass, plants and trees show the same wind. They bend to where it blows, and bend more in a stronger wind. Gusts travel over the grass exactly as fast as the scent does, so a wave that runs from you to a creature takes your scent along.
+
+`UPangeaSensesSubsystem` writes the wind into `MPC_Pangea_Wind` every frame, and `MF_Pangea_Wind` bends the mesh. Both are in `Content/_Game/World/Wind`. The bend fades out before 28 m from the camera for plants and 180 m for trees, because painted grass stops to move at 30 m and alders at 200 m. That limit (`World Position Offset Disable Distance` of the foliage type) saves time on the graphics card. Cycads and pandanus have no such limit yet. In the Editor, without playing, they show a fixed breeze.
+
+Leaves fly past the camera in the same direction and at the speed of the wind (`NS_Pangea_WindLeaves`). A stronger wind brings more of them, and without wind there are none. They only exist near the camera, so they cost about the same everywhere. They also fly under a roof: a level that plays indoors needs an empty `WindLeaves` setting or no wind.
+
+To see it, press F7 while playing and choose **Wind north**, **east**, **south** or **west**. The name is the side the wind blows to. **Level wind** brings back the normal wind.
+
+| Value | Where | Default |
+|---|---|---|
+| Time plants need to follow a new wind | `FoliageWindSeconds` in **Project Settings > Pangea > Creature Senses** | 3 s |
+| Size of the gust pattern, about four gusts | `GustSize`, same page | 8000 cm, a gust every 20 m |
+| Degrees of bend in the strongest wind | `Wind Bend` in the material | 50 grass and plants, 10 alder, 8 cycad and pandanus |
+| Trembling of the leaves | `Wind Flutter` in the material | 2.5 cm plants, 4 cm alder |
+| Effect with the flying leaves | `WindLeaves` in **Project Settings > Pangea > Creature Senses** | `NS_Pangea_WindLeaves` |
+| Number of flying leaves | `SpawnRate` in the effect | 30 per second in a breeze, 63 in the strongest wind |
+
+To add a plant, connect `MF_Pangea_Wind` to World Position Offset of its material. `Flex` is 0 at the root and 1 at the tips, from a vertex color. Without such a color use `MF_Pangea_WindFlexByHeight`, with the same height on trunk and leaves.
+
+### Scent and species
+
 | Setting of the species | Default | Meaning |
 |---|---|---|
 | `Nose` | 1 | How thin a scent the creature still notices. 0 has no nose |
@@ -186,7 +209,7 @@ Walls and cover are not drawn: they shorten hearing and block sight. Darkness ma
 
 ## Light
 
-The sun decides how dark it is. With a day and night actor in the level its sun counts, otherwise the directional light. Below the horizon everybody is in the dark; behind a tree or rock you are in the shade. To test it, use **Morning**, **Noon**, **Evening**, **Night** and **Always in the shade** in the [Dev Menu](designer-guide.md).
+The sun decides how dark it is. With a day and night actor in the level its sun counts, otherwise the directional light. Keep only one of them lit, or night looks brighter than it is for creatures; in `SC_Demo` the plain light is switched off. Below the horizon everybody is in the dark; behind a tree or rock you are in the shade. To test it, use **Morning**, **Noon**, **Evening**, **Night** and **Always in the shade** in the [Dev Menu](designer-guide.md).
 
 ## Tests
 

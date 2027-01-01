@@ -64,8 +64,6 @@ static void MoveNotify(FAnimNotifyEvent& Notify, UAnimMontage& Montage, const fl
 
 } // namespace PangeaCreatureBuilderHelpers
 
-const TCHAR* const FPangeaCreatureBuilder::LogBlueprintPath = TEXT("/Game/_Game/HuntingSystem/BPC_Pangea_CreatureLog.BPC_Pangea_CreatureLog");
-
 FPangeaCreatureBuilder::FPangeaCreatureBuilder(const UPangeaNewCreature& InRequest, TArray<FText>& InMessages)
 	: Request(InRequest)
 	, Template(*InRequest.Template)
@@ -628,11 +626,7 @@ void FPangeaCreatureBuilder::SetFragments()
 
 bool FPangeaCreatureBuilder::AddSharedData()
 {
-	UBlueprint* const SpeciesList = LoadObject<UBlueprint>(nullptr, LogBlueprintPath);
-	TArray<TObjectPtr<UPangeaCreatureDefinition>>* const Species = SpeciesList != nullptr
-		? FindValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(SpeciesList->GeneratedClass->GetDefaultObject(), TEXT("Species"))
-		: nullptr;
-	if (Species == nullptr)
+	if (FindLogSpecies() == nullptr)
 	{
 		return Fail(TEXT("The creature log was not found."));
 	}
@@ -662,24 +656,10 @@ bool FPangeaCreatureBuilder::AddSharedData()
 	Table->MarkPackageDirty();
 	Packages.Add(Table->GetPackage());
 
-	// Loaded Blueprints that hold this component keep a copy of the list. One that still matches must follow, or it counts as changed there.
-	UObject* const SpeciesDefaults = SpeciesList->GeneratedClass->GetDefaultObject();
-	const TArray<TObjectPtr<UPangeaCreatureDefinition>> OldSpecies = *Species;
-	TArray<UObject*> Copies;
-	SpeciesDefaults->GetArchetypeInstances(Copies);
-	for (UObject* const Holder : Copies)
+	if (UPackage* const LogPackage = SetInLog(*Definition, true))
 	{
-		TArray<TObjectPtr<UPangeaCreatureDefinition>>* const HeldSpecies = FindValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(Holder, TEXT("Species"));
-		if (HeldSpecies != nullptr && *HeldSpecies == OldSpecies)
-		{
-			HeldSpecies->Add(Definition);
-		}
+		Packages.Add(LogPackage);
 	}
-
-	SpeciesDefaults->Modify();
-	Species->Add(Definition);
-	Compile(*SpeciesList);
-	Packages.Add(SpeciesList->GetPackage());
 
 	for (const UObject* const Asset : Created)
 	{

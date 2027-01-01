@@ -1,5 +1,6 @@
 #include "Subsystems/PangeaSensesSubsystem.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/WindDirectionalSourceComponent.h"
 #include "DrawDebugHelpers.h"
@@ -12,6 +13,11 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 #include "Actors/ACFCharacter.h"
 #include "Components/PangeaEvidenceComponent.h"
@@ -43,6 +49,25 @@ void UPangeaSensesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	NoiseHandle = UPangeaNoiseLibrary::OnNoise().AddUObject(this, &UPangeaSensesSubsystem::HandleNoise);
+
+	if (!IsRunningDedicatedServer())
+	{
+		FoliageWindCollection = GetDefault<UPangeaSensesSettings>()->FoliageWind.LoadSynchronous();
+	}
+}
+
+void UPangeaSensesSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+
+	if (!IsRunningDedicatedServer())
+	{
+		UNiagaraSystem* const Leaves = GetDefault<UPangeaSensesSettings>()->WindLeaves.LoadSynchronous();
+		if (Leaves != nullptr)
+		{
+			WindLeaves = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Leaves, FVector::ZeroVector, FRotator::ZeroRotator, FVector::OneVector, false, true, ENCPoolMethod::None, false);
+		}
+	}
 }
 
 void UPangeaSensesSubsystem::Deinitialize()
@@ -66,6 +91,7 @@ void UPangeaSensesSubsystem::Tick(const float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	WindPath += FVector(Wind.X, Wind.Y, 0.0) * DeltaTime;
+	UpdateFoliageWind(DeltaTime);
 	UpdateScentHeights();
 	DrawRanges();
 	SecondsToRefresh -= DeltaTime;
@@ -181,6 +207,24 @@ void UPangeaSensesSubsystem::UpdateWind()
 	const double SharedSeconds = GameState != nullptr ? GameState->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
 	const float Angle = UE_TWO_PI * FMath::PerlinNoise1D(static_cast<float>(SharedSeconds) * TurnsPerSecond + 0.37f);
 	Wind = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * Settings->BreezeSpeed;
+}
+
+void UPangeaSensesSubsystem::UpdateFoliageWind(const float DeltaTime)
+{
+	const UPangeaSensesSettings* const Settings = GetDefault<UPangeaSensesSettings>();
+	FoliageWind = FMath::VInterpTo(FoliageWind, Wind, DeltaTime, 1.0f / FMath::Max(0.1f, Settings->FoliageWindSeconds));
+	if (FoliageWindCollection != nullptr)
+	{
+		UKismetMaterialLibrary::SetVectorParameterValue(this, FoliageWindCollection, TEXT("Wind"), PangeaSenseMath::GetFoliageWind(FoliageWind, WindPath));
+		UKismetMaterialLibrary::SetScalarParameterValue(this, FoliageWindCollection, TEXT("GustSize"), FMath::Max(1.0f, Settings->GustSize));
+	}
+
+	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
+	if (IsValid(WindLeaves) && Player != nullptr && Player->PlayerCameraManager != nullptr)
+	{
+		WindLeaves->SetWorldLocation(Player->PlayerCameraManager->GetCameraLocation());
+		WindLeaves->SetVariableVec3(TEXT("Wind"), FoliageWind);
+	}
 }
 
 float UPangeaSensesSubsystem::GetSunlight(const AActor& Target) const

@@ -9,6 +9,7 @@ class UACFCharacterFragment;
 class UBlueprint;
 class UPangeaCreatureDefinition;
 class USkeletalMesh;
+struct FACFAttributeInits;
 
 /** Shared by the request objects and the creator library. */
 namespace PangeaCreatorHelpers
@@ -17,6 +18,14 @@ inline const TCHAR* const TamingFragment = TEXT("/Script/PangeaTamingSystem.Pang
 inline const TCHAR* const LogFragment = TEXT("/Script/GF_PangeaHuntingSystemRuntime.PangeaCreatureLogFragment");
 inline const TCHAR* const BreedingFragment = TEXT("/Script/PangeaBreedingSystem.PangeaBreedingFragment");
 inline const TCHAR* const GrowthFragment = TEXT("/Script/PangeaBreedingSystem.PangeaGrowthFragment");
+
+/** Blueprint component that holds the list of species the player can identify. */
+inline const TCHAR* const LogBlueprintPath = TEXT("/Game/_Game/HuntingSystem/BPC_Pangea_CreatureLog.BPC_Pangea_CreatureLog");
+inline const TCHAR* const QuestTablePath = TEXT("/Game/_Game/Quests/DT_Pangea_Quests.DT_Pangea_Quests");
+
+/** Curves that turn attributes into statistics. */
+inline const TCHAR* const ScalingPath = TEXT("/Game/_Game/Core/Attributes/CT_Pangea_AttributeScaling.CT_Pangea_AttributeScaling");
+inline const TCHAR* const HealthCurve = TEXT("ConstitutionToMaxHealth");
 
 inline const TCHAR* const CalmTeam = TEXT("Teams.Dinosaurs");
 inline const TCHAR* const HostileTeam = TEXT("Teams.Enemies");
@@ -57,6 +66,21 @@ UACFCharacterFragment* FindFragment(const UPangeaCreatureDefinition* Definition,
 
 /** Mesh the definition gives its creature, or null. */
 USkeletalMesh* GetMesh(const UPangeaCreatureDefinition* Definition);
+
+/** Attribute row of the creature, or null. */
+const FACFAttributeInits* FindAttributes(const UPangeaCreatureDefinition& Creature);
+
+/** Every creature of the project, loaded. */
+TArray<UPangeaCreatureDefinition*> GetCreatures();
+
+/** True for assets in the two folders that belong to this project. The others belong to plugins and models. */
+bool IsOwnFolder(const FString& PackageName);
+
+/** Species in the creature log, or null when the log is missing. */
+const TArray<TObjectPtr<UPangeaCreatureDefinition>>* FindLogSpecies();
+
+/** Adds the creature to the creature log or takes it out. Returns the package to save, or null when nothing changed. */
+UPackage* SetInLog(UPangeaCreatureDefinition& Creature, bool bListed);
 
 void AddText(TArray<FText>& Texts, const FString& Text);
 

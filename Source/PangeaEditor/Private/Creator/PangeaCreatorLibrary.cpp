@@ -15,11 +15,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "LevelEditorViewport.h"
-#include "Logging/MessageLog.h"
 #include "Misc/DataValidation.h"
 #include "Misc/PackageName.h"
 #include "Misc/ScopedSlowTask.h"
-#include "Misc/UObjectToken.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "RootMotionModifier.h"
 #include "ScopedTransaction.h"
@@ -36,6 +34,9 @@
 #include "Components/ACFRagdollComponent.h"
 #include "Components/ACFStorageComponent.h"
 #include "Components/ACFTeamComponent.h"
+#include "Creator/PangeaBalanceSheet.h"
+#include "Creator/PangeaContentCheck.h"
+#include "Creator/PangeaContentRemover.h"
 #include "Creator/PangeaCreatorHelpers.h"
 #include "Creator/PangeaCreatorRequests.h"
 #include "Creator/PangeaCreatorRules.h"
@@ -336,7 +337,7 @@ void UPangeaCreatorLibrary::ReviewNewCreature(const UPangeaNewCreature* const Re
 	}
 
 	if (AreTagsLocked() || IsLocked(Template->CharacterRow.DataTable->GetPackage()->GetName())
-		|| IsLocked(FPackageName::ObjectPathToPackageName(FString(FPangeaCreatureBuilder::LogBlueprintPath))))
+		|| IsLocked(FPackageName::ObjectPathToPackageName(FString(PangeaCreatorHelpers::LogBlueprintPath))))
 	{
 		AddText(OutProblems, TEXT("The attribute table, the creature log or DefaultGameplayTags.ini is write-protected."));
 	}
@@ -514,9 +515,7 @@ bool UPangeaCreatorLibrary::CheckCreature(const UPangeaCreatureDefinition* const
 		AddText(OutErrors, TEXT("Its Blueprint waits for a death action, but the ability set has no Actions.Death."));
 	}
 
-	UBlueprint* const Log = LoadObject<UBlueprint>(nullptr, FPangeaCreatureBuilder::LogBlueprintPath);
-	const TArray<TObjectPtr<UPangeaCreatureDefinition>>* const Species =
-		Log != nullptr ? FindValue<TArray<TObjectPtr<UPangeaCreatureDefinition>>>(Log->GeneratedClass->GetDefaultObject(), TEXT("Species")) : nullptr;
+	const TArray<TObjectPtr<UPangeaCreatureDefinition>>* const Species = FindLogSpecies();
 	if (FindFragment(Definition, LogFragment) != nullptr && Species != nullptr && !Species->Contains(Definition))
 	{
 		AddText(OutWarnings, TEXT("It has a creature log text, but is not in the list Species of BPC_Pangea_CreatureLog, so the player cannot identify it."));
@@ -525,39 +524,58 @@ bool UPangeaCreatorLibrary::CheckCreature(const UPangeaCreatureDefinition* const
 	return OutErrors.IsEmpty();
 }
 
-int32 UPangeaCreatorLibrary::CheckAllCreatures()
+void UPangeaCreatorLibrary::CheckAllContent(TArray<FText>& OutErrors, TArray<FText>& OutWarnings)
 {
-	TArray<FAssetData> Creatures;
-	IAssetRegistry::GetChecked().GetAssetsByClass(UPangeaCreatureDefinition::StaticClass()->GetClassPathName(), Creatures);
-
-	FScopedSlowTask Task(static_cast<float>(Creatures.Num()), LOCTEXT("Checking", "Checking the creatures..."));
-	Task.MakeDialog();
-
-	FMessageLog Log(TEXT("AssetCheck"));
-	Log.NewPage(LOCTEXT("CheckPage", "Pangea creatures"));
-
-	int32 Broken = 0;
-	for (const FAssetData& Asset : Creatures)
+	OutErrors.Reset();
+	OutWarnings.Reset();
+	FPangeaContentCheck Check;
+	for (const FPangeaFinding& Finding : Check.Run())
 	{
-		Task.EnterProgressFrame();
-		const UPangeaCreatureDefinition* const Creature = Cast<UPangeaCreatureDefinition>(Asset.GetAsset());
-		TArray<FText> Errors;
-		TArray<FText> Warnings;
-		Broken += CheckCreature(Creature, Errors, Warnings) ? 0 : 1;
-		for (const FText& Error : Errors)
-		{
-			Log.Error()->AddToken(FUObjectToken::Create(Creature))->AddToken(FTextToken::Create(Error));
-		}
+		const AActor* const Actor = Cast<AActor>(Finding.Subject.Get());
+		const FString Name = Actor != nullptr ? Actor->GetActorLabel() : GetNameSafe(Finding.Subject.Get());
+		PangeaCreatorHelpers::AddText(
+			Finding.Severity == EMessageSeverity::Error ? OutErrors : OutWarnings, Finding.Subject.IsValid() ? Name + TEXT(": ") + Finding.Text : Finding.Text);
+	}
+}
 
-		for (const FText& Warning : Warnings)
-		{
-			Log.Warning()->AddToken(FUObjectToken::Create(Creature))->AddToken(FTextToken::Create(Warning));
-		}
+// ------------------------------------------------------------
+// -------------------------- REMOVAL -------------------------
+// ------------------------------------------------------------
+
+void UPangeaCreatorLibrary::ReviewRemoval(const FSoftObjectPath& Asset, TArray<FText>& OutParts, TArray<FText>& OutProblems)
+{
+	const FPangeaContentRemover Remover(Asset.TryLoad());
+	OutParts = Remover.Describe();
+	OutProblems = Remover.GetProblems();
+}
+
+bool UPangeaCreatorLibrary::RemoveContent(const FSoftObjectPath& Asset, TArray<FText>& OutMessages)
+{
+	return FPangeaContentRemover(Asset.TryLoad()).Remove(OutMessages);
+}
+
+// ------------------------------------------------------------
+// -------------------------- BALANCE -------------------------
+// ------------------------------------------------------------
+
+bool UPangeaCreatorLibrary::GetBalance(const UPangeaCreatureDefinition* const Creature, const FName Column, float& OutValue)
+{
+	const FPangeaBalanceColumn* const Found = PangeaBalanceSheet::FindColumn(Column);
+	const TOptional<float> Value = Creature != nullptr && Found != nullptr ? PangeaBalanceSheet::Get(*Creature, *Found) : TOptional<float>();
+	OutValue = Value.Get(0.0f);
+	return Value.IsSet();
+}
+
+bool UPangeaCreatorLibrary::SetBalance(UPangeaCreatureDefinition* const Creature, const FName Column, const float Value, FText& OutMessage)
+{
+	const FPangeaBalanceColumn* const Found = PangeaBalanceSheet::FindColumn(Column);
+	if (Creature == nullptr || Found == nullptr)
+	{
+		OutMessage = LOCTEXT("NoBalance", "Pick a creature and a column of the balance table.");
+		return false;
 	}
 
-	Log.Info(FText::Format(LOCTEXT("CheckResult", "{0} creatures checked, {1} with errors."), Creatures.Num(), Broken));
-	Log.Open(EMessageSeverity::Info, true);
-	return Broken;
+	return PangeaBalanceSheet::Set(*Creature, *Found, Value, OutMessage) != nullptr;
 }
 
 // ------------------------------------------------------------

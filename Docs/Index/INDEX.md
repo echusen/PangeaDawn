@@ -35,7 +35,7 @@ Each tag maps to code, assets and docs. Subtags narrow to one folder or one conc
 | `#player` | `controller`, `abilities`, `retarget` | `Source/Pangea_Dawn/Pangea_Dawn*.h` | `Content/_Game/Characters/Player/` | none |
 | `#acf-bridge` | `items`, `hit-action`, `setup`, `library`, `bridge-assets` | `Source/Pangea_Dawn/Public/ACF/` | `Content/_Game/Core/BridgeAssets/` | `acf-modernization-baseline.md` |
 | `#taming` | `component`, `ability`, `config`, `states-roles`, `minigame-ui`, `struggle` | `Plugins/GameFeatures/GF_PangeaTamingSystem/` | taming fragment in the creature definitions, `WBP_TamingMinigame`, `BP_TamingComponent` | `taming-system.md`, `taming-config.md` |
-| `#senses` | `beliefs`, `memory`, `pack`, `stalk`, `wind`, `scent`, `noise`, `evidence` | `Plugins/GameFeatures/GF_PangeaSensesSystem/` | `DA_Pangea_CreatureAIStates`, senses fragment in the creature definitions | `creature-senses.md` |
+| `#senses` | `beliefs`, `memory`, `pack`, `stalk`, `wind`, `scent`, `noise`, `evidence` | `Plugins/GameFeatures/GF_PangeaSensesSystem/` | `DA_Pangea_CreatureAIStates`, senses fragment in the creature definitions, `Content/_Game/World/Wind/` | `creature-senses.md` |
 | `#breeding` | `stable`, `egg`, `wild-nest`, `growth`, `genetics`, `species-data`, `persistence`, `ui` | `Plugins/GameFeatures/GF_PangeaBreedingSystem/` | `Content/_Game/BreedingSystem/`, `Content/_Game/UI/WBP_Breed*`, `WBP_EggEntry` | `breeding-system.md`, `breeding-genetics.md`, `acf-breeding-persistence.md` |
 | `#base` | `village`, `facility`, `requirements`, `actions`, `fragments`, `milestones`, `ui` | `Plugins/GameFeatures/GF_PangeaBaseSystem/` (module `PangeaBaseUpgradeSystem`) | `Content/_Game/BaseUpgradeSystem/` | `base-upgrade-system.md`, `base-upgrade-requirements-actions.md`, `acf-base-upgrade-safety.md` |
 | `#mining` | `site`, `discovery`, `stockpile`, `chest`, `routine`, `transport`, `convoy`, `presentation`, `smart-objects`, `ui`, `editor-tests` | `Plugins/GameFeatures/GF_PangeaMiningSystem/` (4 modules) | `Content/_Game/MiningSystem/` | `mining-system.md`, `acf-mining-routines.md`, `acf-mining-timing.md`, `acf-mining-public-apis.md` |
@@ -47,7 +47,7 @@ Each tag maps to code, assets and docs. Subtags narrow to one folder or one conc
 | `#maps` | `demo`, `menu`, `mining-test` | none | `Content/Maps/`, `Plugins/GameFeatures/GF_PangeaMiningSystem/Content/Mining/Maps/` | none |
 | `#tests` | `core`, `dino`, `base`, `breeding`, `hunting`, `harvesting`, `mining`, `taming` | `**/Private/Tests/` | none | `acf-modernization-baseline.md` |
 | `#vendor` | `acf`, `fullsample`, `protection` | `Plugins/ACFU*/` | `Content/FullSample/` | `acf-modernization-baseline.md` |
-| `#devtools` | `dev-menu`, `cheats`, `debug-views`, `creator-menu`, `new-creature`, `new-from-template`, `placement` | `Source/PangeaEditor/Private/DevMenu/`, `Source/PangeaEditor/*/Creator/` | none | `designer-guide.md` |
+| `#devtools` | `dev-menu`, `cheats`, `debug-views`, `creator-menu`, `new-creature`, `new-from-template`, `placement`, `content-check`, `remove-content`, `balance` | `Source/PangeaEditor/Private/DevMenu/`, `Source/PangeaEditor/*/Creator/` | none | `designer-guide.md` |
 | `#docs` | `systems`, `checkpoints`, `backlog` | `Writerside/` (`pd.tree`, `topics/*.md`) | none | `overview.md`, `mechanics-audit.md` |
 
 ## Quick routes
